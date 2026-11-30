@@ -277,7 +277,7 @@
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261130-1030';
+var APP_BUILD = '20261130-1120';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -19218,6 +19218,115 @@ body:has(.custom-modal:not(#docHistoryModal):not(#bizModal)[style*="display: fle
     window.__ieAddRow = addItemRow;
     addItemRow = function(){ var ev = window.event, byTap = !!(ev && /click|pointerup|touchend/.test(ev.type)); window.__ieAddRow.apply(this, arguments); if (byTap && phone() && !(box && box.classList.contains('open'))) { var list = rows(); if (list.length) ieOpen(list[list.length - 1], 'name'); } };
   }
+})();
+</script>
+<script>
+/* ── PC 프로그램(월마감·경조사)이 보낸 거래명세서 받기
+   주소 끝 #pcimport=... → 'PC에서 받은 문서' 목록 → [열기]하면 문서 작성 화면에 채움 → 확인·수정 후 [저장] */
+(function() {
+  var KEY = 'pcImportQueueV1';
+  function load() { try { return JSON.parse(localStorage.getItem(KEY) || '[]') || []; } catch (e) { return []; } }
+  function store(q) { try { localStorage.setItem(KEY, JSON.stringify(q)); } catch (e) {} updateBtn(); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function won(n) { return (Number(n) || 0).toLocaleString('ko-KR'); }
+  function total(d) { return (d.items || []).reduce(function(a, i) { return a + (Number(i.amount) || 0); }, 0); }
+  async function decode(b64) {
+    b64 = b64.replace(/-/g, '+').replace(/_/g, '/'); while (b64.length % 4) b64 += '=';
+    var bin = atob(b64), u = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    var txt = await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate'))).text();
+    return JSON.parse(txt);
+  }
+  async function takeHash() {
+    var m = String(location.hash || '').match(/pcimport=([A-Za-z0-9_\-]+)/);
+    if (!m) return 0;
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+    try {
+      var d = await decode(m[1]), q = load(), n = 0;
+      (d.docs || []).forEach(function(doc) {
+        if (!doc || !doc.project) return;
+        q = q.filter(function(x) { return x._pcid !== doc._pcid && !(x.docType === doc.docType && x.project === doc.project && (x.recvCompany || '') === (doc.recvCompany || '') && (x.srcId || '') === (doc.srcId || '')); });
+        doc._recv = new Date().toISOString().slice(0, 16).replace('T', ' ');
+        q.push(doc); n++;
+      });
+      store(q);
+      return n;
+    } catch (e) { if (typeof showToast === 'function') showToast('⚠️ PC에서 보낸 문서를 읽지 못했어요: ' + e.message); return 0; }
+  }
+  function updateBtn() {
+    var q = load(), b = document.getElementById('pcImpBtn');
+    if (!q.length) { if (b) b.style.display = 'none'; return; }
+    if (!b) {
+      b = document.createElement('button'); b.id = 'pcImpBtn'; b.type = 'button';
+      b.style.cssText = 'position:fixed;right:14px;bottom:calc(80px + env(safe-area-inset-bottom));z-index:2147482000;background:#1D4ED8;color:#fff;border:0;border-radius:22px;min-height:44px;padding:0 18px;font-size:15px;font-weight:700;box-shadow:0 6px 18px rgba(29,78,216,.35);cursor:pointer';
+      b.onclick = function() { window.openPcImportList(); };
+      document.body.appendChild(b);
+    }
+    b.textContent = 'PC에서 받은 문서 ' + q.length + '건';
+    b.style.display = 'block';
+  }
+  window.openPcImportList = function() {
+    var q = load(), old = document.getElementById('pcImpModal'); if (old) old.remove();
+    var w = document.createElement('div'); w.id = 'pcImpModal';
+    w.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(17,24,39,.45);display:flex;align-items:flex-end;justify-content:center';
+    var rows = q.map(function(d) {
+      return '<div style="background:#F4F5F7;border-radius:14px;padding:12px 14px;margin-bottom:10px">' +
+        '<div style="font-weight:700;font-size:15px">' + esc(d.project) + '</div>' +
+        '<div style="color:#6B7280;font-size:13px;margin:4px 0 10px">' + esc(d.src || 'PC') + ' · 거래명세서 · ' + esc(d.recvCompany || '거래처 미입력') + ' · 품목 ' + (d.items || []).length + '줄 · 공급가액 ' + won(total(d)) + '원</div>' +
+        '<div style="display:flex;gap:8px"><button type="button" data-open="' + esc(d._pcid) + '" style="flex:1;min-height:44px;border:0;border-radius:12px;background:#1D4ED8;color:#fff;font-size:15px;font-weight:700">열기 · 확인</button>' +
+        '<button type="button" data-del="' + esc(d._pcid) + '" style="min-height:44px;padding:0 16px;border:0;border-radius:12px;background:#EEF0F3;color:#374151;font-size:15px">삭제</button></div></div>';
+    }).join('') || '<div style="color:#6B7280;padding:20px 0;text-align:center">받은 문서가 없어요.</div>';
+    w.innerHTML = '<div style="background:#fff;width:100%;max-width:560px;max-height:85vh;overflow:auto;border-radius:20px 20px 0 0;padding:18px 16px calc(24px + env(safe-area-inset-bottom))">' +
+      '<div style="display:flex;align-items:center;margin-bottom:6px"><b style="font-size:17px">PC에서 받은 문서</b><button type="button" id="pcImpClose" style="margin-left:auto;min-height:44px;min-width:44px;border:0;background:#EEF0F3;border-radius:12px;font-size:15px">닫기</button></div>' +
+      '<div style="color:#6B7280;font-size:13px;margin-bottom:12px">[열기]하면 문서 작성 화면에 채워져요. 확인·수정한 뒤 [저장]하면 문서대장에 들어가고 이 목록에서 빠져요.</div>' + rows + '</div>';
+    if (window.innerWidth > 700) w.style.alignItems = 'center', w.firstChild.style.borderRadius = '20px';
+    w.addEventListener('click', function(e) {
+      var t = e.target;
+      if (t === w || t.id === 'pcImpClose') { w.remove(); return; }
+      if (t.dataset.open) { w.remove(); window.openPcImportDoc(t.dataset.open); }
+      if (t.dataset.del) {
+        var id = t.dataset.del;
+        var go = function() { store(load().filter(function(x) { return x._pcid !== id; })); window.openPcImportList(); };
+        if (typeof showCustomConfirm === 'function') showCustomConfirm('이 문서를 목록에서 지울까요? (문서대장에 저장한 것은 그대로예요)', go, '삭제'); else go();
+      }
+    });
+    document.body.appendChild(w);
+  };
+  window.openPcImportDoc = function(id) {
+    var d = load().filter(function(x) { return x._pcid === id; })[0];
+    if (!d) { showToast('⚠️ 문서를 찾지 못했어요'); return; }
+    var tmp = Object.assign({}, d, { id: '__pcimp__' });
+    allDocRecords.push(tmp);
+    try { openDocWriterFromSaved('__pcimp__'); }
+    finally { allDocRecords = allDocRecords.filter(function(r) { return r.id !== '__pcimp__'; }); }
+    currentEditingDocId = null;            // 새 문서로 저장 (같은 서류가 있으면 앱이 알아서 그 서류를 고쳐 저장)
+    window.__pcImpCur = id;
+    showToast('📥 PC에서 받은 거래명세서예요. 확인·수정한 뒤 [저장]을 누르세요');
+  };
+  // 저장되면(문서 번호가 생기면) 목록에서 빼기
+  setInterval(function() {
+    if (window.__pcImpCur && currentEditingDocId && currentEditingDocId !== '__pcimp__') {
+      store(load().filter(function(x) { return x._pcid !== window.__pcImpCur; }));
+      window.__pcImpCur = null;
+      showToast('✅ PC에서 받은 문서를 문서대장에 저장했어요');
+    }
+  }, 1200);
+  // 앱 자료를 다 불러온 뒤 시작
+  async function start() {
+    var n = await takeHash();
+    var tries = 0;
+    (function wait() {
+      var lg = document.getElementById('naeupLogin'), gate = document.getElementById('memberGate');
+      var loginOpen = (lg && getComputedStyle(lg).display !== 'none' && lg.offsetParent !== null) || (gate && gate.offsetParent !== null);
+      var ok = !loginOpen && typeof openDocWriterFromSaved === 'function' && Array.isArray(allDocRecords) && document.getElementById('docWriterSection') &&
+               (allDocRecords.length > 0 || tries > 40);
+      if (!ok && tries++ < 3600) { setTimeout(wait, 500); return; }      // 로그인할 때까지 기다림 (최대 30분)
+      updateBtn();
+      if (n) { showToast('📥 PC에서 거래명세서 ' + n + '건을 받았어요'); window.openPcImportList(); }
+    })();
+  }
+  window.addEventListener('hashchange', function() { if (/pcimport=/.test(location.hash)) start(); });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
 </script>
 </body>
