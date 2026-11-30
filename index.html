@@ -277,7 +277,7 @@
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261128-1716';
+var APP_BUILD = '20261130-1030';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -6144,6 +6144,75 @@ const dropdown = wrap.querySelector('.inline-item-dropdown');
 renderDropdownItems(dropdown, inputElem, '');
 dropdown.style.display = 'block';
 }
+// ── 코팅코리아(PFP) 부속: 본사 품목 기준 이름 'PFP 소켓곡관 150A*11'(B형)' (단가는 단가표 그대로)
+var PFP_KINDS_ = [
+  [['소켓플랜지십자관', '플랜지십자관', '십자관'], '소켓플랜지십자관'], [['소켓플랜지티'], '소켓플랜지티'],
+  [['플랜지이경소켓', '플랜지편락관'], '플랜지편락관'], [['이경소켓', '소켓편락관', '편락관'], '소켓편락관'],
+  [['플랜지소켓관', '플랜지소켓'], '플랜지소켓'], [['플랜지곡관', '플랜지엘보'], '플랜지곡관'],
+  [['소켓곡관', '엘보', '곡관'], '소켓곡관'], [['플랜지티'], '플랜지티'], [['소켓티'], '소켓티'],
+  [['소켓이음관', '이음관'], '소켓이음관'], [['플랜지관'], '플랜지관'], [['마개플랜지', '플랜지캡', '맹플랜지'], '플랜지캡'],
+  [['마감캡', 'CAP', '캡'], 'CAP'], [['소켓'], '소켓']
+];
+var PFP_TWO_ = { '플랜지티': 1, '소켓티': 1, '소켓플랜지티': 1, '소켓플랜지십자관': 1 };
+var PFP_SIZES_ = [50, 65, 80, 100, 125, 150, 200, 250, 300, 350, 400, 450, 500, 600, 700, 800, 900, 1000];
+function pfpKey_(name) {
+  var s = String(name || '');
+  if (/PM\s|용접용|PFP관|방식|씨일/.test(s)) return null;               // 부속(소켓·엘보 등)만
+  s = s.replace(/T\s*형관/g, '티').replace(/\[[^\]]*\]/g, ' ').replace(/제품|원문\s*:?/g, ' ');
+  var flange = null, m = s.match(/\(\s*([23])\s*F\s*\)/i);
+  if (m) { flange = m[1] + 'F'; s = s.replace(m[0], ' '); }
+  var angRe = /(\d{1,2}(?:\.\d+)?)\s*(?:º|°|˚|'|’|도|D(?![A-Za-z]))/;
+  var am = s.match(angRe), ang = null;
+  if (am) {
+    var a = parseFloat(am[1]);
+    [11, 22, 45, 90].forEach(function(std) { if (Math.abs(a - std) < 1.6 || (std === 11 && Math.abs(a - 11.25) < 0.3) || (std === 22 && Math.abs(a - 22.5) < 0.3)) ang = std; });
+    if (ang === null) ang = Math.round(a);
+    s = s.replace(new RegExp(angRe.source, 'g'), ' ');
+  }
+  var typ = null, tm = s.match(/\(\s*([ABC])\s*형?\s*\)|([ABC])\s*형/);
+  if (tm) typ = tm[1] || tm[2];
+  var compact = s.replace(/\s+/g, '').toUpperCase(), kind = null;
+  for (var i = 0; i < PFP_KINDS_.length && !kind; i++) {
+    if (PFP_KINDS_[i][0].some(function(k) { return compact.indexOf(k.toUpperCase()) >= 0; })) kind = PFP_KINDS_[i][1];
+  }
+  if (!kind) return null;
+  var nums = (s.match(/(?:^|[^\d.])(\d{2,4})(?![\d.])/g) || []).map(function(x) { return parseInt(x.replace(/\D/g, ''), 10); })
+    .filter(function(n) { return PFP_SIZES_.indexOf(n) >= 0; });
+  var sizes = [];
+  nums.forEach(function(n) { if (!sizes.length || n !== sizes[sizes.length - 1] || PFP_TWO_[kind]) sizes.push(n); });
+  sizes = sizes.slice(0, 2);
+  if (!sizes.length) return null;
+  if (PFP_TWO_[kind] && sizes.length === 1) sizes = [sizes[0], sizes[0]];
+  if (!PFP_TWO_[kind] && kind !== '소켓편락관' && kind !== '플랜지편락관') sizes = sizes.slice(0, 1);
+  return { kind: kind, sizes: sizes, angle: (kind === '소켓곡관' || kind === '플랜지곡관') ? ang : null, typ: typ, flange: flange };
+}
+function pfpHqName_(k) {
+  if (!k) return '';
+  var sz = k.sizes, size = (sz.length === 2 && (!PFP_TWO_[k.kind] || sz[0] !== sz[1])) ? (sz[0] + 'A*' + sz[1] + 'A') : (sz[0] + 'A');
+  var out = 'PFP ' + k.kind + (k.flange ? '(' + k.flange + ')' : '') + ' ' + size;
+  if (k.angle) out += '*' + k.angle + "'";
+  if (k.typ) out += '(' + k.typ + '형)';
+  return out;
+}
+function pfpSameKey_(a, b) {
+  return a && b && a.kind === b.kind && a.sizes.join('x') === b.sizes.join('x') && a.angle === b.angle && (a.typ || '') === (b.typ || '');
+}
+// 단가표에서 같은 부속 찾기 (형 표시가 없으면 B형 → A형 순으로 시도하지 않고, 하나뿐일 때만)
+function pfpFindCatalog_(val, table) {
+  var k = pfpKey_(val);
+  if (!k || !table || !table.length) return null;
+  var hit = null, cands = [];
+  for (var i = 0; i < table.length; i++) {
+    var tk = pfpKey_(table[i].name);
+    if (!tk) continue;
+    if (pfpSameKey_(k, tk)) { hit = table[i]; break; }
+    if (!k.typ && tk.kind === k.kind && tk.sizes.join('x') === k.sizes.join('x') && tk.angle === k.angle) cands.push(table[i]);
+  }
+  if (!hit && cands.length === 1) hit = cands[0];
+  if (!hit) return null;
+  var hk = pfpKey_(hit.name);
+  return { item: hit, name: pfpHqName_(hk) };
+}
 function filterItemListDropdown(inputElem, isSilent = false) {
 const val = inputElem.value.trim();
 const wrap = inputElem.closest('.search-cell-wrap');
@@ -6506,6 +6575,29 @@ return;
 }
 }
 
+// 0-C2) 코팅코리아 PFP 부속: 단가표 단가 그대로, 이름은 본사 기준 'PFP 소켓곡관 150A*11'(B형)'
+if (mfr === 'coatingkorea') {
+  const pfp = pfpFindCatalog_(val, currentDB);
+  if (pfp) {
+    inputElem.value = pfp.name;
+    currentTr.dataset.autoFormattedName = pfp.name;
+    const unitInputP = currentTr.querySelector('input.text-center');
+    if (unitInputP && !unitInputP.value.trim()) unitInputP.value = pfp.item.unit || 'EA';
+    const qtyInputP = currentTr.querySelector('.item-qty');
+    if (qtyInputP && !qtyInputP.value.trim()) qtyInputP.value = '1';
+    const baseCeilP = Math.ceil(Number(pfp.item.basePrice || 0) / 100) * 100;
+    const existingP = parseFloat((currentTr.querySelector('.item-price') ? currentTr.querySelector('.item-price').value : '').replace(/[^\d.-]/g, '')) || 0;
+    const keepP = Boolean(isSilent && currentTr.dataset.hasParsedPrice === 'true' && existingP > 0);
+    const finalP = keepP ? existingP : (Math.ceil((baseCeilP * (currentRate / 100)) / 100) * 100);
+    applyManholeCalculation(currentTr, {
+      basePrice: keepP ? existingP : baseCeilP,
+      unitPrice: finalP,
+      calcDesc: `[코팅코리아 단가표 · 본사 품목 이름]\n• 표시 품명: ${pfp.name}\n• 단가표 품명: ${pfp.item.name}\n• 단가표 기준가: ${Number(pfp.item.basePrice).toLocaleString()}원\n• 100원 올림 기준가: ${baseCeilP.toLocaleString()}원` + (keepP ? `\n• 문서 명시 단가 사용: ${existingP.toLocaleString()}원` : `\n• 요율(${currentRate}%) 적용 단가: ${finalP.toLocaleString()}원`)
+    }, isSilent);
+    dropdown.style.display = 'none';
+    return;
+  }
+}
 // 0-D) 단가표(currentDB)에 일치하는 표준 품목(예: 'GRP1호맨홀(900*300, H=1.35m)C', '높이조절용단관 1호(900*250mm)', '상부슬라브 (D1200)', '수밀고무링 (D1200)') 즉시 매칭
 const normVal = val.replace(/\s+/g, '').toUpperCase();
 const normValLoose = normVal.replace(/[\(\)]/g, '').replace(/수밀링고무/g, '수밀고무링').replace(/상부슬래브/g, '상부슬라브');
@@ -6752,7 +6844,7 @@ row.style.fontSize = '12px';
 row.innerHTML = `<span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-right:12px;">${item.name}</span><span style="color:#1F5FD6; font-weight:bold; white-space:nowrap; flex-shrink:0;">${Number(item.basePrice).toLocaleString()}원</span>`;
 row.onclick = function(e) {
 e.stopPropagation();
-inputElem.value = item.name;
+inputElem.value = (mfr === 'coatingkorea' && pfpKey_(item.name)) ? pfpHqName_(pfpKey_(item.name)) : item.name;
 const tr = inputElem.closest('tr');
 tr.querySelector('input.text-center').value = item.unit || 'EA';
 const baseCeil = Math.ceil(Number(item.basePrice || 0) / 100) * 100;
