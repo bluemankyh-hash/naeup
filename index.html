@@ -277,7 +277,7 @@
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261130-1120';
+var APP_BUILD = '20261130-1749';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -8784,8 +8784,8 @@ showToast('❌ 주문서 분석 오류: ' + (err.message || err));
 <label class="gj-l">연락처 <small>관계 | 이름 | 전화</small></label>
 <textarea id="gjTel" class="gj-in" rows="2"></textarea>
 <label class="gj-l">기타 메모 (문서에 들어감)</label><textarea id="gjNote" class="gj-in" rows="2"></textarea>
-<label class="gj-l" style="color:#B91C1C">확인필요 <small>한 줄에 하나 · 문서에 빨간 글씨로 표시돼요</small></label><textarea id="gjNeed" class="gj-in" rows="2"></textarea>
-<label class="gj-chkline"><input type="checkbox" id="gjPhotosOn" onchange="try{google.script.run.gj_setPhotos(this.checked)}catch(e){}"> 올린 캡처 사진을 2쪽에 증빙으로 붙이기 <small style="font-weight:500;color:#8B95A1">(켜면 2장이 돼요 · 기본은 1장)</small></label>
+<label class="gj-l">살펴볼 곳 <small>내 메모용 · 인쇄 문서에는 안 나와요</small></label><textarea id="gjNeed" class="gj-in" rows="2"></textarea>
+<label class="gj-chkline" style="display:none"><input type="checkbox" id="gjPhotosOn" onchange="try{google.script.run.gj_setPhotos(this.checked)}catch(e){}"> 올린 캡처 사진을 2쪽에 증빙으로 붙이기 <small style="font-weight:500;color:#8B95A1">(켜면 2장이 돼요 · 기본은 1장)</small></label>
 <div class="gj-row"><button type="button" class="gj-btn gj-main" id="gjSaveBtn" onclick="gjSave()">💾 저장 (PDF 만들기)</button></div>
 <div id="gjDone" class="gj-done" style="display:none"></div>
 </div>
@@ -17511,9 +17511,10 @@ function gjFillForm(d){
   gjSet('gjB_빈소이름', v['이름']); gjSet('gjB_빈소호실', v['호실']); gjSet('gjB_빈소주소', v['주소']); gjSet('gjB_상주', gjLines(b['상주'], GJ_SJ_K));
   ['상호단체', '이름', '직책', '행사일시', '행사장소'].forEach(function(k){ gjSet('gjG_' + k, g[k]); });
   gjSet('gjP_이름', pl['이름']); gjSet('gjP_홀', pl['홀']); gjSet('gjP_주소', pl['주소']);
+  if (!(d['확인필요'] || []).length && gjEditing) { try { d['확인필요'] = (JSON.parse(localStorage.getItem('gjNeedV1') || '{}'))[gjEditing] || []; } catch (e) {} }
   gjSet('gjAcc', gjLines(d['계좌'], GJ_ACC_K)); gjSet('gjTel', gjLines(d['연락처'], GJ_TEL_K)); gjSet('gjNote', d['메모'] || ''); gjSet('gjNeed', (d['확인필요'] || []).join('\n'));
   var ck = document.getElementById('gjCheck'), need = d['확인필요'] || [];
-  ck.style.display = need.length ? 'block' : 'none'; ck.innerHTML = need.length ? '확인필요: ' + need.map(gjEsc).join(' · ') : '';
+  ck.style.display = need.length ? 'block' : 'none'; ck.innerHTML = need.length ? '살펴볼 곳 (인쇄 안 됨): ' + need.map(gjEsc).join(' · ') : '';
   gjKindView();
 }
 function gjCollect(){
@@ -17529,7 +17530,8 @@ function gjCollect(){
 function gjSave(force){
   var d = gjCollect();
   var btn = document.getElementById('gjSaveBtn'); btn.disabled = true; btn.textContent = '⏳ PDF 만드는 중…';
-  var photosOn = document.getElementById('gjPhotosOn').checked;
+  var photosOn = false;   // 문서는 항상 A4 한 장 (캡처 2쪽 붙이지 않음)
+  var gjNeedKeep = d['확인필요'] || []; d['확인필요'] = [];   // 인쇄 문서에 '확인 필요' 칸이 나오지 않게 서버에는 비워서 보냄
   google.script.run.withSuccessHandler(function(r){
     btn.disabled = false;
     if (!r || !r.success) { gjSetEditing(gjEditing);
@@ -17537,6 +17539,7 @@ function gjSave(force){
       showToast('❌ ' + ((r && r.error) || '저장하지 못했어요')); return;
     }
     gjSetEditing(r.fileId);   // 저장 뒤 고쳐서 다시 저장하면 이 건이 교체됨
+    try { var nk = JSON.parse(localStorage.getItem('gjNeedV1') || '{}'); if (gjNeedKeep.length) nk[r.fileId] = gjNeedKeep; else delete nk[r.fileId]; localStorage.setItem('gjNeedV1', JSON.stringify(nk)); } catch (e) {}
     var done = document.getElementById('gjDone'); done.style.display = 'block';
     done.innerHTML = (r.replaced ? '✅ 같은 건이 있어서 새 내용으로 교체했어요 · ' : '✅ 저장했어요 · ') + gjEsc(r.name) + '<br><span style="font-weight:600">PDF를 열어 확인해 보세요. 틀렸으면 위 칸을 고치고 다시 저장하면 이 건이 교체돼요. 오늘 할 일에 「인쇄」도 올렸어요.</span>' +
       '<div class="gj-row"><button type="button" class="gj-btn" onclick="gjOpenPdf(\'' + r.fileId + '\')">📄 PDF 열기</button><button type="button" class="gj-btn gj-main" onclick="gjPrint(\'' + r.fileId + '\')">🖨 인쇄</button></div>' +
@@ -17558,6 +17561,7 @@ function gjEdit(fileId){
     if (!r || !r.success) { showToast('❌ ' + ((r && r.error) || '불러오지 못했어요')); return; }
     gjTab('gj'); gjNotice('');
     gjSet('gjUrl', r.url || ''); gjSet('gjMemo', r.memo || ''); gjSet('gjText', '');
+    gjEditing = r.fileId || '';
     if (r.data) gjFillForm(r.data);
     else { gjFillForm({ '종류': r.kind, '정렬용날짜': r.eventDate, '확인필요': ['예전에 저장한 건이라 세부 내용이 없어요 — 위에 링크·사진을 넣고 [🔍 추출]한 뒤 저장해도 이 건이 교체돼요'] }); }
     gjShowForm(true); gjSetEditing(r.fileId);
