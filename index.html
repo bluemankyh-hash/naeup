@@ -277,7 +277,7 @@
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261201-1345';
+var APP_BUILD = '20261201-1628';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -13589,7 +13589,6 @@ var EXI_PURPOSES = [
   { k: '납품송장', t: '🚛 납품송장', d: '' }, { k: '사업자등록증', t: '🏢 사업자등록증 → 업체 등록', d: '' },
   { k: '명함', t: '📇 명함 → 연락처 저장', d: '' }, { k: '입금문자', t: '💰 입금 문자', d: '' },
   { k: '세금계산서', t: '🧮 받은 세금계산서 (보관)', d: '' }, { k: '도면', t: '📏 도면 (보관)', d: '' },
-  { k: 'GJ', t: '💐 경조사 (결혼·부고·개업·취임)', d: '경조사 화면으로 가져가서 정리·PDF 저장·인쇄' },
   { k: '참고자료', t: '📚 참고자료로 보관', d: '물가정보 등 업무에 필요한 자료' },
   { k: '제외', t: '🚫 필요 없음 (제외)', d: '' }
 ];
@@ -15824,7 +15823,7 @@ v3RenderMenu = function(){
   html += '<button type="button" class="v3-mi' + (oo ? ' open' : '') + '" onclick="v3OrderOpen=!v3OrderOpen; v3RenderMenu();"><span>발주관리</span>' + car + '</button>';
   if (oo) html += it('order_manhole', '맨홀발주', '', false, 'sub') + it('order_po', '일반발주', '', false, 'sub') + it('order_extract', '파일추출', '', false, 'sub') + it('order_pump', '펌프장맨홀', '', false, 'sub');
   html += '<button type="button" class="v3-mi' + (dd ? ' open' : '') + '" onclick="v3DocOpen=!v3DocOpen; v3RenderMenu();"><span>문서관리</span>' + car + '</button>';
-  if (dd) html += it('doc_EST', '견적서', '', false, 'sub') + it('doc_PO', '발주서', '', false, 'sub') + it('doc_TAX', '거래명세서', '', false, 'sub') + it('doc_INVOICE', '세금계산서', noInv ? '미발행 ' + noInv : '', !!noInv, 'sub') + it('doc_INV', '거래송장', '', false, 'sub') + it('doc_GJ', '경조사', '', false, 'sub');
+  if (dd) html += it('doc_EST', '견적서', '', false, 'sub') + it('doc_PO', '발주서', '', false, 'sub') + it('doc_TAX', '거래명세서', '', false, 'sub') + it('doc_INVOICE', '세금계산서', noInv ? '미발행 ' + noInv : '', !!noInv, 'sub') + it('doc_INV', '거래송장', '', false, 'sub');
   html += it('delivery', '납품현황');
   html += '<div class="v3-gt">돈 · 연락</div>' + it('deposit', '입금관리', unpaid ? '미입금 ' + unpaid : '', !!unpaid) + it('mail', '메일관리');
   document.getElementById('v3MenuList').innerHTML = html;
@@ -16141,7 +16140,7 @@ v3RenderMenu = function(){
   html += '<button type="button" class="v3-mi' + (oo ? ' open' : '') + '" onclick="v3OrderOpen=!v3OrderOpen; v3RenderMenu();"><span>발주관리</span>' + car + '</button>';
   if (oo) html += it('order_manhole', '맨홀발주', '', false, 'sub') + it('order_po', '일반발주', '', false, 'sub') + it('order_extract', '파일추출', '', false, 'sub') + it('order_pump', '펌프맨홀', '', false, 'sub');
   html += '<button type="button" class="v3-mi' + (dd ? ' open' : '') + '" onclick="v3DocOpen=!v3DocOpen; v3RenderMenu();"><span>문서관리</span>' + car + '</button>';
-  if (dd) html += it('doc_EST', '견적서', '', false, 'sub') + it('doc_PO', '발주서', '', false, 'sub') + it('doc_TAX', '거래명세서', '', false, 'sub') + it('doc_INVOICE', '세금계산서', noInv ? '미발행 ' + noInv : '', !!noInv, 'sub') + it('doc_INV', '거래송장', '', false, 'sub') + it('doc_GJ', '경조사', '', false, 'sub');
+  if (dd) html += it('doc_EST', '견적서', '', false, 'sub') + it('doc_PO', '발주서', '', false, 'sub') + it('doc_TAX', '거래명세서', '', false, 'sub') + it('doc_INVOICE', '세금계산서', noInv ? '미발행 ' + noInv : '', !!noInv, 'sub') + it('doc_INV', '거래송장', '', false, 'sub');
   html += it('delivery', '납품현황');
   html += '<div class="v3-gt">돈 · 연락</div>' + it('deposit', '입금관리', unpaid ? '미입금 ' + unpaid : '', !!unpaid) + it('mail', '메일관리');
   document.getElementById('v3MenuList').innerHTML = html;
@@ -18914,6 +18913,8 @@ div:has(> button[onclick="checkBankMessages()"]) > button{padding:0 8px !importa
 body.v4-nav{padding-bottom:calc(72px + env(safe-area-inset-bottom)) !important}
 body.v4-nav #vaFab{display:none !important}
 body.va-open #v4Nav{display:none}
+/* 경조사·영수증은 회사 PC 프로그램으로 옮김 → 앱에서는 숨김 (저장한 PDF·시트는 그대로) */
+#gyeongjoSection{display:none !important}
 #v4Nav{overflow:visible !important;contain:none !important}
 #v4Nav .mic{flex:none;margin-top:-14px !important;position:relative;z-index:1}
 /* 목록이 작은 상자 안에 갇혀 스크롤되지 않게: 화면 전체로 펼침 */
