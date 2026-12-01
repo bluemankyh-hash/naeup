@@ -277,7 +277,7 @@
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261130-1749';
+var APP_BUILD = '20261201-0930';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -7394,7 +7394,7 @@ const sendBizPayload = function(payloadData, mimeStr) {
 google.script.run
 .withSuccessHandler(function(res) {
 if (res && res.success && res.data) {
-const d = res.data;
+const d = (window.bizTidy_ ? bizTidy_(res.data) : res.data);
 const compVal = d.company || d.company_name || "";
 const ceoVal = d.ceo || d.ceo_name || "";
 const bizNoVal = d.bizNo || d.biz_no || "";
@@ -13796,7 +13796,7 @@ openBizModal();
 // 추출함에서 이미 읽어 둔 글로 바로 채우기 (휴대폰은 파일을 칸에 자동으로 넣을 수 없음)
 google.script.run.withSuccessHandler(function(rb) {
 if (!rb || !rb.success || !rb.data) { showToast('⚠️ ' + ((rb && rb.error) || '사업자등록증을 읽지 못했어요')); return; }
-var d = rb.data, set = function(id, v) { var el = document.getElementById(id); if (el) el.value = v || ''; };
+var d = (window.bizTidy_ ? bizTidy_(rb.data) : rb.data), set = function(id, v) { var el = document.getElementById(id); if (el) el.value = v || ''; };
 try { if (typeof resetBizForm === 'function') resetBizForm(); } catch (eRs) {}
 set('bmCompany', d.company); set('bmCeo', d.ceo); set('bmBizNo', d.bizNo); set('bmAddress', d.address);
 set('bmBizType', [d.bizType, d.bizItem].filter(Boolean).join(' / ')); if (d.tel) set('bmTel', d.tel); if (d.email) set('bmCompEmail', d.email);
@@ -19223,6 +19223,25 @@ body:has(.custom-modal:not(#docHistoryModal):not(#bizModal)[style*="display: fle
     addItemRow = function(){ var ev = window.event, byTap = !!(ev && /click|pointerup|touchend/.test(ev.type)); window.__ieAddRow.apply(this, arguments); if (byTap && phone() && !(box && box.classList.contains('open'))) { var list = rows(); if (list.length) ieOpen(list[list.length - 1], 'name'); } };
   }
 })();
+</script>
+<script>
+/* 사업자등록증 글 정리 (화면 쪽에서도 한 번 더): 국세청 도장 글자(NTS·KOR·KI) 빼기, OCR 띄어쓰기 붙이기 */
+window.bizTidy_ = function(d){
+  if (!d) return d;
+  var noLatin = function(v){ return String(v || '').split(/\s+/).filter(function(w){ return w && !/^[A-Za-z]{1,4}$/.test(w); }).join(' '); };
+  var tidy = function(v){ return String(v || '').replace(/\s*([,，])\s*/g, ', ').replace(/\(\s*/g, '(').replace(/\s*\)/g, ')').replace(/\s{2,}/g, ' ').replace(/^[,\s]+|[,\s]+$/g, '').trim(); };
+  var joinH = function(v){ var x = String(v || ''); for (var k = 0; k < 4; k++) x = x.replace(/([가-힣])\s+([가-힣])/g, '$1$2'); return x; };
+  var type = d.bizType, item = d.bizItem;
+  if (!type && !item && d.biz_type) { var sp = String(d.biz_type).split(/\s*\/\s*/); type = sp[0]; item = sp.slice(1).join(', '); }
+  type = tidy(noLatin(type)); if (/^[가-힣\s]+$/.test(type) && type.split(/\s+/).every(function(w){ return w.length === 1; })) type = joinH(type);
+  item = tidy(noLatin(item)).split(/\s*,\s*/).map(joinH).filter(Boolean).join(', ');
+  d.bizType = type; d.bizItem = item; d.biz_type = [type, item].filter(Boolean).join(' / ');
+  var co = d.company || d.company_name;
+  if (co) { co = joinH(tidy(co)).replace(/\(\s*주\s*\)\s*/g, '(주)').replace(/^주식회사\s*/, '주식회사 ').replace(/\s*주식회사$/, ' 주식회사').trim(); d.company = d.company_name = co; }
+  if (d.address) d.address = tidy(d.address).replace(/([가-힣])\s+(\d+)\s*(로|길|번길|가)(?=\s|\d|$)/g, '$1$2$3').replace(/(\d+)\s+(호|층|동|번지)(?=[\s(,]|$)/g, '$1$2').replace(/\s+\(/g, '(').replace(/,\s*(\d)/g, ', $1');
+  if (d.tel) d.tel = String(d.tel).replace(/(\d)\s*\)\s*(\d)/g, '$1-$2');
+  return d;
+};
 </script>
 <script>
 /* ── PC 프로그램(월마감·경조사)이 보낸 거래명세서 받기
