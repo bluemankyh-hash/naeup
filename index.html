@@ -277,7 +277,7 @@
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261201-0930';
+var APP_BUILD = '20261201-1342';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -8092,8 +8092,11 @@ showToast((where === 'cc' ? '참조에 ' : '받는 사람에 ') + (p.name || p.o
 }
 // 메일 발송 실행 (첨부파일 전달 및 토스트 알림)
 function submitSendMail() {
-var to = document.getElementById('composeTo').value;
-var cc = document.getElementById('composeCc') ? document.getElementById('composeCc').value : '';
+// 여러 주소를 / ; 띄어쓰기로 적어도 모두 받게: 메일 주소만 뽑아 쉼표로 이어 줌 (a@x.com/b@y.com → a@x.com, b@y.com)
+var mailList_ = function(v) { var m = String(v || '').match(/[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}/g) || []; return m.filter(function(x, i) { return m.indexOf(x) === i; }).join(', '); };
+var to = mailList_(document.getElementById('composeTo').value) || document.getElementById('composeTo').value;
+var cc = document.getElementById('composeCc') ? mailList_(document.getElementById('composeCc').value) : '';
+try { document.getElementById('composeTo').value = to; if (document.getElementById('composeCc')) document.getElementById('composeCc').value = cc; } catch (eMl) {}
 var subject = document.getElementById('composeSubject').value;
 var body = document.getElementById('composeBody').value;
 if (!to || !to.trim()) {
