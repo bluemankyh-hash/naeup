@@ -52,6 +52,7 @@
       'https://www.googleapis.com/auth/script.send_mail',
       'https://www.googleapis.com/auth/script.external_request',
       'https://www.googleapis.com/auth/script.scriptapp',
+      'https://www.googleapis.com/auth/contacts',   // 새 명함 → 구글(휴대폰) 연락처
       'https://www.googleapis.com/auth/userinfo.email',
       'openid'
     ].join(' ')
@@ -277,7 +278,7 @@
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261202-1036';
+var APP_BUILD = '20261202-1142';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -4291,14 +4292,17 @@ google.script.run
 .withSuccessHandler((res) => {
 resetContactForm();
 fetchInitialData();
+var ps = res && res.phoneSync;
+var psMsg = !ps ? '' : ps.ok ? (ps.mode === 'created' ? ' · 📱 휴대폰 연락처(구글)에도 넣었어요' : ps.mode === 'filled' ? ' · 📱 휴대폰에 있던 같은 번호 연락처에 회사·직책을 채웠어요' : ' · 📱 휴대폰에 이미 있는 연락처예요') : (ps.reason === 'noapi' ? '' : ' · ⚠️ 휴대폰 연락처에는 못 넣었어요');
 if (res && res.isOverwrite) {
 showToast(`✅ 동일 인물 확인: '${name}' 담당자 최신 정보로 덮어쓰기 완료!`);
 } else {
-showToast(`✅ 담당자가 ${editId ? '수정' : '저장'}되었습니다!`);
+showToast(`✅ 담당자가 ${editId ? '수정' : '저장'}되었습니다!` + psMsg);
 }
 })
 .handleAction({
 action: editId ? "updateContact" : "saveContact",
+phoneSync: !editId,   // 새 담당자(명함)만 휴대폰 연락처에도
 id: editId || '',
 origName: origC ? origC.name : '',
 origPhone: origC ? origC.phone : '',
