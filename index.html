@@ -277,7 +277,7 @@
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261201-1628';
+var APP_BUILD = '20261202-1036';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -2134,7 +2134,7 @@ try { fetchInitialData(false); } catch (e) { ov.style.display = 'none'; }
 <div style="display:flex; flex-direction:column; gap:6px; width:100%; box-sizing:border-box;">
 <div>
 <label style="font-size:11.5px; font-weight:800; color:#334155; display:block; margin-bottom:2px;">받는 사람 (이메일)</label>
-<input type="email" id="depComposeTo" placeholder="수신자 이메일 주소" style="width:100%; min-width:0; height:36px; padding:0 8px; border:1px solid #93C5FD; border-radius:6px; font-size:13.5px !important; box-sizing:border-box; background:#fff;" />
+<input type="email" multiple id="depComposeTo" placeholder="수신자 이메일 주소" style="width:100%; min-width:0; height:36px; padding:0 8px; border:1px solid #93C5FD; border-radius:6px; font-size:13.5px !important; box-sizing:border-box; background:#fff;" />
 </div>
 <div>
 <label style="font-size:11.5px; font-weight:800; color:#334155; display:block; margin-bottom:2px;">제목</label>
@@ -2355,7 +2355,7 @@ try { fetchInitialData(false); } catch (e) { ov.style.display = 'none'; }
 </div>
 <div class="two-col">
 <input type="tel" id="genNewPhone" placeholder="휴대번호" />
-<input type="email" id="genNewEmail" placeholder="이메일" />
+<input type="email" multiple id="genNewEmail" placeholder="이메일" />
 </div>
 </div>
 <label style="margin-top:12px;">📝 내용</label>
@@ -2393,7 +2393,7 @@ try { fetchInitialData(false); } catch (e) { ov.style.display = 'none'; }
 </div>
 <div class="two-col" style="margin-top:6px;">
 <div><input type="tel" id="addContPhone" class="contact-form-input" placeholder="휴대번호" /></div>
-<div><input type="email" id="addContEmail" class="contact-form-input" placeholder="이메일" /></div>
+<div><input type="email" multiple id="addContEmail" class="contact-form-input" placeholder="이메일" /></div>
 </div>
 <!-- [신규] 담당자 메모/업무 이력 입력란 -->
 <div style="margin-top:6px;">
@@ -2733,7 +2733,7 @@ style="padding: 6px 8px; border: 1px solid #86efac; border-radius: 4px; font-siz
 <div><label>종목 (사업자등록증 기준)</label><input type="text" id="suppEditBizItem" placeholder="예: 상하수도관" /></div>
 </div>
 <div class="two-col form-row">
-<div><label>세금계산서 이메일</label><input type="email" id="suppEditEmail" placeholder="yh3524996@hanmail.net" /></div>
+<div><label>세금계산서 이메일</label><input type="email" multiple id="suppEditEmail" placeholder="yh3524996@hanmail.net" /></div>
 <div><label>홈택스/손택스 로그인 ID</label><input type="text" id="suppEditHometaxId" placeholder="홈택스 ID (선택)" /></div>
 </div>
 <div style="background:#f8fafc; border:1px solid var(--border); padding:10px; border-radius:6px; margin-top:8px; display:flex; justify-content:space-between; align-items:center;">
@@ -2810,7 +2810,7 @@ style="padding: 6px 14px; background: #1F5FD6; color: #ffffff; border: none; bor
 <input type="text" id="bmBizType" class="biz-input-box" placeholder="업태/종목" style="margin-bottom:0;" />
 <input type="text" id="bmTel" class="biz-input-box" placeholder="전화/팩스" style="margin-bottom:0;" />
 </div>
-<input type="email" id="bmCompEmail" class="biz-input-box" placeholder="이메일" />
+<input type="email" multiple id="bmCompEmail" class="biz-input-box" placeholder="이메일" />
 <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 15px; margin-bottom: 8px;">
 <span style="font-size: 13px; font-weight: bold; color: #1e3a8a;">👤 담당자</span>
 <div style="display: flex; align-items: center; gap: 6px;">
@@ -2833,7 +2833,7 @@ style="padding: 6px 14px; background: #1F5FD6; color: #ffffff; border: none; bor
 </div>
 <div class="two-col" style="margin-bottom:8px;">
 <input type="tel" id="bmContactPhone" class="biz-input-box" placeholder="휴대번호" style="margin-bottom:0;" />
-<input type="email" id="bmContactEmail" class="biz-input-box" placeholder="이메일" style="margin-bottom:0;" />
+<input type="email" multiple id="bmContactEmail" class="biz-input-box" placeholder="이메일" style="margin-bottom:0;" />
 </div>
 <div style="display:flex; gap:6px; margin-top:6px;">
 <button id="btnSaveBiz" class="btn-add" style="background:#15803d; border-radius:6px; height:42px; font-size:14.5px; flex:1;" onclick="saveBizPartner()">저장</button>
@@ -7664,11 +7664,11 @@ confirmCallback = null;
 </div>
 <div>
 <label style="font-size:12px; font-weight:bold; color:#475569; display:block; margin-bottom:3px;">받는 사람</label>
-<input type="email" id="composeTo" placeholder="수신 이메일" autocomplete="off" onfocus="lockMailComposeViewport()" style="width:100%; height:40px; padding:6px 10px; border:1.5px solid #1F5FD6; border-radius:6px; font-size:16px !important; box-sizing:border-box; background:#ffffff;">
+<input type="email" multiple id="composeTo" placeholder="수신 이메일" autocomplete="off" onfocus="lockMailComposeViewport()" style="width:100%; height:40px; padding:6px 10px; border:1.5px solid #1F5FD6; border-radius:6px; font-size:16px !important; box-sizing:border-box; background:#ffffff;">
 </div>
 <div>
 <label style="font-size:12px; font-weight:bold; color:#475569; display:block; margin-bottom:3px;">참조 (CC)</label>
-<input type="email" id="composeCc" placeholder="참조 이메일" autocomplete="off" onfocus="lockMailComposeViewport()" style="width:100%; height:38px; padding:6px 10px; border:1px solid #cbd5e1; border-radius:6px; font-size:16px !important; box-sizing:border-box; background:#ffffff;">
+<input type="email" multiple id="composeCc" placeholder="참조 이메일" autocomplete="off" onfocus="lockMailComposeViewport()" style="width:100%; height:38px; padding:6px 10px; border:1px solid #cbd5e1; border-radius:6px; font-size:16px !important; box-sizing:border-box; background:#ffffff;">
 </div>
 <div>
 <label style="font-size:12px; font-weight:bold; color:#475569; display:block; margin-bottom:3px;">제목</label>
@@ -8933,7 +8933,7 @@ showToast('❌ 주문서 분석 오류: ' + (err.message || err));
 </div>
 <div>
 <label style="font-size:11.5px; font-weight:bold; color:#475569; display:block; margin-bottom:2px;">공급자 이메일</label>
-<input type="email" id="taxSuppEmail" class="biz-input-box" style="margin-bottom:0;" />
+<input type="email" multiple id="taxSuppEmail" class="biz-input-box" style="margin-bottom:0;" />
 </div>
 </div>
 
@@ -9017,7 +9017,7 @@ showToast('❌ 주문서 분석 오류: ' + (err.message || err));
 <div class="two-col" style="margin-bottom:6px;">
 <div>
 <label style="font-size:11.5px; font-weight:bold; color:#475569; display:block; margin-bottom:2px;">공급받는자 이메일 (계산서 수신용)</label>
-<input type="email" id="taxRecvEmail" class="biz-input-box" placeholder="거래처 세금계산서 이메일" style="margin-bottom:0;" oninput="validateTaxInvoiceReadiness()" />
+<input type="email" multiple id="taxRecvEmail" class="biz-input-box" placeholder="거래처 세금계산서 이메일" style="margin-bottom:0;" oninput="validateTaxInvoiceReadiness()" />
 </div>
 <div>
 <label style="font-size:11.5px; font-weight:bold; color:#475569; display:block; margin-bottom:2px;">공급받는자 사업장 주소</label>
@@ -10038,8 +10038,8 @@ String(inv.recvCeo || ''),
 String(inv.recvAddress || ''),
 String(inv.recvBizType || ''),
 String(inv.recvBizItem || ''),
-String(inv.recvEmail || ''),
-'',
+(window.emailsSplit_ ? emailsSplit_(inv.recvEmail)[0] : String(inv.recvEmail || '')) || '',
+(window.emailsSplit_ ? emailsSplit_(inv.recvEmail)[1] : '') || '',   // 메일이 두 개면 이메일1·이메일2 칸에 따로
 String(inv.supplyTotal || 0),
 String(inv.taxTotal || 0),
 String(inv.remark || '')
@@ -19368,6 +19368,18 @@ window.bizTidy_ = function(d){
   window.addEventListener('hashchange', function() { if (/pcimport=/.test(location.hash)) start(); });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
+</script>
+<script>
+/* ===== 메일 주소 두 개 이상: '/'로 붙이지 않고 각각 =====
+   · emailsSplit_: 어떤 구분자로 적었든 주소 하나씩 나눔
+   · 메일 칸에서 손을 떼면(blur) a@x.com/b@y.com → a@x.com, b@y.com 으로 정리 */
+window.emailsSplit_ = function(v) { var m = String(v || '').match(/[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}/g) || []; return m.filter(function(x, i) { return m.indexOf(x) === i; }); };
+window.emailsJoin_ = function(v) { var l = emailsSplit_(v); return l.length ? l.join(', ') : String(v || '').trim(); };
+document.addEventListener('blur', function(e) {
+  var el = e.target; if (!el || !el.id || !/mail/i.test(el.id) || /^compose/.test(el.id)) return;
+  if (el.isContentEditable) { var t = el.innerText || ''; if (/@/.test(t) && emailsSplit_(t).length > 1) { var j = emailsJoin_(t); if (j !== t.trim()) el.innerText = j; } return; }
+  if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') { var v = el.value || ''; if (/@/.test(v) && emailsSplit_(v).length > 1) { var k = emailsJoin_(v); if (k !== v.trim()) { el.value = k; try { el.dispatchEvent(new Event('input', { bubbles: true })); } catch (x) {} } } }
+}, true);
 </script>
 </body>
 </html>
