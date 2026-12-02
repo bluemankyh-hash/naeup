@@ -278,7 +278,7 @@
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261202-1142';
+var APP_BUILD = '20261202-1707';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -19384,6 +19384,52 @@ document.addEventListener('blur', function(e) {
   if (el.isContentEditable) { var t = el.innerText || ''; if (/@/.test(t) && emailsSplit_(t).length > 1) { var j = emailsJoin_(t); if (j !== t.trim()) el.innerText = j; } return; }
   if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') { var v = el.value || ''; if (/@/.test(v) && emailsSplit_(v).length > 1) { var k = emailsJoin_(v); if (k !== v.trim()) { el.value = k; try { el.dispatchEvent(new Event('input', { bubbles: true })); } catch (x) {} } } }
 }, true);
+</script>
+<style id="multiEmailCss">
+.me-box{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
+.me-row{display:flex;gap:6px;align-items:center}
+.me-row input{flex:1 1 auto;min-width:0;margin:0 !important}
+.me-row .me-del{flex:none;width:40px !important;min-width:40px;height:40px !important;padding:0 !important;border:none;border-radius:12px !important;background:#FDECEA !important;color:#C0362B !important;font-size:18px !important;line-height:1}
+.me-add{align-self:flex-start;height:34px !important;padding:0 12px !important;border:1px dashed #C9D7F8 !important;border-radius:10px !important;background:#EEF3FF !important;color:#1D4ED8 !important;font-size:13px !important;font-weight:700 !important}
+</style>
+<script>
+/* ===== 메일 칸: 메일 하나에 칸 하나 (1개면 1칸, 2개면 2칸 …) =====
+   시트에는 지금처럼 한 칸에 'a@x.com, b@y.com'으로 저장 → 다른 화면·홈택스·메일 보내기가 하나씩 나눠 씀 */
+(function(){
+  var proto = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+  function split(v){ return window.emailsSplit_ ? emailsSplit_(v) : String(v || '').split(/[\s,;\/]+/).filter(Boolean); }
+  function multiEmail(id){
+    var inp = document.getElementById(id); if (!inp || inp.__me) return; inp.__me = true;
+    var box = document.createElement('div'); box.className = 'me-box'; box.id = id + '_me';
+    inp.style.display = 'none'; inp.parentNode.insertBefore(box, inp.nextSibling);
+    var getRaw = function(){ return proto.get.call(inp); }, setRaw = function(v){ proto.set.call(inp, v); };
+    function collect(){
+      var vals = [].map.call(box.querySelectorAll('input'), function(x){ return x.value.trim(); }).filter(Boolean);
+      setRaw(vals.join(', ')); try { inp.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) {}
+    }
+    function render(list){
+      if (!list.length) list = [''];
+      box.innerHTML = '';
+      list.forEach(function(m, i){
+        var row = document.createElement('div'); row.className = 'me-row';
+        var e = document.createElement('input'); e.type = 'email'; e.className = inp.className; e.value = m;
+        e.placeholder = i === 0 ? (inp.placeholder || '이메일') : '메일 ' + (i + 1); e.setAttribute('autocomplete', 'off'); e.setAttribute('inputmode', 'email');
+        e.addEventListener('input', collect);
+        e.addEventListener('blur', function(){ var l = split(e.value); if (l.length > 1) { var all = [].map.call(box.querySelectorAll('input'), function(x){ return x === e ? l : split(x.value); }); render([].concat.apply([], all)); collect(); } });
+        row.appendChild(e);
+        if (list.length > 1) { var d = document.createElement('button'); d.type = 'button'; d.className = 'me-del'; d.setAttribute('aria-label', '이 메일 지우기'); d.textContent = '×'; d.onclick = function(){ var rest = [].map.call(box.querySelectorAll('input'), function(x){ return x.value.trim(); }); rest.splice(i, 1); render(rest); collect(); }; row.appendChild(d); }
+        box.appendChild(row);
+      });
+      var add = document.createElement('button'); add.type = 'button'; add.className = 'me-add'; add.textContent = '+ 메일 추가';
+      add.onclick = function(){ var cur = [].map.call(box.querySelectorAll('input'), function(x){ return x.value.trim(); }); cur.push(''); render(cur); var ins = box.querySelectorAll('input'); ins[ins.length - 1].focus(); };
+      box.appendChild(add);
+    }
+    Object.defineProperty(inp, 'value', { configurable: true, get: getRaw, set: function(v){ setRaw(v); var l = split(v); if (!l.length && String(v || '').trim()) l = [String(v).trim()]; render(l); setRaw(l.join(', ')); } });
+    render(split(getRaw()));
+  }
+  function init(){ ['bmCompEmail', 'bmContactEmail', 'addContEmail', 'genNewEmail', 'taxRecvEmail'].forEach(multiEmail); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
 </script>
 </body>
 </html>
