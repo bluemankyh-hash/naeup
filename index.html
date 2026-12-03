@@ -278,7 +278,7 @@
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261203-2002';
+var APP_BUILD = '20261203-2124';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -2894,6 +2894,23 @@ var allFieldLogs = [];
 var pricesSpacepro = [];
 var pricesCoating = [];
 var allSchedules = [];
+/* 일정 날짜에 연도가 없으면('10/20', '10.20', '10월 20일') 연도를 붙여 2026-10-20 형식으로 — 제미니가 쓴 줄도 정렬·달력에 맞게.
+   연도는 올해로 보되, 오늘보다 6달 넘게 뒤면 작년으로 봄 */
+function normSchedDates_(list) {
+  if (!Array.isArray(list)) return list || [];
+  var now = new Date(), y = now.getFullYear();
+  list.forEach(function(sc) {
+    if (!sc || typeof sc !== 'object') return;
+    var d = String(sc.date == null ? '' : sc.date).trim();
+    var m = d.match(/^(\d{1,2})\s*[\/.월-]\s*(\d{1,2})\s*일?$/);
+    if (!m) return;
+    var mo = Number(m[1]), da = Number(m[2]); if (mo < 1 || mo > 12 || da < 1 || da > 31) return;
+    var yy = y, t = new Date(yy, mo - 1, da);
+    if (t - now > 183 * 86400000) yy = y - 1;
+    sc.date = yy + '-' + ('0' + mo).slice(-2) + '-' + ('0' + da).slice(-2);
+  });
+  return list;
+}
 var currentEditingDocId = null;
 var currentDocType = 'PO';
 var currentFilterStep = null;
@@ -3061,7 +3078,7 @@ try { setTimeout(loadHubBriefing, 300); } catch (eB) {}
 try { if (!window.__nearInit) { window.__nearInit = 1; setTimeout(initNearby, 600); } } catch (eN) {}
 pricesSpacepro = data.pricesSpacepro || [];
 pricesCoating = data.pricesCoating || [];
-allSchedules = Array.isArray(data.schedules) ? data.schedules : [];
+allSchedules = normSchedDates_(Array.isArray(data.schedules) ? data.schedules : []);
 allTaxInvoices = Array.isArray(data.taxInvoices) ? data.taxInvoices : [];
 allDeposits = Array.isArray(data.deposits) ? data.deposits : [];
 if (Array.isArray(data.manholeOrders) && typeof setServerManholeOrderHistory === 'function') {
@@ -3100,7 +3117,7 @@ if (!data._v2ScheduleSync || !Array.isArray(data.schedules)) {
 google.script.run
 .withSuccessHandler((resV2) => {
 if (resV2 && Array.isArray(resV2.schedules)) {
-allSchedules = resV2.schedules;
+allSchedules = normSchedDates_(resV2.schedules);
 renderCalendar();
 if (docModalEl && docModalEl.style.display === 'flex') {
 renderDocCards();
@@ -3110,7 +3127,7 @@ renderDocCards();
 .withFailureHandler(() => {
 google.script.run.withSuccessHandler((schedList) => {
 if (Array.isArray(schedList)) {
-allSchedules = schedList;
+allSchedules = normSchedDates_(schedList);
 renderCalendar();
 if (docModalEl && docModalEl.style.display === 'flex') {
 renderDocCards();
@@ -8388,7 +8405,7 @@ rowData: rowData
 const handleSheetResponse = function(res) {
 document.getElementById('loadingOverlay').style.display = 'none';
 if (res && res.success && Array.isArray(res.schedules)) {
-allSchedules = res.schedules;
+allSchedules = normSchedDates_(res.schedules);
 cancelEditCalendarSchedule(targetDate);
 renderCalendar();
 renderDocCards();
@@ -8450,7 +8467,7 @@ sheetName: sheetName || ''
 const handleDelResponse = function(res) {
 document.getElementById('loadingOverlay').style.display = 'none';
 if (res && res.success && Array.isArray(res.schedules)) {
-allSchedules = res.schedules;
+allSchedules = normSchedDates_(res.schedules);
 renderCalendar();
 renderDocCards();
 if (res.deleted === false) showCustomAlert("시트에서 해당 일정을 찾지 못했어요. 이미 지워졌거나 내용이 바뀌었을 수 있어요. [🔄 동기화] 후 다시 시도해 주세요.", "삭제 확인");
@@ -16276,7 +16293,7 @@ function v3SchedSave(){
   var done = function(res){
     document.getElementById('loadingOverlay').style.display = 'none';
     if (res && res.success && Array.isArray(res.schedules)) {
-      allSchedules = res.schedules; v3SchedEdit = null;
+      allSchedules = normSchedDates_(res.schedules); v3SchedEdit = null;
       var f = document.getElementById('v3SchedForm'); if (f) f.classList.remove('open');
       renderCalendar(); v3RenderDay();
       showToast(x ? '✅ 일정을 고쳤어요' : '✅ 일정을 등록했어요');
