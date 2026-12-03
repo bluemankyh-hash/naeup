@@ -275,7 +275,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261203-2353';
+var APP_BUILD = '20261204-0004';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -16904,10 +16904,10 @@ function v3ChooseDocType(cb){
       '<div id="vaRow"><button type="button" id="vaMic" aria-label="말하기">🎤</button><div id="vaTxt"><div id="vaHeard"></div><div id="vaSay"></div></div></div>' +
       '<div id="vaAsk"><button type="button" id="vaYes">✅ 저장</button><button type="button" id="vaNo">취소</button></div>' +
       '<div id="vaType"><input id="vaInput" placeholder="키보드의 🎤를 눌러 말하세요" enterkeyhint="send"><button type="button" id="vaSend">보내기</button></div>' +
-      '<div id="vaHelp">편하게 말하세요 🤖 예) "강림건설 소장한테 견적 보내야 하는 거 잊지 않게 해줘" · "월요일 병원 일정 수요일 10시로 미뤄" · "만덕건설 1155만 원 들어왔어" · "남경토건 합천 하수관로 견적서 만들어줘, 1호맨홀 900 300 두 개" · "방글라데시 검수 끝났어" · "오늘 업무" · "그만"</div>';
+      '';
     document.body.appendChild(box);
     $('vaX').onclick = vaClose;
-    $('vaMic').onclick = function(){ if (V.listening) stopListen(); else startListen(); };
+    $('vaMic').onclick = function(){ unlockAudio(); if (V.listening) stopListen(); else startListen(); };
     $('vaYes').onclick = function(){ handle('응 그래'); };
     $('vaNo').onclick = function(){ handle('아니 취소'); };
     $('vaSend').onclick = function(){ var t = $('vaInput').value.trim(); $('vaInput').value = ''; if (t) handle(t); };
@@ -16915,18 +16915,53 @@ function v3ChooseDocType(cb){
     if (!SR) $('vaType').style.display = 'flex';
   }
 
+  /* 🔊 말하기 — 1) 브라우저 기본 읽기 2) 1.5초 안에 소리가 시작 안 되면(아이폰에서 흔함) AI 목소리 소리 파일로
+     아이폰은 버튼을 누른 순간에만 소리를 열어 주므로, 비서를 열 때·마이크를 누를 때 소리 통로를 미리 열어 둠 */
+  var SILENT_WAV = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
+  function unlockAudio(){
+    try { if (!V.audio) { V.audio = new Audio(); V.audio.setAttribute('playsinline', ''); } V.audio.src = SILENT_WAV; var pr = V.audio.play(); if (pr && pr.catch) pr.catch(function(){}); } catch (e) {}
+    try { if (window.speechSynthesis && !V.ttsWarm) { var w = new SpeechSynthesisUtterance(' '); w.volume = 0; speechSynthesis.speak(w); V.ttsWarm = true; } } catch (e) {}
+  }
+  function pcmToWav(b64, rate){
+    var bin = atob(b64), n = bin.length, buf = new ArrayBuffer(44 + n), v = new DataView(buf), i;
+    function ws(o, t){ for (var k = 0; k < t.length; k++) v.setUint8(o + k, t.charCodeAt(k)); }
+    ws(0, 'RIFF'); v.setUint32(4, 36 + n, true); ws(8, 'WAVE'); ws(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); ws(36, 'data'); v.setUint32(40, n, true);
+    var u8 = new Uint8Array(buf, 44); for (i = 0; i < n; i++) u8[i] = bin.charCodeAt(i);
+    return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+  }
+  function aiVoice(text, then){
+    var fin = false; function end(){ if (fin) return; fin = true; if (then) setTimeout(then, 250); }
+    if (!(window.google && google.script && google.script.run)) return end();
+    var guard = setTimeout(end, 20000);
+    google.script.run.withSuccessHandler(function(r){
+      if (!r || !r.success || !r.audio) { clearTimeout(guard); V.aiVoiceBad = (V.aiVoiceBad || 0) + 1; return end(); }
+      try {
+        var m = String(r.mime || '').match(/rate=(\d+)/), url = /wav|mpeg|mp3|ogg/i.test(r.mime || '') ? 'data:' + r.mime + ';base64,' + r.audio : pcmToWav(r.audio, m ? +m[1] : 24000);
+        var a = V.audio || (V.audio = new Audio()); a.onended = function(){ clearTimeout(guard); end(); }; a.onerror = function(){ clearTimeout(guard); end(); };
+        a.src = url; var pr = a.play(); if (pr && pr.catch) pr.catch(function(){ clearTimeout(guard); end(); });
+      } catch (e) { clearTimeout(guard); end(); }
+    }).withFailureHandler(function(){ clearTimeout(guard); end(); }).handleAction({ action: 'voiceTts', text: text });
+  }
   function say(text, then){
     $('vaSay').textContent = text;
     setTimeout(padForPanel, 30);
+    var spoken = String(text).replace(/[•·]/g, ', ').replace(/₩/g, '').replace(/"/g, '').replace(/[\u{1F300}-\u{1FAFF}☀-➿]/gu, '');
+    if (V.useAiVoice && (V.aiVoiceBad || 0) < 3) return aiVoice(spoken, then);
     try {
-      if (!window.speechSynthesis) { if (then) setTimeout(then, 300); return; }
-      speechSynthesis.cancel();
-      var u = new SpeechSynthesisUtterance(String(text).replace(/[•·]/g, ', ').replace(/₩/g, '').replace(/"/g, ''));
-      u.lang = 'ko-KR'; u.rate = 1.05;
+      if (!window.speechSynthesis) { if ((V.aiVoiceBad || 0) < 3) return aiVoice(spoken, then); if (then) setTimeout(then, 300); return; }
+      var fin = false, started = false, watch = null;
+      var end = function(){ if (fin) return; fin = true; clearTimeout(watch); if (then) setTimeout(then, 250); };
+      var u = new SpeechSynthesisUtterance(spoken);
+      u.lang = 'ko-KR'; u.rate = 1.05; u.volume = 1;
       var ko = (speechSynthesis.getVoices() || []).filter(function(v){ return /ko/i.test(v.lang); })[0]; if (ko) u.voice = ko;
-      u.onend = function(){ if (then) setTimeout(then, 250); };
-      u.onerror = function(){ if (then) setTimeout(then, 250); };
-      speechSynthesis.speak(u);
+      u.onstart = function(){ started = true; };
+      u.onend = end; u.onerror = end;
+      // 1.5초 안에 읽기가 시작 안 되면 이 기기는 기본 읽기가 막힌 것 → 이번부터 AI 목소리로
+      watch = setTimeout(function(){ if (started || fin) return; fin = true; try { speechSynthesis.cancel(); } catch (e) {} V.useAiVoice = true; aiVoice(spoken, then); }, 1500);
+      var go2 = function(){ try { speechSynthesis.speak(u); } catch (e) { end(); } };
+      // 아이폰 버그: 멈추게(cancel) 한 직후 바로 말 시키면 소리 없이 무시됨 → 잠깐 쉬고 말하기
+      if (speechSynthesis.speaking || speechSynthesis.pending) { speechSynthesis.cancel(); setTimeout(go2, 150); } else go2();
     } catch (e) { if (then) then(); }
   }
   function listenAgain(){
@@ -16939,7 +16974,8 @@ function v3ChooseDocType(cb){
   function startListen(){
     if (!SR) { $('vaInput').focus(); return; }
     try { if (V.rec) V.rec.abort(); } catch (e) {}
-    try { speechSynthesis.cancel(); } catch (e) {}
+    try { if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel(); } catch (e) {}
+    try { if (V.audio && !V.audio.paused) V.audio.pause(); } catch (e) {}
     var r = new SR(); V.rec = r; r.lang = 'ko-KR'; r.interimResults = true; r.continuous = true; r.maxAlternatives = 1;
     var finalText = '', last = '', quietT = null, maxT = setTimeout(function(){ try { r.stop(); } catch (e) {} }, 30000);
     // 말을 잠깐 멈춰도 바로 끊지 않음: 마지막 말 뒤 1.8초 조용하면 끝 (예전엔 숨만 쉬어도 끊겼음)
@@ -17338,12 +17374,12 @@ function v3ChooseDocType(cb){
   }
 
   window.vaOpen = function(){
-    build(); V.open = true; V.pending = null; V.quiet = 0; clearAsk();
+    build(); unlockAudio(); V.open = true; V.pending = null; V.quiet = 0; clearAsk();
     $('vaBox').classList.add('on'); $('vaHeard').textContent = ''; document.body.classList.add('va-open'); setTimeout(padForPanel, 50);
     try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(function(l){ V.lock = l; }).catch(function(){}); } catch (e) {}
     say(SR ? '무엇을 도와드릴까요?' : '이 화면에서는 음성 인식이 안 돼요. 아래 칸을 누르고 키보드의 마이크로 말해 주세요.', SR ? startListen : null);
   };
-  window.vaClose = function(){ V.open = false; V.pending = null; V.queue = []; try { speechSynthesis.cancel(); } catch (e) {} try { V.rec && V.rec.abort(); } catch (e) {} try { V.lock && V.lock.release(); } catch (e) {} var b = $('vaBox'); if (b) b.classList.remove('on'); document.body.classList.remove('va-open'); document.body.style.paddingBottom = ''; };
+  window.vaClose = function(){ V.open = false; V.pending = null; V.queue = []; try { speechSynthesis.cancel(); } catch (e) {} try { if (V.audio) V.audio.pause(); } catch (e) {} try { V.rec && V.rec.abort(); } catch (e) {} try { V.lock && V.lock.release(); } catch (e) {} var b = $('vaBox'); if (b) b.classList.remove('on'); document.body.classList.remove('va-open'); document.body.style.paddingBottom = ''; };
   document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && V.open) vaClose(); });
   window.__vaHandle = handle; window.__vaParseWhen = parseWhen;   // 점검용
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build); else build();
