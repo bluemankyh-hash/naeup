@@ -275,12 +275,14 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261203-2153';
+var APP_BUILD = '20261203-2156';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
     /* 화면 전체(1.3MB) 대신 작은 version.json만 받아 비교 — 앱이 다 뜬 뒤에 */
     setTimeout(function(){ fetch(location.pathname.replace(/[^\/]*$/, '') + 'version.json?cb=' + Date.now(), { cache: 'no-store' }).then(function(r) { return r.ok ? r.text() : ''; }).then(function(t) {
+      // 비상 스위치: version.json 에 "sw":"off" 를 넣으면 보관 담당을 끄고 인터넷에서 새로 받음
+      if (t && /"sw"\s*:\s*"off"/.test(t) && navigator.serviceWorker) { navigator.serviceWorker.getRegistrations().then(function(rs) { rs.forEach(function(r) { r.unregister(); }); if (window.caches) caches.keys().then(function(ks) { ks.forEach(function(k) { caches.delete(k); }); }); }); }
       var m = t && t.match(/"b"\s*:\s*"(\d{8}[^"]*)"/);
       if (m && m[1] !== APP_BUILD) {
         var key = 'naeup_reload_' + m[1];
@@ -288,6 +290,10 @@ var APP_BUILD = '20261203-2153';
         location.replace(location.pathname + '?v=' + encodeURIComponent(m[1]) + location.hash);
       }
     }).catch(function() {}); }, 2500);
+    // 앱 화면을 기기에 보관 (두 번째부터 바로 열림 · 새 버전은 위 확인으로 자동 적용)
+    if ('serviceWorker' in navigator && (/^https:/.test(location.protocol) || location.hostname === 'localhost')) {
+      window.addEventListener('load', function() { navigator.serviceWorker.register('sw.js', { scope: './' }).catch(function() {}); });
+    }
     document.addEventListener('DOMContentLoaded', function() {
       var tag = document.createElement('div'); tag.textContent = '버전 ' + APP_BUILD.replace(/^(\d{4})(\d{2})(\d{2})-?(\d{2})?(\d{2})?.*/, '$2-$3 $4:$5');
       tag.style.cssText = 'position:fixed;left:6px;bottom:4px;font-size:10px;color:#94A3B8;z-index:5;pointer-events:none';
