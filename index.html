@@ -275,7 +275,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261203-2209';
+var APP_BUILD = '20261203-2353';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -16929,7 +16929,10 @@ function v3ChooseDocType(cb){
       speechSynthesis.speak(u);
     } catch (e) { if (then) then(); }
   }
-  function listenAgain(){ if (V.open && SR) startListen(); }
+  function listenAgain(){
+    if (V.queue && V.queue.length && !V.pending) { var nx = V.queue.shift(); return setTimeout(function(){ execPlan(nx); }, 400); }
+    if (V.open && SR) startListen();
+  }
   function ask(desc, run){ V.pending = { kind: 'save', run: run }; $('vaYes').textContent = '✅ 저장'; $('vaAsk').classList.add('on'); say(desc + '\n저장할까요?', listenAgain); }
   function clearAsk(){ $('vaAsk').classList.remove('on'); }
 
@@ -16937,12 +16940,25 @@ function v3ChooseDocType(cb){
     if (!SR) { $('vaInput').focus(); return; }
     try { if (V.rec) V.rec.abort(); } catch (e) {}
     try { speechSynthesis.cancel(); } catch (e) {}
-    var r = new SR(); V.rec = r; r.lang = 'ko-KR'; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
-    var finalText = '', last = '';
+    var r = new SR(); V.rec = r; r.lang = 'ko-KR'; r.interimResults = true; r.continuous = true; r.maxAlternatives = 1;
+    var finalText = '', last = '', quietT = null, maxT = setTimeout(function(){ try { r.stop(); } catch (e) {} }, 30000);
+    // 말을 잠깐 멈춰도 바로 끊지 않음: 마지막 말 뒤 1.8초 조용하면 끝 (예전엔 숨만 쉬어도 끊겼음)
+    function quietLater(ms){ clearTimeout(quietT); quietT = setTimeout(function(){ try { r.stop(); } catch (e) {} }, ms); }
     r.onstart = function(){ V.listening = true; $('vaMic').classList.add('listen'); $('vaHeard').textContent = '듣고 있어요…'; };
-    r.onresult = function(ev){ var t = ''; for (var i = 0; i < ev.results.length; i++) { t += ev.results[i][0].transcript; if (ev.results[i].isFinal) finalText = t; } last = t; $('vaHeard').textContent = '“' + t + '”'; };
+    r.onresult = function(ev){
+      var t = '', fin = '';
+      for (var i = 0; i < ev.results.length; i++) {
+        var piece = String(ev.results[i][0].transcript || '');
+        // 아이폰은 조각마다 앞말을 통째로 다시 줄 때가 있어 겹치지 않게
+        if (t && piece.trim().indexOf(t.trim()) === 0) t = piece; else t += (t && !/\s$/.test(t) && !/^\s/.test(piece) ? ' ' : '') + piece;
+        if (ev.results[i].isFinal) fin = t;
+      }
+      if (fin) finalText = fin; last = t; $('vaHeard').textContent = '“' + t + '”';
+      quietLater(V.pending ? 1200 : 1800);
+    };
     r.onerror = function(ev){ if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') { $('vaType').style.display = 'flex'; say('마이크 권한이 꺼져 있어요. 아래 칸에서 키보드 마이크로 말해 주세요.'); } };
     r.onend = function(){
+      clearTimeout(quietT); clearTimeout(maxT);
       V.listening = false; $('vaMic').classList.remove('listen');
       var t = (finalText || last || '').trim();
       if (t) { V.quiet = 0; handle(t); }
@@ -17077,6 +17093,7 @@ function v3ChooseDocType(cb){
       if (p.kind === 'what') { if (YES.test(t)) return planTodo(p.text); if (NO.test(t)) return say('알겠어요.', listenAgain); }
       if (p.kind === 'confirmBox') { var okB = $(p.ok), noB = p.no ? $(p.no) : null; if (YES.test(t) || /완료|삭제|지워/.test(t) && !NO.test(t)) { if (okB) okB.click(); return say(p.done || '처리했어요.', listenAgain); } if (NO.test(t)) { if (noB) noB.click(); else if (p.noFn) { try { p.noFn(); } catch (e) {} } return say('그대로 둘게요.', listenAgain); } }
     }
+    V.queue = [];
     if (!V.noAI && navigator.onLine !== false && window.google && google.script && google.script.run) return aiPlan(t);
     return rulesHandle(t);
   }
@@ -17114,6 +17131,7 @@ function v3ChooseDocType(cb){
     }
     var w = parseWhen(t);
     if ((w.date || w.time) && w.rest) return planSched(t);
+    if (V.aiFailed) { V.aiFailed = false; return say('AI 연결이 늦어서 제대로 못 알아들었어요. 한 번만 다시 말해 주세요.', listenAgain); }
     V.pending = { kind: 'what', text: t };
     say('"' + t + '" 를 할 일로 적을까요?', listenAgain);
   }
@@ -17125,7 +17143,21 @@ function v3ChooseDocType(cb){
     var now = new Date(), end = new Date(now); end.setDate(end.getDate() + 14);
     var sch = (window.allSchedules || []).filter(function(x){ var d = String(x.date || ''); return d >= ymd(new Date(now.getTime() - 86400000 * 3)) && d <= ymd(end); }).slice(0, 60).map(function(x){ return { date: x.date, title: x.title || x.content, cat: x.category, loc: x.location || '' }; });
     var docs = (window.allDocRecords || []).slice().sort(function(a, b){ return String(b.date || '').localeCompare(String(a.date || '')); }).slice(0, 25).map(function(r){ return { type: r.docType, date: r.date, project: r.project, partner: r.recvCompany, step: r.flowStatus }; });
+    function slim(o, n){ var r = {}, c = 0; if (!o || typeof o !== 'object') return o; Object.keys(o).forEach(function(k){ if (c >= (n || 10) || /id$|Id$|row|url|link|pdf|file|token|html|json/i.test(k)) return; var v = o[k]; if (typeof v === 'number' || (typeof v === 'string' && v && v.length <= 80)) { r[k] = v; c++; } }); return r; }
+    var since = ymd(new Date(now.getTime() - 86400000 * 400));
+    var docsFull = (window.allDocRecords || []).filter(function(r){ return r && !r.hidden && String(r.date || '') >= since; }).sort(function(a, b){ return String(b.date || '').localeCompare(String(a.date || '')); }).slice(0, 150).map(function(r){
+      return { type: r.docType, date: r.date, project: r.project, partner: r.recvCompany, step: r.flowStatus, total: r.totalAmount || r.supplyAmount || '',
+        items: (Array.isArray(r.items) ? r.items : []).slice(0, 12).map(function(x){ return [x.name, x.qty, x.price].join('/'); }).join('; ') };
+    });
+    var extra = {
+      docsWithItems: docsFull,   // items: "품명/수량/단가; …"
+      deposits: (window.allDeposits || []).slice(-200).map(function(x){ return slim(x, 8); }),
+      taxInvoices: (typeof allTaxInvoices !== 'undefined' ? allTaxInvoices : []).slice(-120).map(function(x){ return slim(x, 8); }),
+      fieldLogs: (typeof allFieldLogs !== 'undefined' ? allFieldLogs : []).slice(-60).map(function(x){ return slim(x, 6); }),
+      contactBook: (window.allContacts || []).slice(0, 400).map(function(c){ return [c.org || c.company || '', c.name || '', c.role || c.title || '', c.phone || c.mobile || ''].filter(Boolean).join(' '); })
+    };
     return {
+      extra: extra,
       today: ymd(now), weekday: '일월화수목금토'[now.getDay()] + '요일', screen: (function(){ try { return v3CurKey(); } catch (e) { return ''; } })(),
       schedules: sch, todos: activeTodos().slice(0, 40).map(function(x){ return x.task; }),
       unpaid: unpaid().slice(0, 30).map(function(x){ return { company: x.company, amount: x.amount, date: x.date, memo: x.memo || '' }; }),
@@ -17136,13 +17168,20 @@ function v3ChooseDocType(cb){
   }
   function aiPlan(t){
     $('vaSay').textContent = '🤖 생각 중…';
-    var done = false, timer = setTimeout(function(){ if (done) return; done = true; V.noAIOnce = true; rulesHandle(t); }, 9000);
+    var slow = setTimeout(function(){ if (!done) $('vaSay').textContent = '🤖 찾아보는 중… 조금만 기다려 주세요'; }, 5000);
+    var done = false, timer = setTimeout(function(){ if (done) return; done = true; clearTimeout(slow); V.aiFailed = true; rulesHandle(t); }, 25000);
     V.hist.push({ r: 'u', t: t }); if (V.hist.length > 10) V.hist = V.hist.slice(-10);
     google.script.run.withSuccessHandler(function(res){
-      if (done) return; done = true; clearTimeout(timer);
-      if (!res || !res.success || !res.plan) return rulesHandle(t);   // AI가 안 되면 규칙 방식으로
-      execPlan(res.plan);
-    }).withFailureHandler(function(){ if (done) return; done = true; clearTimeout(timer); rulesHandle(t); })
+      if (done) return; done = true; clearTimeout(timer); clearTimeout(slow);
+      if (!res || !res.success || !res.plan) { V.aiFailed = true; return rulesHandle(t); }   // AI가 안 되면 규칙 방식으로
+      var P = res.plan;
+      if (Array.isArray(P.steps) && P.steps.length) {   // 한 번에 여러 가지 → 순서대로
+        V.queue = P.steps.slice(1);
+        if (V.queue.length && P.say) V.hist.push({ r: 'a', t: P.say });
+        return execPlan(P.steps[0]);
+      }
+      execPlan(P);
+    }).withFailureHandler(function(){ if (done) return; done = true; clearTimeout(timer); clearTimeout(slow); V.aiFailed = true; rulesHandle(t); })
       .handleAction({ action: 'voiceAgent', text: t, ctx: buildCtx(), history: V.hist.slice(0, -1) });
   }
   function sayH(text, then){ V.hist.push({ r: 'a', t: text }); say(text, then); }
@@ -17304,7 +17343,7 @@ function v3ChooseDocType(cb){
     try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(function(l){ V.lock = l; }).catch(function(){}); } catch (e) {}
     say(SR ? '무엇을 도와드릴까요?' : '이 화면에서는 음성 인식이 안 돼요. 아래 칸을 누르고 키보드의 마이크로 말해 주세요.', SR ? startListen : null);
   };
-  window.vaClose = function(){ V.open = false; V.pending = null; try { speechSynthesis.cancel(); } catch (e) {} try { V.rec && V.rec.abort(); } catch (e) {} try { V.lock && V.lock.release(); } catch (e) {} var b = $('vaBox'); if (b) b.classList.remove('on'); document.body.classList.remove('va-open'); document.body.style.paddingBottom = ''; };
+  window.vaClose = function(){ V.open = false; V.pending = null; V.queue = []; try { speechSynthesis.cancel(); } catch (e) {} try { V.rec && V.rec.abort(); } catch (e) {} try { V.lock && V.lock.release(); } catch (e) {} var b = $('vaBox'); if (b) b.classList.remove('on'); document.body.classList.remove('va-open'); document.body.style.paddingBottom = ''; };
   document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && V.open) vaClose(); });
   window.__vaHandle = handle; window.__vaParseWhen = parseWhen;   // 점검용
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build); else build();
