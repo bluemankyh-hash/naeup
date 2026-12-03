@@ -273,12 +273,9 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" media="print" onload="this.media='all'" />
 <!-- OCR 및 엑셀 라이브러리 -->
-<script defer src="https://cdn.jsdelivr.net/npm/tesseract.js@4/dist/tesseract.min.js"></script>
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261203-2124';
+var APP_BUILD = '20261203-2153';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -315,7 +312,45 @@ function pdfItemsToText_(items) {
   return lines.map(function(l) { return l.parts.join('').replace(/\s{2,}/g, ' ').trim(); }).filter(Boolean).join('\n');
 }
 </script>
-<script>document.addEventListener("DOMContentLoaded",function(){if(typeof pdfjsLib!=="undefined"&&pdfjsLib.GlobalWorkerOptions){pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js";}});</script>
+<script>
+/* ===== 무거운 도구는 쓸 때만 받기 (엑셀 · PDF 읽기) =====
+   · 앱이 뜬 뒤 한가할 때 미리 받아 둠 → 대부분은 누를 때 이미 준비돼 있음
+   · 아직 안 받았는데 파일을 고르거나 엑셀 버튼을 누르면: 받은 다음 그 동작을 그대로 이어서 함 */
+(function(){
+  var SRC = { pdf: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js', xlsx: 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js' };
+  var ready = { pdf: function(){ return typeof window.pdfjsLib !== 'undefined'; }, xlsx: function(){ return typeof window.XLSX !== 'undefined'; } };
+  var loading = {};
+  window.naeupLib = function(name) {
+    if (ready[name]()) return Promise.resolve();
+    if (loading[name]) return loading[name];
+    loading[name] = new Promise(function(ok, bad) {
+      var sc = document.createElement('script'); sc.src = SRC[name]; sc.async = true;
+      sc.onload = function() {
+        if (name === 'pdf' && window.pdfjsLib && pdfjsLib.GlobalWorkerOptions) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
+        ok();
+      };
+      sc.onerror = function() { loading[name] = null; bad(new Error('도구를 불러오지 못했어요')); };
+      document.head.appendChild(sc);
+    });
+    return loading[name];
+  };
+  window.naeupLibs = function() { return Promise.all([naeupLib('pdf'), naeupLib('xlsx')]); };
+  // 앱이 다 뜨고 6초 뒤, 한가할 때 미리 받기
+  window.addEventListener('load', function() {
+    setTimeout(function() { var go = function() { naeupLibs().catch(function() {}); }; if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 4000 }); else go(); }, 6000);
+  });
+  // 파일을 고르는 순간 미리 받기 시작
+  document.addEventListener('pointerdown', function(e) { var t = e.target; if (t && t.closest && t.closest('input[type=file], label[for], [onclick*="File"], [onclick*="file"]')) naeupLibs().catch(function() {}); }, true);
+  // 파일을 골랐는데 아직 도구가 없으면: 받고 나서 같은 동작을 다시
+  document.addEventListener('change', function(e) {
+    var t = e.target; if (!t || t.type !== 'file' || t.__libRetry) return;
+    if (ready.pdf() && ready.xlsx()) return;
+    e.stopImmediatePropagation(); e.preventDefault();
+    if (typeof showToast === 'function') showToast('⏳ 파일 읽는 도구를 준비하고 있어요…');
+    naeupLibs().catch(function() {}).then(function() { t.__libRetry = true; try { t.dispatchEvent(new Event('change', { bubbles: true })); } finally { t.__libRetry = false; } });
+  }, true);
+})();
+</script>
 <style>
 /* 크고 시원한 닫기 버튼 일괄 스타일 적용 */
 button[onclick^="closeSection"], .btn-close-unified {
@@ -19488,6 +19523,20 @@ document.addEventListener('blur', function(e) {
   }
   function init(){ ['bmCompEmail', 'bmContactEmail', 'addContEmail', 'genNewEmail', 'taxRecvEmail'].forEach(multiEmail); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
+</script>
+<script>
+/* 엑셀 만드는 버튼: 엑셀 도구가 아직이면 받은 뒤 이어서 실행 */
+(function(){
+  ['downloadHometaxBatchExcel', 'downloadHometaxBatchExcelList_', 'saveTaxInvoiceRecordOnly', 'downloadDeliveryExcel'].forEach(function(fn) {
+    var orig = window[fn]; if (typeof orig !== 'function') return;
+    window[fn] = function() {
+      var self = this, args = arguments;
+      if (typeof window.XLSX !== 'undefined') return orig.apply(self, args);
+      if (typeof showToast === 'function') showToast('⏳ 엑셀 도구를 준비하고 있어요…');
+      naeupLib('xlsx').then(function() { orig.apply(self, args); }, function() { showToast('❌ 엑셀 도구를 불러오지 못했어요. 인터넷을 확인해 주세요.'); });
+    };
+  });
 })();
 </script>
 </body>
