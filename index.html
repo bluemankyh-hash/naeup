@@ -278,7 +278,7 @@
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261202-1707';
+var APP_BUILD = '20261203-2002';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -14050,11 +14050,21 @@ var selList = pool.filter(function(d) { return st.sel[d.id]; });
 var sum = selList.reduce(function(a, d) { return a + (Number(d.amount) || 0); }, 0);
 var diff = sum - m.amount;
 var sumTxt = selList.length ? '선택 ' + selList.length + '건 · ' + won(sum) + (diff === 0 ? ' · 딱 맞아요' : (diff > 0 ? ' · ' + won(diff) + ' 덜 들어옴' : ' · ' + won(-diff) + ' 더 들어옴')) : '아래에서 입금된 건을 골라 주세요';
+var al = (selList.length && diff > 2000) ? bankAlloc_(selList, m.amount) : null;
+if (al) sumTxt = '받은 ' + won(m.amount) + ' 차감 → ' + (al.full.length ? al.full.length + '건 입금완료' + (al.part ? ' + ' : '') : '') + (al.part ? esc(al.part.d.company) + ' ' + won(al.part.remain) + ' 남김' : '');
+var btnTxt = al ? (al.part ? '➖ 차감하고 ' + won(al.part.remain) + ' 남기기' : '✅ 입금완료') : '✅ 입금완료';
 return '<div class="bm-card">' + head + '<div class="bm-label ' + cls + '">' + esc(r.label) + '</div>' + rows +
 '<div class="bm-foot"><span class="bm-sum">' + sumTxt + '</span><span style="display:flex; gap:6px;">' +
 '<button type="button" onclick="bankToggleAll_(' + i + ')" style="background:#fff; color:#334155; border:1px solid #CBD5E1;">' + (st.showAll ? '추천만 보기' : '📋 다른 미수금에서 고르기') + '</button>' +
-'<button type="button" onclick="applyBankMessage_(' + i + ')" style="background:#16A34A; color:#fff; border:none;"' + (selList.length ? '' : ' disabled') + '>✅ 입금완료</button></span></div></div>';
+'<button type="button" onclick="applyBankMessage_(' + i + ')" style="background:#16A34A; color:#fff; border:none;"' + (selList.length ? '' : ' disabled') + '>' + btnTxt + '</button></span></div></div>';
 }).join('');
+}
+/* 부분입금 나누기: 오래된 미수금부터 받은 돈으로 채움 → 다 채운 건은 입금완료, 모자란 한 건은 받은 만큼 차감하고 남은 금액은 미입금으로 */
+function bankAlloc_(selList, received) {
+  var s = selList.slice().sort(function(a, b) { return String(a.date || '').localeCompare(String(b.date || '')); });
+  var left = Number(received) || 0, full = [], part = null;
+  s.forEach(function(d) { var a = Number(d.amount) || 0; if (part || left <= 0) return; if (left >= a) { full.push(d); left -= a; } else { part = { d: d, recv: left, remain: a - left }; left = 0; } });
+  return { full: full, part: part };
 }
 function applyBankMessage_(i) {
 var st = bankMsgState[i]; if (!st || st.done) return;
@@ -14067,11 +14077,43 @@ var diff = sum - m.amount, partial = 0, q;
 var names = selList.map(function(d) { return d.company + ' ' + (Number(d.amount) || 0).toLocaleString() + '원'; }).join('\n');
 if (diff === 0) q = '아래 ' + selList.length + '건을 입금완료로 처리할까요?\n' + names;
 else if (diff > 0 && diff <= 2000) q = '수수료 ' + diff.toLocaleString() + '원이 빠진 것으로 보고 입금완료할까요?\n' + names;
-else if (diff > 0 && selList.length === 1) { partial = m.amount; q = '받은 돈이 ' + diff.toLocaleString() + '원 적어요.\n[부분입금]으로 처리하고 남은 ' + diff.toLocaleString() + '원은 미입금으로 남길까요?\n' + names; }
-else if (diff > 0) q = '고른 합계보다 ' + diff.toLocaleString() + '원 적게 들어왔어요. 그래도 모두 입금완료할까요?\n' + names;
+else if (diff > 0) {
+  var al = bankAlloc_(selList, m.amount);
+  partial = al.part ? al.part.recv : 0;
+  q = '받은 ' + m.amount.toLocaleString() + '원을 오래된 미수금부터 차감할게요.\n' +
+    al.full.map(function(d) { return '✅ 입금완료: ' + d.company + ' ' + (Number(d.amount) || 0).toLocaleString() + '원 (' + (d.date || '') + ')'; }).join('\n') + (al.full.length && al.part ? '\n' : '') +
+    (al.part ? '➖ 차감: ' + al.part.d.company + ' ' + (Number(al.part.d.amount) || 0).toLocaleString() + '원 중 ' + al.part.recv.toLocaleString() + '원 받음 → 남은 ' + al.part.remain.toLocaleString() + '원은 미입금으로 남아요' : '');
+  st._alloc = al;
+}
 else q = '입금액이 ' + (-diff).toLocaleString() + '원 더 많아요. 그래도 입금완료할까요?\n' + names;
 showCustomConfirm(q, function() {
 document.getElementById('loadingOverlay').style.display = 'flex';
+var alc = (diff > 2000) ? st._alloc : null;
+var toItem = function(d) { return { id: d.id, rowIndex: d.rowIndex, company: d.company, amount: d.amount, date: d.date, supplierName: d.supplierName, memo: d.memo, bizNo: d.bizNo, email: d.email }; };
+var runApply = function(payload) { return new Promise(function(ok, bad) { google.script.run.withSuccessHandler(ok).withFailureHandler(bad).applyBankDepositBackend(payload); }); };
+if (alc) {
+  // 1) 다 채운 건 입금완료 → 2) 모자란 한 건은 받은 만큼 차감 (남은 금액은 미입금 그대로)
+  var fullDone = alc.full.length ? runApply({ items: alc.full.map(toItem), paidDate: m.date, note: m.note, partialReceived: 0 }) : Promise.resolve({ success: true, linkedDocs: [] });
+  fullDone.then(function(r1) {
+    if (!r1 || !r1.success) return r1;
+    return (alc.part ? runApply({ items: [toItem(alc.part.d)], paidDate: m.date, note: m.note, partialReceived: alc.part.recv }) : Promise.resolve(r1)).then(function(r2) {
+      if (r2 && r2.success) r2.linkedDocs = (r1.linkedDocs || []).concat(r2.linkedDocs || []);
+      return r2;
+    });
+  }).then(function(res) {
+    document.getElementById('loadingOverlay').style.display = 'none';
+    if (!res || !res.success) { showToast('❌ ' + ((res && res.message) || '처리하지 못했어요')); return; }
+    alc.full.forEach(function(d) { d.status = '입금완료'; markDepositCompletedInLocal(d); });
+    if (Array.isArray(res.deposits)) allDeposits = res.deposits;
+    (res.linkedDocs || []).forEach(function(ld) { if (!ld || !ld.changed) return; var doc = (allDocRecords || []).find(function(x) { return String(x.id) === String(ld.id); }); if (doc) { doc.flowStatus = '완료'; doc.hidden = true; } });
+    if (typeof updatePipelineSummaryCounts === 'function') updatePipelineSummaryCounts();
+    st.done = true; renderBankMessages_(); renderDepositManagementView();
+    showToast('✅ ' + (alc.full.length ? alc.full.length + '건 입금완료' : '') + (alc.full.length && alc.part ? ' · ' : '') + (alc.part ? alc.part.d.company + ' ' + alc.part.remain.toLocaleString() + '원 남김 (미입금)' : ''));
+    if (st.exId && bankMsgState.every(function(x) { return x.done || x.exId !== st.exId; })) setExtractStatus(st.exId, '완료');
+    if (typeof loadHubBriefing === 'function') setTimeout(loadHubBriefing, 500);
+  }).catch(function(err) { document.getElementById('loadingOverlay').style.display = 'none'; showToast('❌ ' + ((err && err.message) || err)); });
+  return;
+}
 google.script.run
 .withSuccessHandler(function(res) {
 document.getElementById('loadingOverlay').style.display = 'none';
@@ -14094,7 +14136,7 @@ if (typeof loadHubBriefing === 'function') setTimeout(loadHubBriefing, 500);
 .withFailureHandler(function(err) { document.getElementById('loadingOverlay').style.display = 'none'; showToast('❌ ' + (err.message || err)); })
 .applyBankDepositBackend({ items: selList.map(function(d) { return { id: d.id, rowIndex: d.rowIndex, company: d.company, amount: d.amount, date: d.date, supplierName: d.supplierName, memo: d.memo, bizNo: d.bizNo, email: d.email }; }),
 paidDate: m.date, note: m.note, partialReceived: partial });
-}, partial ? '부분입금' : '입금완료', '#16A34A');
+}, diff > 2000 ? '차감 처리' : '입금완료', '#16A34A');
 }
 
 
