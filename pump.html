@@ -1,0 +1,2798 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GRP 펌프장 맨홀 주문/제도 시스템</title>
+  <style>
+    /* =========================================================================
+       1. 순수 내장 CSS + 자동 화면 맞춤(Auto-Fit Scale) 레이아웃 엔진
+       ========================================================================= */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+    }
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background-color: #0f172a;
+      color: #0f172a;
+      font-size: 12.5px;
+    }
+
+    .app-wrapper {
+      display: flex;
+      flex-direction: column;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* 상단 글로벌 바 */
+    .top-bar {
+      height: 46px;
+      min-height: 46px;
+      background: #0f172a;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 8px;
+      border-bottom: 1px solid #334155;
+      z-index: 30;
+      gap: 4px;
+      overflow-x: hidden;
+    }
+    .top-left-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .top-title {
+      font-size: 13.5px;
+      font-weight: 900;
+      letter-spacing: -0.5px;
+      white-space: nowrap;
+      flex-shrink: 0;
+      color: #f8fafc;
+    }
+    .manhole-tab-bar {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      overflow-x: auto;
+      padding: 0 4px;
+      flex: 1;
+      min-width: 0;
+      scrollbar-width: none;
+    }
+    .manhole-tab-bar::-webkit-scrollbar {
+      display: none;
+    }
+    .mh-tab-btn {
+      background: #1e293b;
+      color: #cbd5e1;
+      border: 1px solid #475569;
+      padding: 4px 8px;
+      border-radius: 5px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: all 0.15s;
+    }
+    .mh-tab-btn.active {
+      background: #2563eb;
+      color: #ffffff;
+      border-color: #60a5fa;
+      box-shadow: 0 2px 6px rgba(37, 99, 235, 0.45);
+    }
+    .mh-action-btn {
+      background: #334155;
+      color: #e2e8f0;
+      border: 1px solid #475569;
+      padding: 4px 7px;
+      border-radius: 5px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .mh-action-btn:hover {
+      background: #475569;
+    }
+    .top-right-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .btn-top {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      padding: 5px 7px;
+      border-radius: 5px;
+      font-size: 11px;
+      font-weight: 800;
+      border: none;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      color: #ffffff;
+    }
+    .btn-toggle-left { background: #334155; border: 1px solid #64748b; }
+    .btn-toggle-left:hover { background: #475569; }
+    .btn-fit-mode { background: #0d9488; }
+    .btn-fit-mode:hover { background: #0f766e; }
+    .btn-fullscreen { background: #ea580c; }
+    .btn-fullscreen:hover { background: #c2410c; }
+    .btn-reset { background: #64748b; }
+    .btn-reset:hover { background: #475569; }
+    .btn-save { background: #7c3aed; }
+    .btn-save:hover { background: #6d28d9; }
+    .btn-load { background: #0284c7; }
+    .btn-load:hover { background: #0369a1; }
+    .btn-mail { background: #059669; }
+    .btn-mail:hover { background: #047857; }
+    .btn-print { background: #2563eb; }
+    .btn-print:hover { background: #1d4ed8; }
+
+    /* 메인 워크스페이스 */
+    .workspace {
+      display: flex;
+      flex: 1;
+      width: 100%;
+      height: calc(100vh - 46px);
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* 좌측 주문 입력 패널 (폭 390px) */
+    .left-panel {
+      width: 390px;
+      min-width: 390px;
+      max-width: 390px;
+      height: 100%;
+      background: #f1f5f9;
+      border-right: 1px solid #cbd5e1;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: margin-left 0.2s ease;
+      z-index: 20;
+    }
+    .left-panel.collapsed {
+      margin-left: -390px;
+    }
+
+    .form-card {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      padding: 7px 9px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+    }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 2px solid #e2e8f0;
+      padding-bottom: 4px;
+      margin-bottom: 6px;
+      gap: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+    .card-title {
+      font-size: 12px;
+      font-weight: 900;
+      color: #0f172a;
+      white-space: nowrap;
+    }
+    .card-sub {
+      font-size: 10px;
+      font-weight: 800;
+      color: #e11d48;
+      white-space: nowrap;
+    }
+
+    .grid-2 { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 5px; margin-bottom: 5px; }
+    .grid-3 { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(0,1fr); gap: 5px; margin-bottom: 5px; }
+    .grid-5 { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 3px; margin-bottom: 5px; }
+    .grid-5 .f-label { font-size: 10px; letter-spacing: -0.6px; }
+    .grid-5 .f-select, .grid-5 .f-input { padding: 4px 3px; font-size: 11px; }
+    #hole1Ang::-webkit-inner-spin-button, #hole1Ang::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    #hole1Ang { -moz-appearance: textfield; }
+    .grid-4 { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr); gap: 4px; margin-bottom: 5px; }
+
+    .f-label {
+      display: block;
+      font-size: 10.5px;
+      font-weight: 800;
+      color: #334155;
+      margin-bottom: 2px;
+      letter-spacing: -0.4px;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+    .f-input, .f-select, .f-textarea {
+      width: 100%;
+      padding: 4px 6px;
+      font-size: 11.5px;
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      background: #ffffff;
+      color: #0f172a;
+      font-weight: 700;
+    }
+    .f-input::placeholder, .f-textarea::placeholder {
+      color: #94a3b8;
+      font-weight: 400;
+      font-size: 10.5px;
+    }
+    .f-input:focus, .f-select:focus, .f-textarea:focus {
+      outline: none;
+      border-color: #2563eb;
+      box-shadow: 0 0 0 2px rgba(37,99,235,0.15);
+    }
+    .f-input[readonly] {
+      background: #e2e8f0;
+      color: #334155;
+      font-weight: 800;
+      cursor: not-allowed;
+    }
+    .notice-red {
+      font-size: 10px;
+      font-weight: 800;
+      color: #dc2626;
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      padding: 4px 6px;
+      border-radius: 4px;
+      margin-bottom: 5px;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+
+    .inlet-box {
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 6px;
+      margin-bottom: 5px;
+      background: #f8fafc;
+    }
+    .inlet-box.active {
+      background: #f0fdf4;
+      border-color: #86efac;
+    }
+    .inlet-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 4px;
+      white-space: nowrap;
+    }
+
+    .chk-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .chk-row input[type="checkbox"] {
+      width: 13px;
+      height: 13px;
+      cursor: pointer;
+    }
+
+    /* =========================================================================
+       2. 우측 도면 및 주문서 뷰포트
+       ========================================================================= */
+    .right-preview {
+      flex: 1;
+      height: 100%;
+      overflow-y: auto;
+      overflow-x: hidden;
+      background: #1e293b;
+      padding: 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      position: relative;
+    }
+
+    .sheet-scale-slot {
+      position: relative;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .sheet-landscape {
+      width: 1060px;
+      min-width: 1060px;
+      height: 720px;
+      min-height: 720px;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 10px 14px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transform-origin: top center;
+    }
+
+    .sheet-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 2px solid #0f172a;
+      padding-bottom: 6px;
+      margin-bottom: 6px;
+      gap: 10px;
+      white-space: nowrap;
+    }
+    .sheet-badge {
+      display: inline-block;
+      background: #0f172a;
+      color: #ffffff;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 4px;
+      margin-bottom: 2px;
+    }
+    .sheet-main-title {
+      font-size: 17px;
+      font-weight: 900;
+      color: #0f172a;
+      letter-spacing: -0.5px;
+      white-space: nowrap;
+    }
+
+    .info-align-box-landscape {
+      display: grid;
+      grid-template-columns: 230px 250px;
+      column-gap: 12px;
+      row-gap: 2px;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 5px;
+      padding: 5px 10px;
+      font-size: 11px;
+    }
+    .info-item {
+      display: flex;
+      align-items: center;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+    .info-label-col1 { width: 68px; min-width: 68px; font-weight: 800; color: #0f172a; text-align: left; }
+    .info-label-col2 { width: 72px; min-width: 72px; font-weight: 800; color: #0f172a; text-align: left; }
+    .info-colon { margin-right: 5px; color: #64748b; font-weight: 700; }
+    .info-val { font-weight: 700; color: #1e293b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 14px; }
+
+    .drawings-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .drawing-panel {
+      border: 1px solid #94a3b8;
+      border-radius: 5px;
+      background: #ffffff;
+      padding: 4px 8px;
+      display: flex;
+      flex-direction: column;
+    }
+    .drawing-panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 3px;
+      margin-bottom: 2px;
+      font-size: 11px;
+      font-weight: 800;
+      color: #0f172a;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+    .svg-holder {
+      width: 100%;
+      height: 360px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .svg-holder svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .order-spec-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      font-size: 10.5px;
+      color: #0f172a;
+    }
+    .order-spec-table th, .order-spec-table td {
+      border: 1px solid #334155;
+      padding: 2px 3px;
+      text-align: center;
+      vertical-align: middle;
+      white-space: normal;
+      word-break: break-all;
+      overflow-wrap: anywhere;
+      line-height: 1.25;
+      height: 24px;
+    }
+    .order-spec-table td.cell-wrap { text-align: left; padding: 2px 5px; }
+    .order-spec-table th {
+      background: #e2e8f0;
+      font-weight: 800;
+      color: #0f172a;
+    }
+    .bg-sub { background: #f1f5f9; font-weight: 800; }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.75);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 20px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      background: #ffffff;
+      width: 560px;
+      max-width: 100%;
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.5);
+    }
+
+    @page {
+      size: A4 landscape;
+      margin: 7mm;
+    }
+    @media print {
+      html, body {
+        width: auto;
+        height: auto;
+        overflow: visible;
+        background: #ffffff;
+      }
+      .top-bar, .left-panel, .modal-backdrop {
+        display: none !important;
+      }
+      .workspace, .right-preview, #pagesViewport {
+        display: block !important;
+        width: 100% !important;
+        height: auto !important;
+        overflow: visible !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+      }
+      .sheet-scale-slot {
+        width: 100% !important;
+        height: auto !important;
+        overflow: visible !important;
+        display: block !important;
+      }
+      .sheet-landscape {
+        transform: none !important;
+        box-shadow: none !important;
+        margin: 0 auto !important;
+        border: none !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        height: auto !important;
+        min-height: 0 !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<div class="app-wrapper">
+  <!-- 상단 글로벌 바 -->
+  <header class="top-bar">
+    <div class="top-left-group">
+      <button type="button" class="btn-top btn-toggle-left" id="btnToggleLeft" onclick="toggleLeftPanel()" title="좌측 입력창을 접어서 도면/주문서를 더 크게 봅니다">◀ 입력창 접기</button>
+      <div class="top-title">GRP 펌프장 맨홀 주문/제도 시스템</div>
+    </div>
+
+    <div class="manhole-tab-bar" id="mhTabBar"></div>
+
+    <div class="top-right-actions">
+      <button type="button" class="btn-top btn-fit-mode" id="btnFitMode" onclick="toggleFitMode()" title="한 화면에 100% 맞추거나 가로폭에 맞춥니다">🔍 한화면 맞춤</button>
+      <button type="button" class="btn-top btn-fullscreen" onclick="openInNewFullWindow()" title="새 창으로 엽니다">⛶ 새창(전체화면)</button>
+      <button type="button" class="btn-top btn-reset" onclick="resetAllData()" title="모든 입력 내용을 초기화합니다">↺ 비우기</button>
+      <button type="button" class="btn-top btn-save" onclick="openSaveModal()" title="파일 저장">💾 파일저장</button>
+      <button type="button" class="btn-top btn-print" onclick="window.print()">🖨 인쇄/PDF</button>
+    </div>
+  </header>
+
+  <!-- 메인 워크스페이스 -->
+  <div class="workspace">
+
+    <!-- 좌측 주문 입력 패널 -->
+    <aside class="left-panel" id="leftPanel">
+
+      <!-- 1. 현장 및 발주 기본정보 -->
+      <section class="form-card">
+        <div class="card-header">
+          <span class="card-title">1. 현장 및 발주 기본정보</span>
+        </div>
+        <div class="grid-2">
+          <div>
+            <label class="f-label">현장명</label>
+            <input type="text" id="siteName" class="f-input" value="" placeholder="현장명 입력" oninput="onGlobalInput()">
+          </div>
+          <div>
+            <label class="f-label">발주처(시공사)</label>
+            <input type="text" id="clientName" class="f-input" value="" placeholder="시공사명 입력" oninput="onGlobalInput()">
+          </div>
+        </div>
+        <div class="grid-2">
+          <div>
+            <label class="f-label">담당자/연락처</label>
+            <input type="text" id="managerContact" class="f-input" value="" placeholder="성명/연락처" oninput="onGlobalInput()">
+          </div>
+          <div>
+            <label class="f-label">이메일 주소</label>
+            <input type="email" id="emailAddr" class="f-input" value="" placeholder="example@co.kr" oninput="onGlobalInput()">
+          </div>
+        </div>
+        <div class="grid-3" style="margin-bottom:0;">
+          <div>
+            <label class="f-label">맨홀 NO.</label>
+            <input type="text" id="mhNo" class="f-input" value="" placeholder="PUMP-01" oninput="onMhInput()">
+          </div>
+          <div>
+            <label class="f-label">수량(조)</label>
+            <input type="number" id="mhQty" class="f-input" min="1" value="" placeholder="1" oninput="onMhInput()">
+          </div>
+          <div>
+            <label class="f-label">운반고리</label>
+            <select id="liftingLug" class="f-select" onchange="onMhInput()">
+              <option value="">-- 선택 --</option>
+              <option value="표준(이송용홀)">표준(이송용홀)</option>
+              <option value="STS외부고리">STS외부고리</option>
+              <option value="내부러그">내부러그</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. 맨홀 본체 및 슬라브 제원 -->
+      <section class="form-card">
+        <div class="card-header">
+          <span class="card-title">2. 맨홀 본체·슬라브 제원</span>
+          <span class="card-sub">*H: 상부상단~하부하단</span>
+        </div>
+        <div class="grid-2">
+          <div>
+            <label class="f-label">맨홀 내경(D)</label>
+            <select id="mhDia" class="f-select" onchange="onDiaOrHeightChange()">
+              <option value="">-- 내경 선택 --</option>
+              <option value="1500">D1500</option>
+              <option value="1800">D1800</option>
+              <option value="2100">D2100</option>
+              <option value="2400">D2400</option>
+              <option value="2500">D2500</option>
+              <option value="2700">D2700</option>
+              <option value="3000">D3000</option>
+              <option value="3500">D3500</option>
+            </select>
+          </div>
+          <div>
+            <label class="f-label">전체 높이 H(mm)</label>
+            <input type="number" id="mhHeight" class="f-input" step="100" value="" placeholder="예: 4500" oninput="onDiaOrHeightChange()">
+          </div>
+        </div>
+
+        <div class="grid-4">
+          <div>
+            <label class="f-label">상부외경(mm)</label>
+            <input type="text" id="topSlabOD" class="f-input" value="" placeholder="자동" readonly>
+          </div>
+          <div>
+            <label class="f-label">상부두께(mm)</label>
+            <input type="text" id="topSlabT" class="f-input" value="" placeholder="자동" readonly>
+          </div>
+          <div>
+            <label class="f-label">하부외경(mm)</label>
+            <input type="text" id="botSlabOD" class="f-input" value="" placeholder="자동" readonly>
+          </div>
+          <div>
+            <label class="f-label">하부두께(mm)</label>
+            <input type="text" id="botSlabT" class="f-input" value="" placeholder="자동" readonly>
+          </div>
+        </div>
+
+        <div id="mhWeightBox" style="margin:6px 0 8px; padding:8px 10px; border:1px solid #bfdbfe; background:#eff6ff; border-radius:8px; font-size:12px; color:#1e3a8a; line-height:1.6;">⚖️ 내경과 높이를 입력하면 중량이 자동 계산됩니다.</div>
+
+        <div class="notice-red">
+          ※ 슬라브 외경·두께는 표준고정 (변경 요청 시 도면 첨부 요함)
+        </div>
+
+        <div class="grid-5" style="margin-bottom:0;">
+          <div>
+            <label class="f-label">상부 홀수</label>
+            <select id="holeCount" class="f-select" onchange="onMhInput()">
+              <option value="">선택</option>
+              <option value="1">1홀</option>
+              <option value="2">2홀</option>
+              <option value="3">3홀</option>
+            </select>
+          </div>
+          <div id="hole1Box" style="visibility:hidden;">
+            <label class="f-label">1홀 크기</label>
+            <select id="hole1Spec" class="f-select" onchange="onMhInput()">
+              <option value="">선택</option>
+              <option value="500">500</option>
+              <option value="600">600</option>
+              <option value="700">700</option>
+              <option value="900">900</option>
+            </select>
+          </div>
+          <div id="hole2Box" style="visibility:hidden;">
+            <label class="f-label">2홀 크기</label>
+            <select id="hole2Spec" class="f-select" onchange="onMhInput()">
+              <option value="">선택</option>
+              <option value="500">500</option>
+              <option value="600">600</option>
+              <option value="700">700</option>
+              <option value="900">900</option>
+            </select>
+          </div>
+          <div id="hole3Box" style="visibility:hidden;">
+            <label class="f-label">3홀 크기</label>
+            <select id="hole3Spec" class="f-select" onchange="onMhInput()">
+              <option value="">선택</option>
+              <option value="500">500</option>
+              <option value="600">600</option>
+              <option value="700">700</option>
+              <option value="900">900</option>
+            </select>
+          </div>
+          <div id="hole1AngBox" style="visibility:hidden;">
+            <label class="f-label">1홀 각도(°)</label>
+            <input type="number" id="hole1Ang" class="f-input" min="0" max="360" step="1" placeholder="0" oninput="onMhInput()">
+          </div>
+        </div>
+        <div class="notice-red" style="margin-top:5px; margin-bottom:0; color:#1d4ed8; background:#eff6ff; border-color:#bfdbfe;">
+          ※ 1홀 각도: OUT 중심(0°)에서 시계방향 (비우면 0°)
+        </div>
+        <div id="holeWarn" class="notice-red" style="display:none; margin-top:5px; margin-bottom:0; white-space:normal; line-height:1.45;"></div>
+      </section>
+
+      <!-- 3. 유출관 (OUT) - 0° 기준점 -->
+      <section class="form-card">
+        <div class="card-header">
+          <span class="card-title">3. 유출관(OUT) - 0° 기준</span>
+          <span class="card-sub">*높이: 하부상단~관저</span>
+        </div>
+        <div class="grid-3">
+          <div>
+            <label class="f-label">각도(고정)</label>
+            <input type="text" class="f-input" value="0" readonly>
+          </div>
+          <div>
+            <label class="f-label">관경 D(mm)</label>
+            <input type="number" id="outDia" class="f-input" value="" step="25" placeholder="200" oninput="onMhInput()">
+          </div>
+          <div>
+            <label class="f-label">높이 H3(mm)</label>
+            <input type="number" id="outHeight" class="f-input" value="" step="50" placeholder="2500" oninput="onMhInput()">
+          </div>
+        </div>
+        <div class="grid-2" style="margin-bottom:0;">
+          <div>
+            <label class="f-label">관종(고정)</label>
+            <input type="text" class="f-input" value="STS양면플랜지" readonly>
+          </div>
+          <div>
+            <label class="f-label">플랜지 KS규격</label>
+            <select id="outFlangeKS" class="f-select" onchange="onMhInput()">
+              <option value="">-- KS규격 선택 --</option>
+              <option value="KS B 1511 5K">KS B 1511 5K</option>
+              <option value="KS B 1511 10K">KS B 1511 10K</option>
+              <option value="KS B 1511 16K">KS B 1511 16K</option>
+              <option value="KS B 1511 20K">KS B 1511 20K</option>
+              <option value="KS D 3578 7.5K">KS D 3578 7.5K</option>
+              <option value="KS D 3578 10K">KS D 3578 10K</option>
+              <option value="KS D 3578 16K">KS D 3578 16K</option>
+              <option value="수도용 표준(JWWA)">수도용 표준(JWWA)</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. 유입관 (IN 1 ~ 5) 설정 -->
+      <section class="form-card">
+        <div class="card-header">
+          <span class="card-title">4. 유입관(IN 1~5) 설정</span>
+          <span class="card-sub">*높이: 하부하단~관저</span>
+        </div>
+        <div id="inletInputsContainer"></div>
+      </section>
+
+      <!-- 5. 전선구 및 환기구 -->
+      <section class="form-card">
+        <div class="card-header">
+          <span class="card-title">5. 전선구 및 환기구</span>
+          <span class="card-sub">*높이: 하부상단 기준</span>
+        </div>
+
+        <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:6px; margin-bottom:6px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; white-space:nowrap;">
+            <label class="chk-row">
+              <input type="checkbox" id="c1Active" onchange="onMhInput()">
+              <span>전선구(C1) 사용</span>
+            </label>
+            <span style="font-size:10px; color:#475569;">*OUT(0°) 기준 각도</span>
+          </div>
+          <div class="grid-4" style="margin-bottom:0;">
+            <div>
+              <label class="f-label">관경(mm)</label>
+              <select id="c1Dia" class="f-select" onchange="onMhInput()">
+                <option value="">선택</option>
+                <option value="50">50</option>
+                <option value="80">80</option>
+                <option value="100">100</option>
+                <option value="150">150</option>
+              </select>
+            </div>
+            <div>
+              <label class="f-label">수량(EA)</label>
+              <input type="number" id="c1Qty" class="f-input" min="1" value="" placeholder="2" oninput="onMhInput()">
+            </div>
+            <div>
+              <label class="f-label">중심각도(°)</label>
+              <input type="number" id="c1Angle" class="f-input" value="" placeholder="30" oninput="onMhInput()">
+            </div>
+            <div>
+              <label class="f-label">높이(mm)</label>
+              <input type="number" id="c1Height" class="f-input" value="" placeholder="3800" oninput="onMhInput()">
+            </div>
+          </div>
+        </div>
+
+        <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:6px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; white-space:nowrap;">
+            <label class="chk-row">
+              <input type="checkbox" id="c2Active" onchange="onMhInput()">
+              <span>환기구(C2, 1악플랜지) 사용</span>
+            </label>
+          </div>
+          <div class="grid-4" style="margin-bottom:0;">
+            <div>
+              <label class="f-label">관경(mm)</label>
+              <input type="number" id="c2Dia" class="f-input" value="" placeholder="150" oninput="onMhInput()">
+            </div>
+            <div>
+              <label class="f-label">각도(°)</label>
+              <input type="number" id="c2Angle" class="f-input" value="" placeholder="315" oninput="onMhInput()">
+            </div>
+            <div>
+              <label class="f-label">높이(mm)</label>
+              <input type="number" id="c2Height" class="f-input" value="" placeholder="4000" oninput="onMhInput()">
+            </div>
+            <div>
+              <label class="f-label">KS규격</label>
+              <select id="c2FlangeKS" class="f-select" onchange="onMhInput()">
+                <option value="">선택</option>
+                <option value="KS B 1511 5K">KS B 1511 5K</option>
+                <option value="KS B 1511 10K">KS B 1511 10K</option>
+                <option value="KS B 1511 16K">KS B 1511 16K</option>
+                <option value="KS B 1511 20K">KS B 1511 20K</option>
+                <option value="KS D 3578 7.5K">KS D 3578 7.5K</option>
+                <option value="KS D 3578 10K">KS D 3578 10K</option>
+                <option value="KS D 3578 16K">KS D 3578 16K</option>
+                <option value="수도용 표준(JWWA)">수도용(JWWA)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. 사다리 및 그레이팅 발판 -->
+      <section class="form-card">
+        <div class="card-header">
+          <span class="card-title">6. 사다리·그레이팅 발판</span>
+          <span class="card-sub">*OUT(0°) 시계방향</span>
+        </div>
+        <div class="grid-3">
+          <div>
+            <label class="f-label">상부사다리(°)</label>
+            <input type="number" id="topLadderAngle" class="f-input" value="" placeholder="90" oninput="onMhInput()">
+          </div>
+          <div>
+            <label class="f-label">하부사다리(°)</label>
+            <input type="number" id="botLadderAngle" class="f-input" value="" placeholder="270" oninput="onMhInput()">
+          </div>
+          <div>
+            <label class="f-label">사다리 재질</label>
+            <select id="ladderMat" class="f-select" onchange="onMhInput()">
+              <option value="">선택</option>
+              <option value="FRP사다리">FRP사다리</option>
+              <option value="STS사다리">STS사다리</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid-3">
+          <div>
+            <label class="f-label">그레이팅 타입</label>
+            <select id="gratingType" class="f-select" onchange="onMhInput()">
+              <option value="">선택</option>
+              <option value="반원형">반원형</option>
+              <option value="돌출형">돌출형</option>
+              <option value="온원형">온원형</option>
+            </select>
+          </div>
+          <div>
+            <label class="f-label">그레이팅 재질</label>
+            <select id="gratingMat" class="f-select" onchange="onMhInput()">
+              <option value="">선택</option>
+              <option value="FRP">FRP</option>
+              <option value="STS">STS</option>
+            </select>
+          </div>
+          <div>
+            <label class="f-label">높이 H2(mm)</label>
+            <input type="number" id="gratingHeight" class="f-input" value="" step="100" placeholder="2200" oninput="onMhInput()">
+          </div>
+        </div>
+        <div class="grid-3" style="margin-bottom:0;">
+          <div>
+            <label class="f-label">꼭지점 시작(°)</label>
+            <input type="number" id="gratingAng1" class="f-input" value="" placeholder="135" oninput="onMhInput()">
+          </div>
+          <div>
+            <label class="f-label">중심각도(°)</label>
+            <input type="number" id="gratingAngC" class="f-input" value="" placeholder="자동" oninput="onMhInput()">
+          </div>
+          <div>
+            <label class="f-label">꼭지점 끝(°)</label>
+            <input type="number" id="gratingAng2" class="f-input" value="" placeholder="315" oninput="onMhInput()">
+          </div>
+        </div>
+        <div class="notice-red" style="margin-top:5px; margin-bottom:0; color:#1d4ed8; background:#eff6ff; border-color:#bfdbfe;">
+          ※ 중심각도 = 둥근 부분 중앙 (시작→끝 시계방향). 중심+시작 또는 중심+끝만 넣어도 자동 계산
+        </div>
+        <div id="gratWarn" class="notice-red" style="display:none; margin-top:5px; margin-bottom:0; white-space:normal; line-height:1.45;"></div>
+      </section>
+
+      <!-- 7. 특이사항 및 승인서류 -->
+      <section class="form-card">
+        <div class="card-header">
+          <span class="card-title">7. 특이사항 및 승인서류</span>
+        </div>
+        <div class="grid-4">
+          <label class="chk-row">
+            <input type="checkbox" id="spScreen" onchange="onMhInput()">
+            <span>스크린</span>
+          </label>
+          <label class="chk-row">
+            <input type="checkbox" id="spBaffle" onchange="onMhInput()">
+            <span>가벽</span>
+          </label>
+          <label class="chk-row">
+            <input type="checkbox" id="spSquareHole" onchange="onMhInput()">
+            <span>사각홀</span>
+          </label>
+          <label class="chk-row" style="color:#047857;">
+            <input type="checkbox" id="spApprovalDoc" onchange="onApprovalDocClick(this.checked)">
+            <span>승인서류</span>
+          </label>
+        </div>
+        <div>
+          <label class="f-label">특이 사각홀 / 기타 도면 첨부 요함</label>
+          <input type="text" id="mhRemarks" class="f-input" placeholder="비고 및 지시사항 입력" oninput="onMhInput()">
+        </div>
+      </section>
+
+    </aside>
+
+    <!-- 우측 미리보기 영역 (#pagesViewport) -->
+    <main class="right-preview" id="rightPreview">
+      <div id="pagesViewport" style="display:flex; flex-direction:column; align-items:center; gap:10px; width:100%;"></div>
+    </main>
+
+  </div>
+</div>
+
+<!-- 파일 저장 모달 -->
+<div class="modal-backdrop" id="saveModal">
+  <div class="modal-card">
+    <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #e2e8f0; padding-bottom:10px; margin-bottom:14px;">
+      <h3 style="font-size:15.5px; font-weight:900; color:#0f172a;">💾 내 컴퓨터에 주문서 파일 저장하기</h3>
+      <button type="button" onclick="closeSaveModal()" style="border:none; background:none; font-size:16px; font-weight:800; cursor:pointer; color:#64748b;">✕</button>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:10px;">
+      <div style="border:1px solid #bfdbfe; background:#eff6ff; padding:12px; border-radius:8px; display:flex; align-items:center; justify-content:space-between; gap:10px;">
+        <div>
+          <div style="font-weight:900; color:#1e3a8a; font-size:13px;">1. PDF 파일로 저장 / 인쇄</div>
+          <div style="font-size:11.5px; color:#475569; margin-top:2px;">인쇄 창에서 대상 프린터를 <b>[PDF로 저장]</b>으로 선택합니다.</div>
+        </div>
+        <button type="button" class="btn-top btn-print" onclick="closeSaveModal(); window.print();">🖨 PDF 저장</button>
+      </div>
+      <div style="border:1px solid #ddd6fe; background:#f5f3ff; padding:12px; border-radius:8px; display:flex; align-items:center; justify-content:space-between; gap:10px;">
+        <div>
+          <div style="font-weight:900; color:#5b21b6; font-size:13px;">2. 주문서 전용 데이터 파일(.json)</div>
+          <div style="font-size:11.5px; color:#475569; margin-top:2px;">나중에 다시 불러와서 수정할 수 있습니다.</div>
+        </div>
+        <button type="button" class="btn-top btn-save" onclick="downloadOrderJson()">📥 데이터 저장</button>
+      </div>
+    </div>
+    <div id="saveModalNotice" style="margin-top:12px; font-size:12px; font-weight:800; color:#059669; text-align:center; display:none;"></div>
+  </div>
+</div>
+
+<script>
+  /* 펌프장맨홀 제품사양서 기준 슬라브 (높이 1m~10m 공통, 내경만으로 고정) */
+  var TOP_SLAB_TABLE = {
+    1500: { od: 1800, t: 250 },
+    1800: { od: 2100, t: 300 },
+    2100: { od: 2400, t: 300 },
+    2400: { od: 2700, t: 400 },
+    2500: { od: 3000, t: 500 },
+    2700: { od: 3000, t: 500 },
+    3000: { od: 3500, t: 500 },
+    3500: { od: '협의', t: '협의' }
+  };
+  var BOT_SLAB_TABLE = {
+    1500: { od: 1800, t: 250 },
+    1800: { od: 2100, t: 300 },
+    2100: { od: 2500, t: 350 },
+    2400: { od: 2800, t: 400 },
+    2500: { od: 3000, t: 500 },
+    2700: { od: 3100, t: 500 },
+    3000: { od: 3500, t: 500 },
+    3500: { od: '협의', t: '협의' }
+  };
+
+  /* ===== 중량 자동계산 (GRP맨홀 무게산정표 251020 기준) =====
+     슬라브(콘크리트): 0.785 × 외경² × 두께 × 비중 2.5 → 10kg 단위 올림
+     몸체(GRP): 10mm당 무게 표 → 10kg 단위 올림 (표에 없는 내경은 두께 D/50, 비중 2.3으로 계산)
+     몸체 길이 = 전체높이 − 상부슬라브 두께 − 하부슬라브 두께 + 하부 삽입 100mm */
+  var BODY_KG_PER_10MM = { 900: 1.2, 1200: 2.1, 1500: 3.5, 1800: 4.8, 2100: 6.5, 2500: 9.5, 3000: 13 };
+  var BODY_SLAB_INSERT_MM = 100;
+  function slabWeightKg(od, t) {
+    od = Number(od); t = Number(t);
+    if (!od || !t) return null;
+    var kg = 0.785 * (od / 1000) * (od / 1000) * (t / 1000) * 2500;
+    return Math.ceil(kg / 10) * 10;
+  }
+  function bodyKgPer10mm(dia) {
+    var d = Number(dia);
+    if (!d) return null;
+    if (BODY_KG_PER_10MM[d]) return BODY_KG_PER_10MM[d];
+    var t = d / 50;
+    return Math.ceil(Math.PI * (d + t) * t * 2.3e-6 * 10 * 10) / 10;
+  }
+  function slabSpecForWeight(m) {
+    return { topOD: Number(m.topSlabOD) || 0, topT: Number(m.topSlabT) || 0, botOD: Number(m.botSlabOD) || 0, botT: Number(m.botSlabT) || 0 };
+  }
+  /* 분기관(유입·유출관) : GRP맨홀 무게 계산 엑셀 '자료' 표 — 관경: [외경, 분기관길이] , 비중 2.3
+     무게 = 0.785 × (외경² − 관경²) × 길이 × 2.3 */
+  var BRANCH_PIPE_TABLE = { 150: [166, 300], 200: [216, 320], 250: [266, 320], 300: [317, 390], 350: [368, 390], 400: [420, 410], 450: [473, 460], 500: [526, 520], 600: [632, 520], 700: [738, 520], 800: [843, 520], 900: [936, 600], 1200: [1248, 650] };
+  function branchPipeKg(dia) {
+    var d = Number(dia);
+    if (!d || d <= 0) return 0;
+    var keys = Object.keys(BRANCH_PIPE_TABLE).map(Number).sort(function(a, b) { return a - b; });
+    var od, len;
+    if (BRANCH_PIPE_TABLE[d]) { od = BRANCH_PIPE_TABLE[d][0]; len = BRANCH_PIPE_TABLE[d][1]; }
+    else {
+      var k = null;
+      for (var i = 0; i < keys.length; i++) { if (keys[i] >= d) { k = keys[i]; break; } }
+      if (k === null) k = keys[keys.length - 1];
+      od = d * BRANCH_PIPE_TABLE[k][0] / k; len = BRANCH_PIPE_TABLE[k][1];
+    }
+    return 0.785 * (od * od - d * d) * len * 2.3e-6;
+  }
+  /* 유출관 STS 양면플랜지관 (STS304, 비중 7.93)
+     관: KS D 3576 / JIS G3459 SCH10S — 관경: [외경, 두께]
+     플랜지: KS B 1511 / JIS B2220 10K SOP — 관경: [플랜지외경, 두께, 볼트구멍수, 구멍지름]
+     무게 = 관(길이 = 분기관 길이표) + 플랜지 2개 */
+  var STS_PIPE_10S = { 100: [114.3, 3.0], 125: [139.8, 3.4], 150: [165.2, 3.4], 200: [216.3, 4.0], 250: [267.4, 4.0], 300: [318.5, 4.5], 350: [355.6, 5.0], 400: [406.4, 5.0], 450: [457.2, 5.0], 500: [508.0, 5.5], 600: [609.6, 6.5], 700: [711.2, 6.5], 800: [812.8, 8.0] };
+  var STS_FLANGE_10K = { 100: [210, 18, 8, 19], 125: [250, 20, 8, 23], 150: [280, 22, 8, 23], 200: [330, 22, 12, 23], 250: [400, 24, 12, 25], 300: [445, 24, 16, 25], 350: [490, 26, 16, 25], 400: [560, 28, 16, 27], 450: [620, 30, 20, 27], 500: [675, 30, 20, 27], 600: [795, 32, 24, 33], 700: [905, 34, 24, 33], 800: [1020, 36, 28, 39] };
+  function pickSizeKey(tbl, d) {
+    var keys = Object.keys(tbl).map(Number).sort(function(a, b) { return a - b; });
+    for (var i = 0; i < keys.length; i++) { if (keys[i] >= d) return keys[i]; }
+    return keys[keys.length - 1];
+  }
+  function stsFlangePipeKg(dia) {
+    var d = Number(dia);
+    if (!d || d <= 0) return 0;
+    var k = pickSizeKey(STS_PIPE_10S, d);
+    var od = STS_PIPE_10S[k][0], t = STS_PIPE_10S[k][1];
+    var bk = pickSizeKey(BRANCH_PIPE_TABLE, d), len = BRANCH_PIPE_TABLE[bk][1];
+    var pipeKg = Math.PI * (od - t) * t * len * 7.93e-6;
+    var f = STS_FLANGE_10K[k];
+    var flKg = (0.785 * (f[0] * f[0] - od * od) - f[2] * 0.785 * f[3] * f[3]) * f[1] * 7.93e-6;
+    return pipeKg + flKg * 2;
+  }
+  function calcPipesWeight(m) {
+    var list = [], sum = 0;
+    if (m.outDia !== '' && Number(m.outDia) > 0) { var o = stsFlangePipeKg(m.outDia); list.push({ name: 'OUT(STS플랜지) Ø' + m.outDia, kg: o }); sum += o; }
+    (m.inlets || []).forEach(function(inl, i) {
+      if (inl && inl.active && Number(inl.dia) > 0) { var w = branchPipeKg(inl.dia); list.push({ name: 'IN' + (i + 1) + ' Ø' + inl.dia, kg: w }); sum += w; }
+    });
+    return { list: list, kg: sum };
+  }
+  function calcMhWeight(m) {
+    var r = { top: null, bot: null, body: null, bodyLen: null, pipes: 0, pipeList: [], holes: 0, combined: null, ok: false };
+    if (!m || !m.mhDia) return r;
+    var sp = slabSpecForWeight(m);
+    /* 상부슬라브: 전체 원판 − 홀 구멍 */
+    var topFull = 0.785 * Math.pow(sp.topOD / 1000, 2) * (sp.topT / 1000) * 2500;
+    var hc = Number(m.holeCount) || 0, holeKg = 0, specs = [m.hole1Spec, m.hole2Spec, m.hole3Spec];
+    for (var q = 0; q < hc; q++) {
+      var hd = Number(specs[q]);
+      if (hd > 0) holeKg += 0.785 * Math.pow(hd / 1000, 2) * (sp.topT / 1000) * 2500;
+    }
+    r.holes = Math.round(holeKg);
+    r.top = (sp.topOD && sp.topT) ? Math.ceil((topFull - holeKg) / 10) * 10 : null;
+    r.bot = slabWeightKg(sp.botOD, sp.botT);
+    var per = bodyKgPer10mm(m.mhDia);
+    var H = Number(m.mhHeight) || 0;
+    if (H > 0 && per && sp.topT && sp.botT) {
+      var len = H - sp.topT - sp.botT + BODY_SLAB_INSERT_MM;
+      if (len > 0) {
+        r.bodyLen = len;
+        r.body = Math.ceil(per * len / 10 / 10) * 10;
+      }
+    }
+    var pw = calcPipesWeight(m);
+    r.pipes = Math.ceil(pw.kg / 10) * 10; r.pipeList = pw.list;
+    if (r.body !== null && r.bot !== null) r.combined = r.body + r.bot + r.pipes;
+    r.ok = (r.top !== null && r.combined !== null);
+    return r;
+  }
+  function fmtKg(n) { return (n === null || n === undefined) ? '협의' : (Number(n).toLocaleString('ko-KR') + 'kg'); }
+  function mhWeightRemark(m) {
+    if (!m || !m.mhDia || !m.mhHeight) return '';
+    var w = calcMhWeight(m);
+    var q = Number(m.mhQty) > 1 ? ' (1조 기준)' : '';
+    return '중량: 상부슬라브 ' + fmtKg(w.top) + ' / 몸체+하부슬라브(일체) ' + fmtKg(w.combined) + q;
+  }
+  function updateMhWeightBox() {
+    var el = document.getElementById('mhWeightBox');
+    if (!el) return;
+    var m = manholes[currentIdx];
+    if (!m || !m.mhDia || !m.mhHeight) { el.innerHTML = '⚖️ 내경과 높이를 입력하면 중량이 자동 계산됩니다.'; return; }
+    var w = calcMhWeight(m);
+    var h = '⚖️ <b>상부슬라브</b> ' + fmtKg(w.top) + ' &nbsp;|&nbsp; <b>몸체+하부슬라브(일체)</b> ' + fmtKg(w.combined);
+    var hc = Number(m.holeCount) || 0;
+    var holeTxt = hc ? (w.holes ? ' (홀 ' + hc + '개 −' + w.holes.toLocaleString('ko-KR') + 'kg 차감)' : ' (홀 크기 미선택 → 차감 없음)') : ' (홀 미선택)';
+    if (w.top !== null) h += '<br><span style="color:#475569; font-size:11px;">상부슬라브' + holeTxt + '</span>';
+    h += '<br><span style="color:#475569; font-size:11px;">몸체 ' + fmtKg(w.body) + (w.bodyLen ? ' (길이 ' + w.bodyLen.toLocaleString('ko-KR') + 'mm)' : '') + ' + 하부슬라브 ' + fmtKg(w.bot) + ' + 유입·유출관 ' + fmtKg(w.pipes) + (w.pipeList.length ? ' [' + w.pipeList.map(function(p) { return p.name + ' ' + (Math.round(p.kg * 10) / 10) + 'kg'; }).join(', ') + ']' : '') + '</span>';
+    if (w.top === null) h += '<br><span style="color:#b45309; font-size:11px;">※ 슬라브 규격 협의 → 중량도 협의 (규격 확정 후 계산)</span>';
+    h += '<br><span style="color:#475569; font-size:11px;">주문서 특이사항(비고)에 자동 표기</span>';
+    if (Number(m.mhQty) > 1) h += '<br><span style="color:#475569; font-size:11px;">' + m.mhQty + '조 합계: 상부 ' + fmtKg(w.top === null ? null : w.top * m.mhQty) + ' / 몸체+하부 ' + fmtKg(w.combined === null ? null : w.combined * m.mhQty) + '</span>';
+    el.innerHTML = h;
+  }
+
+  function calcBottomSlabSpec(dia, heightMm) {
+    var d = Number(dia);
+    if (!d) return { od: '', t: '' };
+    return BOT_SLAB_TABLE[d] || { od: '협의', t: '협의' };
+  }
+
+  var PIPE_TYPES_9 = [
+    'GRP 하수1-4',
+    'GRP 하수2-4',
+    'PE이중벽관',
+    'PE다중(삼중)벽관',
+    '고강성PVC이중벽관',
+    '내충격PVC VG1',
+    '내충격PVC VG2',
+    'STS',
+    'STS플랜지'
+  ];
+
+  var globalState = { siteName: '', clientName: '', managerContact: '', emailAddr: '' };
+
+  function createBlankManholeData() {
+    return {
+      mhNo: '',
+      mhQty: '',
+      liftingLug: '',
+      mhDia: '',
+      mhHeight: '',
+      topSlabOD: '',
+      topSlabT: '',
+      botSlabOD: '',
+      botSlabT: '',
+      holeCount: '',
+      hole1Spec: '',
+      hole2Spec: '',
+      hole3Spec: '',
+      hole1Ang: '',
+      outDia: '',
+      outHeight: '',
+      outFlangeKS: '',
+      inlets: [
+        { active: false, angle: '', dia: '', height: '', type: '', dropPipe: 'X', peOD: '', peMethod: '직접 부착' },
+        { active: false, angle: '', dia: '', height: '', type: '', dropPipe: 'X', peOD: '', peMethod: '직접 부착' },
+        { active: false, angle: '', dia: '', height: '', type: '', dropPipe: 'X', peOD: '', peMethod: '직접 부착' },
+        { active: false, angle: '', dia: '', height: '', type: '', dropPipe: 'X', peOD: '', peMethod: '직접 부착' },
+        { active: false, angle: '', dia: '', height: '', type: '', dropPipe: 'X', peOD: '', peMethod: '직접 부착' }
+      ],
+      c1Active: false,
+      c1Dia: '',
+      c1Qty: '',
+      c1Angle: '',
+      c1Height: '',
+      c2Active: false,
+      c2Dia: '',
+      c2Angle: '',
+      c2Height: '',
+      c2FlangeKS: '',
+      topLadderAngle: '',
+      botLadderAngle: '',
+      ladderMat: '',
+      gratingType: '',
+      gratingMat: '',
+      gratingHeight: '',
+      gratingAng1: '',
+      gratingAng2: '',
+      gratingAngC: '',
+      spScreen: false,
+      spBaffle: false,
+      spSquareHole: false,
+      spApprovalDoc: false,
+      mhRemarks: ''
+    };
+  }
+
+  var manholes = [createBlankManholeData()];
+  var currentIdx = 0;
+  var fitMode = 'both';
+  var isLeftCollapsed = false;
+
+  function toggleLeftPanel() {
+    var lp = document.getElementById('leftPanel');
+    var btn = document.getElementById('btnToggleLeft');
+    isLeftCollapsed = !isLeftCollapsed;
+    if (isLeftCollapsed) {
+      lp.classList.add('collapsed');
+      btn.textContent = '▶ 입력창 펼치기';
+      btn.style.background = '#2563eb';
+    } else {
+      lp.classList.remove('collapsed');
+      btn.textContent = '◀ 입력창 접기';
+      btn.style.background = '#334155';
+    }
+    setTimeout(applyResponsiveSheetScale, 220);
+  }
+
+  function toggleFitMode() {
+    var btn = document.getElementById('btnFitMode');
+    if (fitMode === 'both') {
+      fitMode = 'width';
+      btn.textContent = '↔ 가로폭 맞춤';
+      btn.style.background = '#2563eb';
+    } else {
+      fitMode = 'both';
+      btn.textContent = '🔍 한화면 맞춤';
+      btn.style.background = '#0d9488';
+    }
+    applyResponsiveSheetScale();
+  }
+
+  function openInNewFullWindow() {
+    window.open(window.location.href, '_blank', 'noopener,noreferrer');
+  }
+
+  function applyResponsiveSheetScale() {
+    var rightPreview = document.getElementById('rightPreview');
+    if (!rightPreview) return;
+    var baseW = 1060, baseH = 720;
+    var availW = rightPreview.clientWidth - 8;
+    var availH = rightPreview.clientHeight - 8;
+    if (availW < 200) availW = 200;
+    if (availH < 200) availH = 200;
+    var scaleW = availW / baseW;
+    var scaleH = availH / baseH;
+    var scale = (fitMode === 'both') ? Math.min(scaleW, scaleH) : scaleW;
+    if (scale > 1.35) scale = 1.35;
+    if (scale < 0.25) scale = 0.25;
+
+    var slots = document.querySelectorAll('.sheet-scale-slot');
+    for (var i = 0; i < slots.length; i++) {
+      var sheet = slots[i].querySelector('.sheet-landscape');
+      if (sheet) {
+        sheet.style.transform = 'scale(' + scale.toFixed(4) + ')';
+        slots[i].style.width = Math.round(baseW * scale) + 'px';
+        slots[i].style.height = Math.round(baseH * scale) + 'px';
+      }
+    }
+  }
+
+  function renderTopTabs() {
+    var bar = document.getElementById('mhTabBar');
+    if (!bar) return;
+    var html = '';
+    for (var i = 0; i < manholes.length; i++) {
+      var activeCls = (i === currentIdx) ? 'active' : '';
+      var noLabel = manholes[i].mhNo ? ' (' + escapeHtml(manholes[i].mhNo) + ')' : '';
+      html += '<button type="button" class="mh-tab-btn ' + activeCls + '" onclick="selectManhole(' + i + ')">맨홀 ' + (i + 1) + noLabel + '</button>';
+    }
+    html += '<button type="button" class="mh-action-btn" onclick="addManhole()">+ 맨홀 추가</button>';
+    html += '<button type="button" class="mh-action-btn" onclick="duplicateManhole()">복제</button>';
+    if (manholes.length > 1) {
+      html += '<button type="button" class="mh-action-btn" style="background:#be123c;border-color:#f43f5e;color:#fff;" onclick="removeManhole()">삭제</button>';
+    }
+    bar.innerHTML = html;
+  }
+
+  function resetAllData() {
+    globalState = { siteName: '', clientName: '', managerContact: '', emailAddr: '' };
+    manholes = [createBlankManholeData()];
+    currentIdx = 0;
+    renderTopTabs();
+    syncManholeToForm();
+    renderAllSheets();
+  }
+
+  function selectManhole(idx) {
+    if (idx < 0 || idx >= manholes.length) return;
+    currentIdx = idx;
+    renderTopTabs();
+    syncManholeToForm();
+    renderAllSheets();
+  }
+
+  function addManhole() {
+    manholes.push(createBlankManholeData());
+    currentIdx = manholes.length - 1;
+    renderTopTabs();
+    syncManholeToForm();
+    renderAllSheets();
+  }
+
+  function duplicateManhole() {
+    var copy = JSON.parse(JSON.stringify(manholes[currentIdx]));
+    if (copy.mhNo) copy.mhNo = copy.mhNo + '-복제';
+    manholes.push(copy);
+    currentIdx = manholes.length - 1;
+    renderTopTabs();
+    syncManholeToForm();
+    renderAllSheets();
+  }
+
+  function removeManhole() {
+    if (manholes.length <= 1) return;
+    manholes.splice(currentIdx, 1);
+    if (currentIdx >= manholes.length) currentIdx = manholes.length - 1;
+    renderTopTabs();
+    syncManholeToForm();
+    renderAllSheets();
+  }
+
+  function buildInletFormHTML() {
+    var m = manholes[currentIdx];
+    var container = document.getElementById('inletInputsContainer');
+    if (!container) return;
+    var html = '';
+    for (var i = 0; i < 5; i++) {
+      var inl = m.inlets[i];
+      var isPE = (inl.type === 'PE이중벽관' || inl.type === 'PE다중(삼중)벽관');
+      var opts = '<option value="">선택</option>';
+      for (var k = 0; k < PIPE_TYPES_9.length; k++) {
+        var pt = PIPE_TYPES_9[k];
+        opts += '<option value="' + pt + '" ' + (inl.type === pt ? 'selected' : '') + '>' + pt + '</option>';
+      }
+
+      html += '<div class="inlet-box ' + (inl.active ? 'active' : '') + '">';
+      html += '  <div class="inlet-head">';
+      html += '    <label class="chk-row">';
+      html += '      <input type="checkbox" ' + (inl.active ? 'checked' : '') + ' onchange="onInletChange(' + i + ', \'active\', this.checked)">';
+      html += '      <span>유입관(IN' + (i + 1) + ')</span>';
+      html += '    </label>';
+      html += '    <div style="display:flex; align-items:center; gap:4px;">';
+      html += '      <span style="font-size:10.5px; font-weight:800; color:#be123c;">내부곡관:</span>';
+      html += '      <select class="f-select" style="width:58px; padding:2px 4px;" onchange="onInletChange(' + i + ', \'dropPipe\', this.value)">';
+      html += '        <option value="X" ' + (inl.dropPipe === 'X' ? 'selected' : '') + '>X</option>';
+      html += '        <option value="O" ' + (inl.dropPipe === 'O' ? 'selected' : '') + '>O</option>';
+      html += '      </select>';
+      html += '    </div>';
+      html += '  </div>';
+
+      html += '  <div class="grid-4" style="margin-bottom:0;">';
+      html += '    <div>';
+      html += '      <label class="f-label">각도(°)</label>';
+      html += '      <input type="number" class="f-input" value="' + escapeHtml(inl.angle) + '" placeholder="90" oninput="onInletChange(' + i + ', \'angle\', this.value)">';
+      html += '    </div>';
+      html += '    <div>';
+      html += '      <label class="f-label">관경(mm)</label>';
+      html += '      <input type="number" class="f-input" value="' + escapeHtml(inl.dia) + '" step="25" placeholder="300" oninput="onInletChange(' + i + ', \'dia\', this.value)">';
+      html += '    </div>';
+      html += '    <div>';
+      html += '      <label class="f-label">높이(mm)</label>';
+      html += '      <input type="number" class="f-input" value="' + escapeHtml(inl.height) + '" step="50" placeholder="600" oninput="onInletChange(' + i + ', \'height\', this.value)">';
+      html += '    </div>';
+      html += '    <div>';
+      html += '      <label class="f-label">관종</label>';
+      html += '      <select class="f-select" onchange="onInletChange(' + i + ', \'type\', this.value)">' + opts + '</select>';
+      html += '    </div>';
+      html += '  </div>';
+
+      if (isPE) {
+        html += '  <div class="grid-2" style="margin-top:5px; margin-bottom:0; padding-top:5px; border-top:1px dashed #94a3b8;">';
+        html += '    <div>';
+        html += '      <label class="f-label" style="color:#b45309;">PE 외경/두께</label>';
+        html += '      <input type="text" class="f-input" placeholder="외경232(12t)" value="' + escapeHtml(inl.peOD) + '" oninput="onInletChange(' + i + ', \'peOD\', this.value)">';
+        html += '    </div>';
+        html += '    <div>';
+        html += '      <label class="f-label" style="color:#b45309;">PE 부착방식</label>';
+        html += '      <select class="f-select" onchange="onInletChange(' + i + ', \'peMethod\', this.value)">';
+        html += '        <option value="직접 부착" ' + (inl.peMethod === '직접 부착' ? 'selected' : '') + '>직접 부착</option>';
+        html += '        <option value="GRP관으로 외경 올림" ' + (inl.peMethod === 'GRP관으로 외경 올림' ? 'selected' : '') + '>GRP 외경올림</option>';
+        html += '      </select>';
+        html += '    </div>';
+        html += '  </div>';
+      }
+      html += '</div>';
+    }
+    container.innerHTML = html;
+  }
+
+  function onInletChange(idx, key, val) {
+    var m = manholes[currentIdx];
+    m.inlets[idx][key] = val;
+    if ((key === 'angle' || key === 'dia' || key === 'height' || key === 'type') && val !== '') {
+      if (!m.inlets[idx].active) {
+        m.inlets[idx].active = true;
+        buildInletFormHTML();
+        renderAllSheets();
+        return;
+      }
+    }
+    if (key === 'active' || key === 'type' || key === 'dropPipe') {
+      buildInletFormHTML();
+    }
+    renderAllSheets();
+  }
+
+  /* 홀 개수에 따라 크기/각도 칸 표시 (칸 크기·위치는 항상 고정 → 두 줄로 밀리지 않음) */
+  function updateHoleBoxes(hc) {
+    for (var n = 1; n <= 3; n++) {
+      var vis = hc >= n ? 'visible' : 'hidden';
+      document.getElementById('hole' + n + 'Box').style.visibility = vis;
+      if (n === 1) document.getElementById('hole1AngBox').style.visibility = vis;
+    }
+  }
+
+  function syncManholeToForm() {
+    var m = manholes[currentIdx];
+    document.getElementById('siteName').value = globalState.siteName;
+    document.getElementById('clientName').value = globalState.clientName;
+    document.getElementById('managerContact').value = globalState.managerContact;
+    document.getElementById('emailAddr').value = globalState.emailAddr;
+
+    document.getElementById('mhNo').value = m.mhNo;
+    document.getElementById('mhQty').value = m.mhQty;
+    document.getElementById('liftingLug').value = m.liftingLug;
+    document.getElementById('mhDia').value = m.mhDia ? String(m.mhDia) : '';
+    document.getElementById('mhHeight').value = m.mhHeight;
+
+    document.getElementById('topSlabOD').value = m.topSlabOD;
+    document.getElementById('topSlabT').value = m.topSlabT;
+    document.getElementById('botSlabOD').value = m.botSlabOD;
+    document.getElementById('botSlabT').value = m.botSlabT;
+
+    var hc = Number(m.holeCount) || 0;
+    document.getElementById('holeCount').value = m.holeCount ? String(m.holeCount) : '';
+    document.getElementById('hole1Spec').value = m.hole1Spec;
+    document.getElementById('hole2Spec').value = m.hole2Spec;
+    document.getElementById('hole3Spec').value = m.hole3Spec;
+    document.getElementById('hole1Ang').value = (m.hole1Ang === undefined || m.hole1Ang === null) ? '' : m.hole1Ang;
+    updateHoleBoxes(hc);
+
+    document.getElementById('outDia').value = m.outDia;
+    document.getElementById('outHeight').value = m.outHeight;
+    document.getElementById('outFlangeKS').value = m.outFlangeKS;
+
+    buildInletFormHTML();
+
+    document.getElementById('c1Active').checked = m.c1Active;
+    document.getElementById('c1Dia').value = m.c1Dia;
+    document.getElementById('c1Qty').value = m.c1Qty;
+    document.getElementById('c1Angle').value = m.c1Angle;
+    document.getElementById('c1Height').value = m.c1Height;
+
+    document.getElementById('c2Active').checked = m.c2Active;
+    document.getElementById('c2Dia').value = m.c2Dia;
+    document.getElementById('c2Angle').value = m.c2Angle;
+    document.getElementById('c2Height').value = m.c2Height;
+    document.getElementById('c2FlangeKS').value = m.c2FlangeKS;
+
+    document.getElementById('topLadderAngle').value = m.topLadderAngle;
+    document.getElementById('botLadderAngle').value = m.botLadderAngle;
+    document.getElementById('ladderMat').value = m.ladderMat;
+
+    document.getElementById('gratingType').value = m.gratingType;
+    document.getElementById('gratingMat').value = m.gratingMat;
+    document.getElementById('gratingHeight').value = m.gratingHeight;
+    document.getElementById('gratingAng1').value = m.gratingAng1;
+    document.getElementById('gratingAng2').value = m.gratingAng2;
+    document.getElementById('gratingAngC').value = (m.gratingAngC === undefined || m.gratingAngC === null) ? '' : m.gratingAngC;
+
+    document.getElementById('spScreen').checked = m.spScreen;
+    document.getElementById('spBaffle').checked = m.spBaffle;
+    document.getElementById('spSquareHole').checked = m.spSquareHole;
+    document.getElementById('spApprovalDoc').checked = m.spApprovalDoc;
+    document.getElementById('mhRemarks').value = m.mhRemarks;
+  }
+
+  function onGlobalInput() {
+    globalState.siteName = document.getElementById('siteName').value;
+    globalState.clientName = document.getElementById('clientName').value;
+    globalState.managerContact = document.getElementById('managerContact').value;
+    globalState.emailAddr = document.getElementById('emailAddr').value;
+    renderAllSheets();
+  }
+
+  function onDiaOrHeightChange() {
+    var m = manholes[currentIdx];
+    var diaVal = document.getElementById('mhDia').value;
+    var hVal = document.getElementById('mhHeight').value;
+    m.mhDia = diaVal ? Number(diaVal) : '';
+    m.mhHeight = hVal !== '' ? Number(hVal) : '';
+
+    if (m.mhDia) {
+      var topSpec = TOP_SLAB_TABLE[m.mhDia] || { od: '협의', t: '협의' };
+      var botSpec = calcBottomSlabSpec(m.mhDia, m.mhHeight || 4000);
+      m.topSlabOD = topSpec.od;
+      m.topSlabT = topSpec.t;
+      m.botSlabOD = botSpec.od;
+      m.botSlabT = botSpec.t;
+    } else {
+      m.topSlabOD = '';
+      m.topSlabT = '';
+      m.botSlabOD = '';
+      m.botSlabT = '';
+    }
+
+    document.getElementById('topSlabOD').value = m.topSlabOD;
+    document.getElementById('topSlabT').value = m.topSlabT;
+    document.getElementById('botSlabOD').value = m.botSlabOD;
+    document.getElementById('botSlabT').value = m.botSlabT;
+
+    renderAllSheets();
+  }
+
+  function onMhInput() {
+    var m = manholes[currentIdx];
+    m.mhNo = document.getElementById('mhNo').value;
+    m.mhQty = document.getElementById('mhQty').value;
+    m.liftingLug = document.getElementById('liftingLug').value;
+
+    var hcVal = document.getElementById('holeCount').value;
+    m.holeCount = hcVal ? Number(hcVal) : '';
+    var hc = Number(m.holeCount) || 0;
+    updateHoleBoxes(hc);
+
+    m.hole1Spec = document.getElementById('hole1Spec').value;
+    m.hole2Spec = document.getElementById('hole2Spec').value;
+    m.hole3Spec = document.getElementById('hole3Spec').value;
+    m.hole1Ang = document.getElementById('hole1Ang').value;
+
+    m.outDia = document.getElementById('outDia').value;
+    m.outHeight = document.getElementById('outHeight').value;
+    m.outFlangeKS = document.getElementById('outFlangeKS').value;
+
+    var c1DiaVal = document.getElementById('c1Dia').value;
+    var c1QtyVal = document.getElementById('c1Qty').value;
+    var c1AngVal = document.getElementById('c1Angle').value;
+    var c1HVal = document.getElementById('c1Height').value;
+    if ((c1DiaVal !== '' || c1QtyVal !== '' || c1AngVal !== '' || c1HVal !== '') && !document.getElementById('c1Active').checked) {
+      document.getElementById('c1Active').checked = true;
+    }
+    m.c1Active = document.getElementById('c1Active').checked;
+    m.c1Dia = c1DiaVal;
+    m.c1Qty = c1QtyVal;
+    m.c1Angle = c1AngVal;
+    m.c1Height = c1HVal;
+
+    var c2DiaVal = document.getElementById('c2Dia').value;
+    var c2AngVal = document.getElementById('c2Angle').value;
+    var c2HVal = document.getElementById('c2Height').value;
+    var c2KsVal = document.getElementById('c2FlangeKS').value;
+    if ((c2DiaVal !== '' || c2AngVal !== '' || c2HVal !== '' || c2KsVal !== '') && !document.getElementById('c2Active').checked) {
+      document.getElementById('c2Active').checked = true;
+    }
+    m.c2Active = document.getElementById('c2Active').checked;
+    m.c2Dia = c2DiaVal;
+    m.c2Angle = c2AngVal;
+    m.c2Height = c2HVal;
+    m.c2FlangeKS = c2KsVal;
+
+    m.topLadderAngle = document.getElementById('topLadderAngle').value;
+    m.botLadderAngle = document.getElementById('botLadderAngle').value;
+    m.ladderMat = document.getElementById('ladderMat').value;
+
+    m.gratingType = document.getElementById('gratingType').value;
+    m.gratingMat = document.getElementById('gratingMat').value;
+    m.gratingHeight = document.getElementById('gratingHeight').value;
+    m.gratingAng1 = document.getElementById('gratingAng1').value;
+    m.gratingAng2 = document.getElementById('gratingAng2').value;
+    m.gratingAngC = document.getElementById('gratingAngC').value;
+
+    m.spScreen = document.getElementById('spScreen').checked;
+    m.spBaffle = document.getElementById('spBaffle').checked;
+    m.spSquareHole = document.getElementById('spSquareHole').checked;
+    m.mhRemarks = document.getElementById('mhRemarks').value;
+
+    renderTopTabs();
+    renderAllSheets();
+  }
+
+  function onApprovalDocClick(checked) {
+    var m = manholes[currentIdx];
+    m.spApprovalDoc = checked;
+    renderAllSheets();
+  }
+
+  function escapeHtml(str) {
+    if (str === null || str === undefined) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function degToRad(deg) { return (Number(deg) * Math.PI) / 180; }
+
+  /* 단면도 벽체 두께(mm) - 도면 비율 표시용 가정값. 실제 값과 다르면 이 숫자만 수정 */
+  var WALL_T_MM = 50;
+
+  /* 상부 홀 제작 기준 (실제 제작 경험치로 수정하는 곳) */
+  var HOLE_EDGE_MM = 30;            // 홀 가장자리 ~ 내벽 여유(mm) - 홀을 벽쪽으로 붙여 배치 (D1500 600·500·500 제작 가능 기준에 맞춤)
+  var HOLE_MIN_LIGAMENT_MM = 240;   // 홀과 홀 사이 최소 이격(mm) - 제품사양서 권장. 미만이면 빨간 표시. 0이면 검사 안 함
+  /* 내경별 홀 수별 제작 가능 최대 크기 (큰 순서대로). 예) D1500 3홀 → 600,500,500 까지만 제작 */
+  var HOLE_LIMITS = {
+    1500: { 3: [600, 500, 500] }
+  };
+
+  /* 상부 홀 위치 계산 (mm). 맨홀 중심 기준, 각도는 OUT분기관 중심(0°)에서 시계방향.
+     1홀 각도를 비우면 0°(= OUT 중심선 위). 2·3홀은 1홀 기준 자동 배치 */
+  function computeHoles(m) {
+    var hc = Number(m.holeCount) || 0;
+    var res = { holes: [], pairs: [], a1Has: false };
+    if (!hc) return res;
+    var Rin = (Number(m.mhDia) || 1800) / 2;
+    var a1Has = (m.hole1Ang !== '' && m.hole1Ang !== undefined && m.hole1Ang !== null && !isNaN(Number(m.hole1Ang)));
+    var a1 = a1Has ? Number(m.hole1Ang) : 0;
+    res.a1Has = a1Has;
+    var specs = [m.hole1Spec, m.hole2Spec, m.hole3Spec];
+    var rs = [], ds = [];
+    for (var q = 0; q < hc; q++) {
+      var rq = parseHoleRadiusMm(specs[q]);
+      rs.push(rq);
+      ds.push(Math.max(0, Rin - rq - HOLE_EDGE_MM));
+    }
+    var defOffs = (hc === 1) ? [0] : (hc === 2 ? [0, (m.gratingType === '돌출형' ? 112 : 180)] : [0, 125, -125]);
+    var offs = defOffs;
+    res.autoAdjusted = false;
+    if (hc >= 2 && HOLE_MIN_LIGAMENT_MM > 0) {
+      var minGapOf = function(o) {
+        var mn = 1e9;
+        for (var u = 0; u < o.length; u++) {
+          for (var v = u + 1; v < o.length; v++) {
+            var ux = ds[u] * Math.cos(degToRad(o[u])) - ds[v] * Math.cos(degToRad(o[v]));
+            var uy = ds[u] * Math.sin(degToRad(o[u])) - ds[v] * Math.sin(degToRad(o[v]));
+            var g = Math.sqrt(ux * ux + uy * uy) - rs[u] - rs[v];
+            if (g < mn) mn = g;
+          }
+        }
+        return mn;
+      };
+      /* 기본 배치가 이미 이격 기준을 만족하면 그대로, 아니면 최소 이격이 최대가 되는 각도로 자동 변경 */
+      if (minGapOf(defOffs) < HOLE_MIN_LIGAMENT_MM) {
+        var bestG = -1e9, bestDev = 1e9, bestO = defOffs, cand, g2, dev;
+        if (hc === 2) {
+          for (var o2 = 30; o2 <= 330; o2 += 0.5) {
+            cand = [0, o2]; g2 = minGapOf(cand); dev = Math.abs(o2 - defOffs[1]);
+            if (g2 > bestG + 0.5 || (Math.abs(g2 - bestG) <= 0.5 && dev < bestDev)) { bestG = Math.max(g2, bestG); bestDev = dev; bestO = cand; }
+          }
+        } else {
+          for (var oa = 30; oa <= 180; oa += 1) {
+            for (var ob = 180; ob <= 330; ob += 1) {
+              cand = [0, oa, ob]; g2 = minGapOf(cand); dev = Math.abs(oa - 125) + Math.abs(ob - 235);
+              if (g2 > bestG + 0.5 || (Math.abs(g2 - bestG) <= 0.5 && dev < bestDev)) { bestG = Math.max(g2, bestG); bestDev = dev; bestO = cand; }
+            }
+          }
+        }
+        offs = bestO;
+        res.autoAdjusted = true;
+      }
+    }
+    for (var n = 0; n < hc; n++) {
+      var r = rs[n], d = ds[n];
+      var ang = (((a1 + offs[n]) % 360) + 360) % 360;
+      var rad = degToRad(ang);
+      res.holes.push({ n: n + 1, spec: specs[n] || '', dia: r * 2, r: r, d: d, ang: ang, x: d * Math.cos(rad), y: d * Math.sin(rad) });
+    }
+    for (var i = 0; i < res.holes.length; i++) {
+      for (var j = i + 1; j < res.holes.length; j++) {
+        var A = res.holes[i], B = res.holes[j];
+        var dist = Math.sqrt(Math.pow(A.x - B.x, 2) + Math.pow(A.y - B.y, 2));
+        res.pairs.push({ i: i, j: j, gap: dist - A.r - B.r, dist: dist });
+      }
+    }
+    return res;
+  }
+
+  /* 제작 가능 여부 경고 목록 */
+  function getHoleWarnings(m) {
+    var out = [];
+    var hc = Number(m.holeCount) || 0;
+    if (!hc) return out;
+    var D = Number(m.mhDia) || 0;
+    var info = computeHoles(m);
+    var sel = [];
+    var specs = [m.hole1Spec, m.hole2Spec, m.hole3Spec];
+    for (var k = 0; k < hc; k++) { if (specs[k]) sel.push(Number(specs[k])); }
+    sel.sort(function(a, b) { return b - a; });
+    if (D && HOLE_LIMITS[D] && HOLE_LIMITS[D][hc] && sel.length) {
+      var lim = HOLE_LIMITS[D][hc];
+      var bad = false;
+      for (var q = 0; q < sel.length; q++) { if (sel[q] > lim[q]) bad = true; }
+      if (bad) out.push({ type: 'limit', text: '⚠ D' + D + ' ' + hc + '홀은 ' + lim.join('·') + '까지만 제작 가능 (현재 ' + sel.join('·') + ')' });
+    }
+    var minGap = null;
+    for (var p = 0; p < info.pairs.length; p++) { if (minGap === null || info.pairs[p].gap < minGap) minGap = info.pairs[p].gap; }
+    if (minGap !== null && minGap <= 0) out.push({ type: 'overlap', text: '⚠ 상부 홀 겹침 - 각도/크기 확인' });
+    else if (minGap !== null && HOLE_MIN_LIGAMENT_MM > 0 && minGap < HOLE_MIN_LIGAMENT_MM) out.push({ type: 'ligament', text: '⚠ 홀 사이 간격 ' + Math.round(minGap) + 'mm (기준 ' + HOLE_MIN_LIGAMENT_MM + 'mm 미만)' });
+    return out;
+  }
+
+  function updateHoleWarn() {
+    var el = document.getElementById('holeWarn');
+    if (!el) return;
+    var w = getHoleWarnings(manholes[currentIdx]);
+    if (w.length) {
+      el.textContent = w.map(function(x) { return x.text; }).join('  /  ');
+      el.style.display = 'block';
+    } else {
+      el.textContent = '';
+      el.style.display = 'none';
+    }
+  }
+
+  var C1_GAP_MM = 100;   // 전선구 여러 개일 때 관과 관 사이 여유(mm). 중심간 간격 = 관경 + 이 값 (원주 방향)
+
+  function numOrNull(v) { return (v === '' || v === undefined || v === null || isNaN(Number(v))) ? null : Number(v); }
+  function mod360(x) { return ((x % 360) + 360) % 360; }
+  function r1(x) { return Math.round(x * 10) / 10; }
+
+  /* 글자 폭 추정(px) - 한글/전각은 넓게 */
+  function estTextW(str, fs) {
+    var w = 0, t = String(str);
+    for (var i = 0; i < t.length; i++) { w += (t.charCodeAt(i) >= 0x1100) ? fs * 1.0 : fs * 0.58; }
+    return w;
+  }
+
+  /* 그레이팅 각도 해석: 시계방향 시작→끝이 '둥근 부분', 중심 = 둥근 부분의 중앙.
+     시작·끝 / 중심+시작 / 중심+끝 / 중심만 입력해도 나머지를 계산 */
+  function resolveGrating(m) {
+    var out = { has: !!m.gratingType, a1: 135, a2: 315, span: 180, c: 225, noAngles: false, fromInput: false, warn: '' };
+    if (!out.has) return out;
+    var full = (m.gratingType === '온원형');
+    var defSpan = full ? 332 : 180;
+    var s0 = numOrNull(m.gratingAng1), e0 = numOrNull(m.gratingAng2), c0 = numOrNull(m.gratingAngC);
+    out.fromInput = (s0 !== null || e0 !== null || c0 !== null);
+    var a1, a2, span, h, df, cc;
+    if (s0 !== null && e0 !== null) {
+      a1 = mod360(s0); a2 = mod360(e0); span = mod360(a2 - a1); if (span === 0) span = defSpan;
+      if (c0 !== null) {
+        cc = mod360(a1 + span / 2); df = Math.abs(mod360(c0) - cc); if (df > 180) df = 360 - df;
+        if (df > 1) out.warn = '⚠ 중심각도 불일치: 시작·끝 기준 중심은 ' + r1(cc) + '°';
+      }
+    } else if (c0 !== null && s0 !== null) {
+      h = mod360(c0 - s0); a1 = mod360(s0);
+      if (h === 0 || h > 180) { out.warn = '⚠ 시작각도는 중심각도보다 시계 반대방향(180° 이내)이어야 함'; span = defSpan; } else { span = 2 * h; }
+      a2 = mod360(a1 + span);
+    } else if (c0 !== null && e0 !== null) {
+      h = mod360(e0 - c0); a2 = mod360(e0);
+      if (h === 0 || h > 180) { out.warn = '⚠ 끝각도는 중심각도보다 시계방향(180° 이내)이어야 함'; span = defSpan; } else { span = 2 * h; }
+      a1 = mod360(a2 - span);
+    } else if (c0 !== null) {
+      span = defSpan; a1 = mod360(c0 - span / 2); a2 = mod360(c0 + span / 2);
+    } else if (s0 !== null) {
+      a1 = mod360(s0);
+      if (full) { span = defSpan; a2 = mod360(a1 + span); } else { a2 = 315; span = mod360(a2 - a1) || 180; }
+    } else if (e0 !== null) {
+      a2 = mod360(e0);
+      if (full) { span = defSpan; a1 = mod360(a2 - span); } else { a1 = 135; span = mod360(a2 - a1) || 180; }
+    } else {
+      if (full) { out.noAngles = true; a1 = 0; a2 = 0; span = 360; }
+      else { a1 = 135; a2 = 315; span = 180; }
+    }
+    if (full && !out.noAngles && span < 300 && !out.warn) out.warn = '⚠ 온원형: 시작→끝(시계방향)이 둥근 부분(약 330°), 반대편이 절취부';
+    out.a1 = a1; out.a2 = a2; out.span = span; out.c = mod360(a1 + span / 2);
+    return out;
+  }
+
+  /* 전선구(C1) 수량만큼 원주를 따라 배치: 중심각도 기준 좌우 대칭, 중심간 간격 = 관경 + C1_GAP_MM */
+  function getC1Angles(m) {
+    var n = Math.max(1, Math.min(12, parseInt(m.c1Qty, 10) || 1));
+    var dia = Number(m.c1Dia) || 100;
+    var c = numOrNull(m.c1Angle);
+    var res = { n: n, dia: dia, angs: [], pitchDeg: 0 };
+    if (c === null) return res;
+    var R = (Number(m.mhDia) || 1800) / 2;
+    var pitchDeg = ((dia + C1_GAP_MM) / R) * 180 / Math.PI;
+    res.pitchDeg = pitchDeg;
+    for (var i = 0; i < n; i++) res.angs.push(mod360(c + (i - (n - 1) / 2) * pitchDeg));
+    return res;
+  }
+
+  function updateGratingHint() {
+    var m = manholes[currentIdx];
+    var G = resolveGrating(m);
+    var cEl = document.getElementById('gratingAngC');
+    if (cEl) cEl.placeholder = (G.has && !G.noAngles) ? String(r1(G.c)) : '자동';
+    var wEl = document.getElementById('gratWarn');
+    if (wEl) {
+      if (G.warn) { wEl.textContent = G.warn; wEl.style.display = 'block'; }
+      else { wEl.textContent = ''; wEl.style.display = 'none'; }
+    }
+  }
+
+  function parseHoleRadiusMm(specStr) {
+    var num = parseInt(String(specStr || '').replace(/[^0-9]/g, ''), 10);
+    if (!num || num < 200) num = 600;
+    if (num > 1200) num = 600;
+    return num / 2;
+  }
+
+  /* SVG 평면도 제도 엔진 */
+  function buildPlanViewSVG(m) {
+    var W = 500, H = 340;
+    var cx = W / 2, cy = H / 2;
+
+    var drawDia = Number(m.mhDia) || 1800;
+    var drawTopOD = Number(m.topSlabOD) || (drawDia + 300);
+    var drawBotOD = Number(m.botSlabOD) || (drawDia + 300);
+    var maxOD = Math.max(drawTopOD, drawBotOD, drawDia + 300);
+    var scale = 132 / (maxOD / 2);
+
+    var rInner = (drawDia / 2) * scale;
+    var rOuterWall = rInner + Math.max(3, WALL_T_MM * scale);
+    var rSlab = (Math.max(drawTopOD, drawBotOD) / 2) * scale;
+
+    var svg = [];
+    /* 라벨 상자 충돌 회피: 이미 놓인 상자와 겹치면 위·아래·옆으로 비켜서 배치 */
+    var placed = [];
+    function boxHit(x, y, w, h) {
+      for (var k = 0; k < placed.length; k++) {
+        var q = placed[k];
+        if (Math.abs(x - q.x) < (w + q.w) / 2 && Math.abs(y - q.y) < (h + q.h) / 2) return true;
+      }
+      return false;
+    }
+    function placeBox(x, y, w, h) {
+      var tries = [[0, 0], [0, 15], [0, -15], [0, 30], [0, -30], [w * 0.6 + 12, 0], [-(w * 0.6 + 12), 0], [0, 45], [0, -45]];
+      for (var t = 0; t < tries.length; t++) {
+        var nx = Math.max(w / 2 + 3, Math.min(W - w / 2 - 3, x + tries[t][0]));
+        var ny = Math.max(h / 2 + 2, Math.min(H - h / 2 - 2, y + tries[t][1]));
+        if (!boxHit(nx, ny, w, h)) { placed.push({ x: nx, y: ny, w: w, h: h }); return [nx, ny]; }
+      }
+      var fx = Math.max(w / 2 + 3, Math.min(W - w / 2 - 3, x)), fy = Math.max(h / 2 + 2, Math.min(H - h / 2 - 2, y));
+      placed.push({ x: fx, y: fy, w: w, h: h });
+      return [fx, fy];
+    }
+    svg.push('<svg viewBox="0 0 ' + W + ' ' + H + '" xmlns="http://www.w3.org/2000/svg">');
+    svg.push('<defs>');
+    svg.push('  <pattern id="gratingHatch" width="8" height="8" patternUnits="userSpaceOnUse">');
+    svg.push('    <path d="M 0 0 L 8 0 M 0 0 L 0 8" stroke="#d97706" stroke-width="0.95" opacity="0.58"/>');
+    svg.push('  </pattern>');
+    svg.push('</defs>');
+
+    var lineReach = Math.min(W / 2 - 12, rSlab + 14);
+    var lineReachY = Math.min(H / 2 - 10, rSlab + 14);
+    svg.push('<line x1="' + (cx - lineReach).toFixed(1) + '" y1="' + cy + '" x2="' + (cx + lineReach).toFixed(1) + '" y2="' + cy + '" stroke="#cbd5e1" stroke-width="1.1" stroke-dasharray="4,4"/>');
+    svg.push('<line x1="' + cx + '" y1="' + (cy - lineReachY).toFixed(1) + '" x2="' + cx + '" y2="' + (cy + lineReachY).toFixed(1) + '" stroke="#cbd5e1" stroke-width="1.1" stroke-dasharray="4,4"/>');
+    for (var dk = 45; dk < 360; dk += 90) {
+      var dr = degToRad(dk);
+      svg.push('<line x1="' + cx + '" y1="' + cy + '" x2="' + (cx + (rSlab + 14) * Math.cos(dr)).toFixed(1) + '" y2="' + (cy + (rSlab + 14) * Math.sin(dr)).toFixed(1) + '" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,4"/>');
+    }
+    /* 45° 간격 8방향 각도 표기 (OUT 0° 기준 시계방향) */
+    for (var ak = 0; ak < 360; ak += 45) {
+      var ar = degToRad(ak);
+      var alx = cx + (rSlab + 26) * Math.cos(ar);
+      var aly = cy + (rSlab + 22) * Math.sin(ar);
+      if (ak === 0 || ak === 180) aly = cy - 20; else aly += 5;
+      alx = Math.max(22, Math.min(W - 22, alx));
+      aly = Math.max(13, Math.min(H - 4, aly));
+      var main = (ak % 90 === 0);
+      placed.push({ x: alx, y: aly - 4, w: main ? 34 : 30, h: 15 });
+      svg.push('<text x="' + alx.toFixed(1) + '" y="' + aly.toFixed(1) + '" fill="' + (main ? '#64748b' : '#94a3b8') + '" font-size="' + (main ? 14 : 12) + '" font-weight="900" text-anchor="middle">' + ak + '°</text>');
+    }
+
+    svg.push('<circle cx="' + cx + '" cy="' + cy + '" r="' + rSlab.toFixed(1) + '" fill="none" stroke="#64748b" stroke-width="1.5" stroke-dasharray="5,3"/>');
+    svg.push('<circle cx="' + cx + '" cy="' + cy + '" r="' + rOuterWall.toFixed(1) + '" fill="#f1f5f9" stroke="#0f172a" stroke-width="2.2"/>');
+    svg.push('<circle cx="' + cx + '" cy="' + cy + '" r="' + rInner.toFixed(1) + '" fill="#ffffff" stroke="#0f172a" stroke-width="2.2"/>');
+
+    var GR = resolveGrating(m);
+    var gratTags = [];
+    if (GR.has) {
+      var rg = rInner - 2;
+      var rad1 = degToRad(GR.a1), rad2 = degToRad(GR.a2);
+      var protrudeDeg = (GR.c + 180) % 360;
+      var radProtrude = degToRad(protrudeDeg);
+      var p1x = cx + rg * Math.cos(rad1), p1y = cy + rg * Math.sin(rad1);
+      var p2x = cx + rg * Math.cos(rad2), p2y = cy + rg * Math.sin(rad2);
+      var largeArc = GR.span > 180 ? 1 : 0;
+
+      if (m.gratingType === '반원형') {
+        var dPath = 'M ' + p1x.toFixed(1) + ' ' + p1y.toFixed(1) + ' A ' + rg.toFixed(1) + ' ' + rg.toFixed(1) + ' 0 ' + largeArc + ' 1 ' + p2x.toFixed(1) + ' ' + p2y.toFixed(1) + ' Z';
+        svg.push('<path d="' + dPath + '" fill="url(#gratingHatch)" stroke="#d97706" stroke-width="2"/>');
+      } else if (m.gratingType === '돌출형') {
+        var chordMidX = (p1x + p2x) / 2, chordMidY = (p1y + p2y) / 2;
+        var perpRad = radProtrude + Math.PI / 2;
+        var wingHalfW = rInner * 0.20, wingReachR = rInner - 8;
+        var wBase1X = chordMidX - wingHalfW * Math.cos(perpRad), wBase1Y = chordMidY - wingHalfW * Math.sin(perpRad);
+        var wBase2X = chordMidX + wingHalfW * Math.cos(perpRad), wBase2Y = chordMidY + wingHalfW * Math.sin(perpRad);
+        var tipCenterX = cx + wingReachR * Math.cos(radProtrude), tipCenterY = cy + wingReachR * Math.sin(radProtrude);
+        var wTip1X = tipCenterX - wingHalfW * Math.cos(perpRad), wTip1Y = tipCenterY - wingHalfW * Math.sin(perpRad);
+        var wTip2X = tipCenterX + wingHalfW * Math.cos(perpRad), wTip2Y = tipCenterY + wingHalfW * Math.sin(perpRad);
+        var dProtrude = 'M ' + p1x.toFixed(1) + ' ' + p1y.toFixed(1) + ' A ' + rg.toFixed(1) + ' ' + rg.toFixed(1) + ' 0 ' + largeArc + ' 1 ' + p2x.toFixed(1) + ' ' + p2y.toFixed(1) +
+                        ' L ' + wBase1X.toFixed(1) + ' ' + wBase1Y.toFixed(1) + ' L ' + wTip1X.toFixed(1) + ' ' + wTip1Y.toFixed(1) + ' L ' + wTip2X.toFixed(1) + ' ' + wTip2Y.toFixed(1) + ' L ' + wBase2X.toFixed(1) + ' ' + wBase2Y.toFixed(1) + ' Z';
+        svg.push('<path d="' + dProtrude + '" fill="url(#gratingHatch)" stroke="#d97706" stroke-width="2"/>');
+      } else if (m.gratingType === '온원형') {
+        if (GR.noAngles) {
+          svg.push('<circle cx="' + cx + '" cy="' + cy + '" r="' + rg.toFixed(1) + '" fill="url(#gratingHatch)" stroke="#d97706" stroke-width="2"/>');
+        } else {
+          /* 제품사양서 형상: 원형 + 반대편(중심각도+180°)에 직사각 절취부 */
+          var gapHalf = degToRad((360 - GR.span) / 2);
+          var hw = rg * Math.sin(gapHalf);
+          var notchD = rInner * 0.62;
+          var ux = Math.cos(radProtrude), uy = Math.sin(radProtrude);
+          var q1x = p1x - ux * notchD, q1y = p1y - uy * notchD;
+          var q2x = p2x - ux * notchD, q2y = p2y - uy * notchD;
+          var dFull = 'M ' + p1x.toFixed(1) + ' ' + p1y.toFixed(1) + ' A ' + rg.toFixed(1) + ' ' + rg.toFixed(1) + ' 0 ' + largeArc + ' 1 ' + p2x.toFixed(1) + ' ' + p2y.toFixed(1) +
+                      ' L ' + q2x.toFixed(1) + ' ' + q2y.toFixed(1) + ' L ' + q1x.toFixed(1) + ' ' + q1y.toFixed(1) + ' Z';
+          svg.push('<path d="' + dFull + '" fill="url(#gratingHatch)" stroke="#d97706" stroke-width="2"/>');
+          /* 절취부 끝의 작은 브래킷(사양서 도면 표기) */
+          var qx = rg * Math.cos(gapHalf) - notchD;
+          svg.push('<g transform="translate(' + cx + ',' + cy + ') rotate(' + protrudeDeg.toFixed(1) + ')">' +
+                   '<rect x="' + (qx - 1).toFixed(1) + '" y="' + (-hw * 0.55).toFixed(1) + '" width="6" height="' + (hw * 1.1).toFixed(1) + '" fill="#e2e8f0" stroke="#475569" stroke-width="0.9"/>' +
+                   '<circle cx="' + (qx + 2).toFixed(1) + '" cy="' + (-hw * 0.38).toFixed(1) + '" r="1.5" fill="#fff" stroke="#475569" stroke-width="0.8"/>' +
+                   '<circle cx="' + (qx + 2).toFixed(1) + '" cy="' + (hw * 0.38).toFixed(1) + '" r="1.5" fill="#fff" stroke="#475569" stroke-width="0.8"/></g>');
+        }
+      }
+      if (!GR.noAngles) {
+        gratTags.push({ ang: GR.a1, r: rInner - 20, txt: '시작 ' + r1(GR.a1) + '°', col: '#b45309', dot: true });
+        gratTags.push({ ang: GR.a2, r: rInner - 36, txt: '끝 ' + r1(GR.a2) + '°', col: '#b45309', dot: true });
+        gratTags.push({ ang: GR.c, r: rInner - 20, txt: '중심 ' + r1(GR.c) + '°', col: '#be123c', dot: true });
+      }
+    }
+
+    var hInfo = computeHoles(m);
+    var hWarns = getHoleWarnings(m);
+    if (hInfo.holes.length) {
+      var hv = hInfo.holes;
+      var limitBad = false;
+      for (var wi = 0; wi < hWarns.length; wi++) { if (hWarns[wi].type === 'limit') limitBad = true; }
+      var holeBad = [];
+      for (var hb = 0; hb < hv.length; hb++) holeBad.push(limitBad);
+      for (var pb = 0; pb < hInfo.pairs.length; pb++) {
+        if (hInfo.pairs[pb].gap <= 0 || (HOLE_MIN_LIGAMENT_MM > 0 && hInfo.pairs[pb].gap < HOLE_MIN_LIGAMENT_MM)) { holeBad[hInfo.pairs[pb].i] = true; holeBad[hInfo.pairs[pb].j] = true; }
+      }
+
+      /* 홀 (실제 mm × 축척) */
+      for (var hIdx = 0; hIdx < hv.length; hIdx++) {
+        var HO = hv[hIdx];
+        var hx = cx + HO.x * scale, hy = cy + HO.y * scale, hr = HO.r * scale;
+        var hStroke = holeBad[hIdx] ? '#dc2626' : '#1e293b';
+        var isDefAng = (hIdx === 0 && !hInfo.a1Has);
+        svg.push('<line x1="' + cx + '" y1="' + cy + '" x2="' + hx.toFixed(1) + '" y2="' + hy.toFixed(1) + '" stroke="#64748b" stroke-width="0.9" stroke-dasharray="2,2"/>');
+        svg.push('<circle cx="' + hx.toFixed(1) + '" cy="' + hy.toFixed(1) + '" r="' + hr.toFixed(1) + '" fill="' + (holeBad[hIdx] ? '#fee2e2' : '#ffffff') + '" fill-opacity="0.92" stroke="' + hStroke + '" stroke-width="' + (holeBad[hIdx] ? '2.2' : '1.7') + '" stroke-dasharray="4,2"/>');
+        svg.push('<line x1="' + (hx - 4).toFixed(1) + '" y1="' + hy.toFixed(1) + '" x2="' + (hx + 4).toFixed(1) + '" y2="' + hy.toFixed(1) + '" stroke="' + hStroke + '" stroke-width="0.9"/>');
+        svg.push('<line x1="' + hx.toFixed(1) + '" y1="' + (hy - 4).toFixed(1) + '" x2="' + hx.toFixed(1) + '" y2="' + (hy + 4).toFixed(1) + '" stroke="' + hStroke + '" stroke-width="0.9"/>');
+        svg.push('<text x="' + hx.toFixed(1) + '" y="' + (hy - 5).toFixed(1) + '" fill="#0f172a" font-size="10" font-weight="800" text-anchor="middle">' + HO.n + '홀(' + (HO.spec || (HO.dia)) + ')</text>');
+        var angLbl = (Math.round(HO.ang * 10) / 10) + '°' + (isDefAng ? '(기본)' : ((hIdx > 0 && hInfo.autoAdjusted) ? '(자동)' : ''));
+        svg.push('<text x="' + hx.toFixed(1) + '" y="' + (hy + 15).toFixed(1) + '" fill="' + (hIdx === 0 ? '#be123c' : '#64748b') + '" font-size="9.5" font-weight="900" text-anchor="middle">' + angLbl + '</text>');
+      }
+
+      /* 홀과 홀 사이 실제 간격(mm) */
+      for (var pi = 0; pi < hInfo.pairs.length; pi++) {
+        var P = hInfo.pairs[pi], A = hv[P.i], B = hv[P.j];
+        var ux = (B.x - A.x) / P.dist, uy = (B.y - A.y) / P.dist;
+        var e1x = cx + (A.x + ux * A.r) * scale, e1y = cy + (A.y + uy * A.r) * scale;
+        var e2x = cx + (B.x - ux * B.r) * scale, e2y = cy + (B.y - uy * B.r) * scale;
+        var mx = (e1x + e2x) / 2, my = (e1y + e2y) / 2;
+        var gapBad = P.gap <= 0;
+        var gapLow = !gapBad && HOLE_MIN_LIGAMENT_MM > 0 && P.gap < HOLE_MIN_LIGAMENT_MM;
+        if (!gapBad) svg.push('<line x1="' + e1x.toFixed(1) + '" y1="' + e1y.toFixed(1) + '" x2="' + e2x.toFixed(1) + '" y2="' + e2y.toFixed(1) + '" stroke="' + (gapLow ? '#dc2626' : '#2563eb') + '" stroke-width="1.3"/>');
+        svg.push('<rect x="' + (mx - 11).toFixed(1) + '" y="' + (my - 6).toFixed(1) + '" width="22" height="12" rx="2" fill="#ffffff" fill-opacity="0.92" stroke="' + ((gapBad || gapLow) ? '#dc2626' : '#2563eb') + '" stroke-width="0.7"/>');
+        svg.push('<text x="' + mx.toFixed(1) + '" y="' + (my + 3).toFixed(1) + '" fill="' + ((gapBad || gapLow) ? '#dc2626' : '#1d4ed8') + '" font-size="8.5" font-weight="900" text-anchor="middle">' + (gapBad ? '겹침' : Math.round(P.gap)) + '</text>');
+      }
+      /* 경고 문구 */
+      for (var wj = 0; wj < hWarns.length; wj++) {
+        placed.push({ x: 8 + estTextW(hWarns[wj].text, 10.5) / 2, y: 14 + wj * 13 - 3, w: estTextW(hWarns[wj].text, 10.5) + 4, h: 14 });
+        svg.push('<text x="8" y="' + (14 + wj * 13) + '" fill="#dc2626" font-size="10.5" font-weight="900">' + escapeHtml(hWarns[wj].text) + '</text>');
+      }
+    }
+
+    function pushPlanPipe(angleDeg, diaMm, strokeCol, fillCol, labelStr, isDoubleFlange, isSingleFlange, hasDropPipe, skipLabel, labelAng) {
+      var rPipe = Math.max(6, ((Number(diaMm) || 150) / 2) * scale);
+      var extLen = Math.max(16, rSlab - rOuterWall + 10);
+      var startX = (isDoubleFlange || hasDropPipe) ? (rInner - 14) : rInner;
+      var pipeLen = (rOuterWall - startX) + extLen;
+
+      svg.push('<g transform="translate(' + cx + ',' + cy + ') rotate(' + angleDeg + ')">');
+      svg.push('  <rect x="' + startX.toFixed(1) + '" y="' + (-rPipe).toFixed(1) + '" width="' + pipeLen.toFixed(1) + '" height="' + (rPipe * 2).toFixed(1) + '" fill="' + fillCol + '" stroke="' + strokeCol + '" stroke-width="2"/>');
+      if (isDoubleFlange) {
+        svg.push('  <line x1="' + startX.toFixed(1) + '" y1="' + (-rPipe - 4.5).toFixed(1) + '" x2="' + startX.toFixed(1) + '" y2="' + (rPipe + 4.5).toFixed(1) + '" stroke="' + strokeCol + '" stroke-width="3.2"/>');
+        svg.push('  <line x1="' + (startX + pipeLen).toFixed(1) + '" y1="' + (-rPipe - 4.5).toFixed(1) + '" x2="' + (startX + pipeLen).toFixed(1) + '" y2="' + (rPipe + 4.5).toFixed(1) + '" stroke="' + strokeCol + '" stroke-width="3.2"/>');
+      } else if (isSingleFlange) {
+        svg.push('  <line x1="' + (startX + pipeLen).toFixed(1) + '" y1="' + (-rPipe - 4.5).toFixed(1) + '" x2="' + (startX + pipeLen).toFixed(1) + '" y2="' + (rPipe + 4.5).toFixed(1) + '" stroke="' + strokeCol + '" stroke-width="3.2"/>');
+      }
+      if (hasDropPipe) {
+        svg.push('  <circle cx="' + (rInner - 7).toFixed(1) + '" cy="0" r="' + Math.max(3.5, rPipe * 0.65).toFixed(1) + '" fill="#ffffff" stroke="' + strokeCol + '" stroke-width="1.6"/>');
+      }
+      svg.push('</g>');
+
+      if (skipLabel) return;
+      var rad = degToRad(labelAng !== undefined ? labelAng : angleDeg);
+      var labelR = startX + pipeLen + 14;
+      var lx = cx + labelR * Math.cos(rad);
+      var ly = cy + labelR * Math.sin(rad);
+      var bw = estTextW(labelStr, 10) + 10;
+      var pl = placeBox(lx, ly, bw, 14);
+      lx = pl[0]; ly = pl[1];
+      svg.push('<rect x="' + (lx - bw / 2).toFixed(1) + '" y="' + (ly - 7).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="14" rx="3" fill="#ffffff" fill-opacity="0.88"/>');
+      svg.push('<text x="' + lx.toFixed(1) + '" y="' + (ly + 3.5).toFixed(1) + '" fill="' + strokeCol + '" font-size="10" font-weight="900" text-anchor="middle">' + escapeHtml(labelStr) + '</text>');
+    }
+
+    pushPlanPipe(0, m.outDia || 200, '#ea580c', '#ffedd5', m.outDia !== '' ? 'OUT Ø' + m.outDia + ' (0°)' : 'OUT (0°)', true, false, false);
+
+    for (var i = 0; i < 5; i++) {
+      var inl = m.inlets[i];
+      if (!inl.active || inl.angle === '') continue;
+      var lbl = 'IN' + (i + 1) + (inl.dia ? ' Ø' + inl.dia : '') + '(' + inl.angle + '°)';
+      pushPlanPipe(Number(inl.angle), inl.dia || 200, '#16a34a', '#dcfce7', lbl, inl.type === 'STS플랜지', false, inl.dropPipe === 'O');
+    }
+
+    if (m.c1Active && m.c1Angle !== '') {
+      var c1G = getC1Angles(m);
+      var c1Lbl = '전선' + (m.c1Dia ? 'Ø' + m.c1Dia : '') + (c1G.n > 1 ? '×' + c1G.n + 'EA' : '') + '(' + m.c1Angle + '°)';
+      for (var ci = 0; ci < c1G.angs.length; ci++) {
+        pushPlanPipe(c1G.angs[ci], c1G.dia, '#2563eb', '#dbeafe', c1Lbl, false, false, false, ci !== 0, Number(m.c1Angle));
+      }
+    }
+
+    if (m.c2Active && m.c2Angle !== '') {
+      pushPlanPipe(Number(m.c2Angle), m.c2Dia || 150, '#4f46e5', '#e0e7ff', '환기' + (m.c2Dia ? 'Ø' + m.c2Dia : '') + '(' + m.c2Angle + '°)', false, true, false);
+    }
+
+    function pushBoneLadder(angDeg, label, mainCol, fillCol, isSameAngleOffset) {
+      var halfW = Math.max(13, Math.min(24, (320 * scale) / 2));
+      var depth = Math.max(11, Math.min(18, 185 * scale));
+      var xWall = Math.sqrt(Math.max(10, rInner * rInner - halfW * halfW));
+      if (isSameAngleOffset) xWall = xWall - 4;
+      var xIn = xWall - depth;
+      var xRung = xWall - depth * 0.68;
+
+      svg.push('<g transform="translate(' + cx + ',' + cy + ') rotate(' + angDeg + ')">');
+      svg.push('  <line x1="' + xWall.toFixed(1) + '" y1="' + (-halfW - 3.5).toFixed(1) + '" x2="' + xWall.toFixed(1) + '" y2="' + (-halfW + 3.5).toFixed(1) + '" stroke="' + mainCol + '" stroke-width="2.6" stroke-linecap="round"/>');
+      svg.push('  <line x1="' + xWall.toFixed(1) + '" y1="' + (halfW - 3.5).toFixed(1) + '" x2="' + xWall.toFixed(1) + '" y2="' + (halfW + 3.5).toFixed(1) + '" stroke="' + mainCol + '" stroke-width="2.6" stroke-linecap="round"/>');
+      svg.push('  <line x1="' + xWall.toFixed(1) + '" y1="' + (-halfW).toFixed(1) + '" x2="' + xIn.toFixed(1) + '" y2="' + (-halfW).toFixed(1) + '" stroke="' + mainCol + '" stroke-width="2.2"/>');
+      svg.push('  <line x1="' + xWall.toFixed(1) + '" y1="' + halfW.toFixed(1) + '" x2="' + xIn.toFixed(1) + '" y2="' + halfW.toFixed(1) + '" stroke="' + mainCol + '" stroke-width="2.2"/>');
+      svg.push('  <rect x="' + (xRung - 2.6).toFixed(1) + '" y="' + (-halfW - 3.2).toFixed(1) + '" width="5.2" height="6.4" rx="1.8" fill="' + fillCol + '" stroke="' + mainCol + '" stroke-width="2"/>');
+      svg.push('  <rect x="' + (xRung - 2.6).toFixed(1) + '" y="' + (halfW - 3.2).toFixed(1) + '" width="5.2" height="6.4" rx="1.8" fill="' + fillCol + '" stroke="' + mainCol + '" stroke-width="2"/>');
+      svg.push('  <line x1="' + xRung.toFixed(1) + '" y1="' + (-halfW + 3).toFixed(1) + '" x2="' + xRung.toFixed(1) + '" y2="' + (halfW - 3).toFixed(1) + '" stroke="' + mainCol + '" stroke-width="3.2"/>');
+      svg.push('</g>');
+
+      var rad = degToRad(angDeg);
+      var labelDist = Math.max(24, xIn - 15 - (isSameAngleOffset ? 13 : 0));
+      var tx = cx + labelDist * Math.cos(rad);
+      var ty = cy + labelDist * Math.sin(rad);
+      var lwid = Math.max(72, estTextW(label + '(' + angDeg + '°)', 9) + 10);
+      var plL = placeBox(tx, ty, lwid, 13);
+      tx = plL[0]; ty = plL[1];
+      svg.push('<rect x="' + (tx - lwid / 2).toFixed(1) + '" y="' + (ty - 6.5).toFixed(1) + '" width="' + lwid.toFixed(1) + '" height="13" rx="3" fill="#ffffff" fill-opacity="0.88" stroke="' + mainCol + '" stroke-width="0.8"/>');
+      svg.push('<text x="' + tx.toFixed(1) + '" y="' + (ty + 3).toFixed(1) + '" fill="' + mainCol + '" font-size="9" font-weight="900" text-anchor="middle">' + label + '(' + angDeg + '°)</text>');
+    }
+
+    var hasTopLad = (m.topLadderAngle !== '');
+    var hasBotLad = (m.botLadderAngle !== '');
+    var isSameLadderAng = (hasTopLad && hasBotLad && Math.abs((Number(m.topLadderAngle) - Number(m.botLadderAngle)) % 360) < 8);
+
+    if (hasBotLad) pushBoneLadder(Number(m.botLadderAngle), '하부사다리', '#0284c7', '#bae6fd', isSameLadderAng);
+    if (hasTopLad) pushBoneLadder(Number(m.topLadderAngle), '상부사다리', '#ea580c', '#fed7aa', false);
+
+    for (var gt = 0; gt < gratTags.length; gt++) {
+      var T = gratTags[gt], tr = degToRad(T.ang);
+      var rimX = cx + (rInner - 2) * Math.cos(tr), rimY = cy + (rInner - 2) * Math.sin(tr);
+      svg.push('<circle cx="' + rimX.toFixed(1) + '" cy="' + rimY.toFixed(1) + '" r="3" fill="' + T.col + '" stroke="#ffffff" stroke-width="0.8"/>');
+      var tx2 = cx + T.r * Math.cos(tr), ty2 = cy + T.r * Math.sin(tr);
+      var tw2 = estTextW(T.txt, 9) + 8;
+      svg.push('<rect x="' + (tx2 - tw2 / 2).toFixed(1) + '" y="' + (ty2 - 6.5).toFixed(1) + '" width="' + tw2.toFixed(1) + '" height="13" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="' + T.col + '" stroke-width="0.8"/>');
+      svg.push('<text x="' + tx2.toFixed(1) + '" y="' + (ty2 + 3.2).toFixed(1) + '" fill="' + T.col + '" font-size="9" font-weight="900" text-anchor="middle">' + escapeHtml(T.txt) + '</text>');
+    }
+    if (GR.warn) svg.push('<text x="8" y="' + (H - 8) + '" fill="#dc2626" font-size="10" font-weight="900">' + escapeHtml(GR.warn) + '</text>');
+
+    svg.push('</svg>');
+    return svg.join('');
+  }
+
+  /* SVG 단면도 제도 엔진 */
+  function buildSectionViewSVG(m) {
+    var W = 490, H = 335;
+    var marginTop = 26, marginBot = 26;
+    var availH = H - marginTop - marginBot;
+
+    var drawDia = Number(m.mhDia) || 1800;
+    var totalH = Math.max(1000, Number(m.mhHeight) || 4000);
+    var drawTopOD = Number(m.topSlabOD) || (drawDia + 300);
+    var drawTopT = Number(m.topSlabT) || 300;
+    var drawBotOD = Number(m.botSlabOD) || (drawDia + 300);
+    var drawBotT = Number(m.botSlabT) || 300;
+
+    /* 가로·세로 동일 축척 (mm → px) : 내경/슬라브 외경/두께/높이 모두 실제 비율 */
+    var maxSlabOD = Math.max(drawTopOD, drawBotOD, drawDia + 300);
+    var uniScale = Math.min(availH / totalH, 185 / maxSlabOD);
+    var scaleY = uniScale;
+    var scaleX = uniScale;
+
+    var cx = W / 2 - 38;
+    var drawnH = totalH * scaleY;
+    var yTopSlabTop = marginTop + (availH - drawnH) / 2;
+    var yTopSlabBot = yTopSlabTop + drawTopT * scaleY;
+    var yBotSlabBot = yTopSlabTop + drawnH;
+    var yBotSlabTop = yBotSlabBot - drawBotT * scaleY;
+
+    var halfInner = (drawDia / 2) * scaleX;
+    var wallT = Math.max(3, WALL_T_MM * scaleX);
+    var halfTopSlab = (drawTopOD / 2) * scaleX;
+    var halfBotSlab = (drawBotOD / 2) * scaleX;
+
+    var xLeftWallOuter = cx - halfInner - wallT;
+    var xLeftWallInner = cx - halfInner;
+    var xRightWallInner = cx + halfInner;
+    var xRightWallOuter = cx + halfInner + wallT;
+
+    var svg = [];
+    svg.push('<svg viewBox="0 0 ' + W + ' ' + H + '" xmlns="http://www.w3.org/2000/svg">');
+
+    svg.push('<rect x="' + xLeftWallOuter.toFixed(1) + '" y="' + yTopSlabBot.toFixed(1) + '" width="' + wallT + '" height="' + (yBotSlabTop - yTopSlabBot).toFixed(1) + '" fill="#fef3c7" stroke="#0f172a" stroke-width="1.8"/>');
+    svg.push('<rect x="' + xRightWallInner.toFixed(1) + '" y="' + yTopSlabBot.toFixed(1) + '" width="' + wallT + '" height="' + (yBotSlabTop - yTopSlabBot).toFixed(1) + '" fill="#fef3c7" stroke="#0f172a" stroke-width="1.8"/>');
+
+    svg.push('<rect x="' + (cx - halfTopSlab).toFixed(1) + '" y="' + yTopSlabTop.toFixed(1) + '" width="' + (halfTopSlab * 2).toFixed(1) + '" height="' + (drawTopT * scaleY).toFixed(1) + '" fill="#cbd5e1" stroke="#0f172a" stroke-width="1.8"/>');
+    /* 상부 슬라브 홀: 평면도와 같은 위치(mm)를 단면선(OUT 0° ~ 180°)에 투영.
+       단면선에 걸리는 홀은 실제 절단 폭, 안 걸리는 홀은 점선(뒤쪽) */
+    var secHoles = computeHoles(m).holes;
+    for (var sh = 0; sh < secHoles.length; sh++) {
+      var SH = secHoles[sh];
+      var cutHalf = (Math.abs(SH.y) < SH.r) ? Math.sqrt(SH.r * SH.r - SH.y * SH.y) : 0;
+      var slabHpx = drawTopT * scaleY;
+      if (cutHalf > 0) {
+        svg.push('<rect x="' + (cx + (SH.x - cutHalf) * scaleX).toFixed(1) + '" y="' + yTopSlabTop.toFixed(1) + '" width="' + (cutHalf * 2 * scaleX).toFixed(1) + '" height="' + slabHpx.toFixed(1) + '" fill="#ffffff" stroke="#0f172a" stroke-width="1.5"/>');
+      } else {
+        svg.push('<rect x="' + (cx + (SH.x - SH.r) * scaleX).toFixed(1) + '" y="' + yTopSlabTop.toFixed(1) + '" width="' + (SH.r * 2 * scaleX).toFixed(1) + '" height="' + slabHpx.toFixed(1) + '" fill="none" stroke="#64748b" stroke-width="1.1" stroke-dasharray="3,2"/>');
+      }
+      svg.push('<text x="' + (cx + SH.x * scaleX).toFixed(1) + '" y="' + (yTopSlabTop + slabHpx / 2 + 3).toFixed(1) + '" fill="#0f172a" font-size="8.5" font-weight="900" text-anchor="middle">' + SH.n + '홀</text>');
+    }
+    svg.push('<rect x="' + (cx - halfBotSlab).toFixed(1) + '" y="' + yBotSlabTop.toFixed(1) + '" width="' + (halfBotSlab * 2).toFixed(1) + '" height="' + (drawBotT * scaleY).toFixed(1) + '" fill="#cbd5e1" stroke="#0f172a" stroke-width="1.8"/>');
+
+    svg.push('<line x1="' + (cx - halfBotSlab - 12).toFixed(1) + '" y1="' + yBotSlabTop.toFixed(1) + '" x2="' + (cx + halfBotSlab + 12).toFixed(1) + '" y2="' + yBotSlabTop.toFixed(1) + '" stroke="#e11d48" stroke-width="1.2" stroke-dasharray="4,3"/>');
+    svg.push('<text x="' + (cx - halfBotSlab - 4).toFixed(1) + '" y="' + (yBotSlabTop + 11).toFixed(1) + '" fill="#be123c" font-size="8.5" font-weight="800" text-anchor="end">기준점(하부상단)</text>');
+
+    if (m.gratingHeight !== '' && Number(m.gratingHeight) > 0) {
+      var yGrat = yBotSlabTop - (Number(m.gratingHeight) * scaleY);
+      if (yGrat > yTopSlabBot && yGrat < yBotSlabTop) {
+        var gWidth = m.gratingType === '반원형' ? halfInner * 1.15 : halfInner * 1.55;
+        svg.push('<rect x="' + xLeftWallInner.toFixed(1) + '" y="' + (yGrat - 4).toFixed(1) + '" width="' + gWidth.toFixed(1) + '" height="5" fill="#f59e0b" stroke="#b45306" stroke-width="1.5"/>');
+        svg.push('<text x="' + (xLeftWallOuter - 5).toFixed(1) + '" y="' + (yGrat + 2).toFixed(1) + '" fill="#b45309" font-size="9" font-weight="800" text-anchor="end">그레이팅 H2=' + m.gratingHeight + '</text>');
+      }
+    }
+
+    if (m.topLadderAngle !== '' || m.botLadderAngle !== '') {
+      var ladX = xLeftWallInner + 8;
+      svg.push('<line x1="' + ladX.toFixed(1) + '" y1="' + yTopSlabBot.toFixed(1) + '" x2="' + ladX.toFixed(1) + '" y2="' + yBotSlabTop.toFixed(1) + '" stroke="#0d9488" stroke-width="1.5"/>');
+      svg.push('<line x1="' + (ladX + 6).toFixed(1) + '" y1="' + yTopSlabBot.toFixed(1) + '" x2="' + (ladX + 6).toFixed(1) + '" y2="' + yBotSlabTop.toFixed(1) + '" stroke="#0d9488" stroke-width="1.5"/>');
+    }
+
+    if (m.outDia !== '' || m.outHeight !== '') {
+      var outHVal = Number(m.outHeight) || 0;
+      var outDVal = Number(m.outDia) || 200;
+      var yOutBot = yBotSlabTop - (outHVal * scaleY);
+      var outH = Math.max(8, outDVal * scaleY);
+      var yOutTop = yOutBot - outH;
+      var xOutIn = xRightWallInner - 14;
+      var xOutEx = xRightWallOuter + 24;
+
+      svg.push('<rect x="' + xOutIn.toFixed(1) + '" y="' + yOutTop.toFixed(1) + '" width="' + (xOutEx - xOutIn).toFixed(1) + '" height="' + outH.toFixed(1) + '" fill="#ffedd5" stroke="none"/>');
+      svg.push('<line x1="' + xOutIn.toFixed(1) + '" y1="' + yOutTop.toFixed(1) + '" x2="' + xOutEx.toFixed(1) + '" y2="' + yOutTop.toFixed(1) + '" stroke="#ea580c" stroke-width="2"/>');
+      svg.push('<line x1="' + xOutIn.toFixed(1) + '" y1="' + yOutBot.toFixed(1) + '" x2="' + xOutEx.toFixed(1) + '" y2="' + yOutBot.toFixed(1) + '" stroke="#ea580c" stroke-width="2"/>');
+      svg.push('<text x="' + (xOutEx + 4).toFixed(1) + '" y="' + (yOutBot - 1).toFixed(1) + '" fill="#c2410c" font-size="9" font-weight="800" text-anchor="start">OUT H3=' + outHVal + '</text>');
+    }
+
+    for (var i = 0; i < 5; i++) {
+      var inl = m.inlets[i];
+      if (!inl.active) continue;
+      var inHVal = Number(inl.height) || 0;
+      var inDVal = Number(inl.dia) || 200;
+      var yInBot = yBotSlabTop - (inHVal * scaleY);
+      var inH = Math.max(8, inDVal * scaleY);
+      var yInTop = yInBot - inH;
+      var xInStart = xLeftWallOuter - 24;
+
+      if (inl.dropPipe === 'O') {
+        var dropW = Math.max(7, inH * 0.92);
+        var xDropLeft = xLeftWallInner + 15 + (i * 8);
+        var xDropRight = xDropLeft + dropW;
+        var yDropEnd = Math.max(yInBot + 4, yBotSlabTop - (100 * scaleY));
+
+        var polyPoints = [
+          xInStart.toFixed(1) + ',' + yInTop.toFixed(1),
+          xDropRight.toFixed(1) + ',' + yInTop.toFixed(1),
+          xDropRight.toFixed(1) + ',' + yDropEnd.toFixed(1),
+          xDropLeft.toFixed(1) + ',' + yDropEnd.toFixed(1),
+          xDropLeft.toFixed(1) + ',' + yInBot.toFixed(1),
+          xInStart.toFixed(1) + ',' + yInBot.toFixed(1)
+        ].join(' ');
+
+        svg.push('<polygon points="' + polyPoints + '" fill="#dcfce7" stroke="#15803d" stroke-width="1.8" stroke-linejoin="round"/>');
+        svg.push('<text x="' + (xDropRight + 3).toFixed(1) + '" y="' + (yDropEnd - 2).toFixed(1) + '" fill="#be123c" font-size="8" font-weight="800">←내부곡관(+10cm)</text>');
+      } else {
+        svg.push('<rect x="' + xInStart.toFixed(1) + '" y="' + yInTop.toFixed(1) + '" width="' + (xLeftWallInner - xInStart).toFixed(1) + '" height="' + inH.toFixed(1) + '" fill="#dcfce7" stroke="none"/>');
+        svg.push('<polyline points="' + xLeftWallInner.toFixed(1) + ',' + yInTop.toFixed(1) + ' ' + xInStart.toFixed(1) + ',' + yInTop.toFixed(1) + ' ' + xInStart.toFixed(1) + ',' + yInBot.toFixed(1) + ' ' + xLeftWallInner.toFixed(1) + ',' + yInBot.toFixed(1) + '" fill="none" stroke="#16a34a" stroke-width="1.8"/>');
+      }
+      svg.push('<text x="' + (xInStart - 4).toFixed(1) + '" y="' + (yInBot - 1).toFixed(1) + '" fill="#15803d" font-size="9" font-weight="800" text-anchor="end">IN' + (i + 1) + ' H1=' + inHVal + '</text>');
+    }
+
+    /* 전선구(C1): 수량만큼 각 각도에서 벽을 관통하는 모습을 정면 투영(실제 치수 비례) */
+    if (m.c1Active && m.c1Angle !== '') {
+      var c1S = getC1Angles(m);
+      var c1H = Number(m.c1Height) || 0;
+      var c1yBot = yBotSlabTop - c1H * scaleY;
+      var c1hPx = Math.max(3, c1S.dia * scaleY);
+      var c1yTop = c1yBot - c1hPx;
+      var wallOutMm = (drawDia / 2) + WALL_T_MM;
+      var c1Ext = 150;
+      for (var cj = 0; cj < c1S.angs.length; cj++) {
+        var cs = Math.cos(degToRad(c1S.angs[cj]));
+        var cx0 = cx + (drawDia / 2) * cs * scaleX;
+        var cx1 = cx + (wallOutMm + c1Ext) * cs * scaleX;
+        if (Math.abs(cx1 - cx0) < Math.max(c1hPx, 6)) {
+          svg.push('<circle cx="' + cx0.toFixed(1) + '" cy="' + ((c1yTop + c1yBot) / 2).toFixed(1) + '" r="' + Math.max(2.5, c1hPx / 2).toFixed(1) + '" fill="#dbeafe" fill-opacity="0.9" stroke="#2563eb" stroke-width="1.5" stroke-dasharray="2,1.5"/>');
+        } else {
+          svg.push('<rect x="' + Math.min(cx0, cx1).toFixed(1) + '" y="' + c1yTop.toFixed(1) + '" width="' + Math.abs(cx1 - cx0).toFixed(1) + '" height="' + c1hPx.toFixed(1) + '" fill="#dbeafe" fill-opacity="0.9" stroke="#2563eb" stroke-width="1.5"/>');
+        }
+      }
+      var csC = Math.cos(degToRad(Number(m.c1Angle)));
+      var c1LblX = cx + (wallOutMm + c1Ext) * csC * scaleX + (csC >= 0 ? 4 : -4);
+      svg.push('<text x="' + c1LblX.toFixed(1) + '" y="' + (c1yTop - 3).toFixed(1) + '" fill="#1d4ed8" font-size="9" font-weight="800" text-anchor="' + (csC >= 0 ? 'start' : 'end') + '">C1 H=' + c1H + ' Ø' + c1S.dia + (c1S.n > 1 ? '×' + c1S.n + 'EA' : '') + '</text>');
+    }
+
+    /* 슬라브/내경 치수 표기 (실제 수치) */
+    svg.push('<text x="' + cx.toFixed(1) + '" y="' + (yTopSlabTop - 6).toFixed(1) + '" fill="#334155" font-size="9" font-weight="800" text-anchor="middle">상부슬라브 ' + (isNaN(Number(m.topSlabOD)) && m.topSlabOD ? '협의' : 'Ø' + drawTopOD + ' × ' + drawTopT + 'T') + '</text>');
+    svg.push('<text x="' + cx.toFixed(1) + '" y="' + (yBotSlabBot + 12).toFixed(1) + '" fill="#334155" font-size="9" font-weight="800" text-anchor="middle">하부슬라브 ' + (isNaN(Number(m.botSlabOD)) && m.botSlabOD ? '협의' : 'Ø' + drawBotOD + ' × ' + drawBotT + 'T') + '</text>');
+    var yInDim = yTopSlabBot + 12;
+    svg.push('<line x1="' + xLeftWallInner.toFixed(1) + '" y1="' + yInDim.toFixed(1) + '" x2="' + xRightWallInner.toFixed(1) + '" y2="' + yInDim.toFixed(1) + '" stroke="#1d4ed8" stroke-width="1"/>');
+    svg.push('<line x1="' + xLeftWallInner.toFixed(1) + '" y1="' + (yInDim - 4).toFixed(1) + '" x2="' + xLeftWallInner.toFixed(1) + '" y2="' + (yInDim + 4).toFixed(1) + '" stroke="#1d4ed8" stroke-width="1.2"/>');
+    svg.push('<line x1="' + xRightWallInner.toFixed(1) + '" y1="' + (yInDim - 4).toFixed(1) + '" x2="' + xRightWallInner.toFixed(1) + '" y2="' + (yInDim + 4).toFixed(1) + '" stroke="#1d4ed8" stroke-width="1.2"/>');
+    svg.push('<text x="' + cx.toFixed(1) + '" y="' + (yInDim - 3).toFixed(1) + '" fill="#1d4ed8" font-size="9" font-weight="900" text-anchor="middle">내경 D' + drawDia + '</text>');
+
+    var dimX = W - 78;
+    var extTopStartX = cx + halfTopSlab + 4;
+    var extBotStartX = cx + halfBotSlab + 4;
+
+    svg.push('<line x1="' + extTopStartX.toFixed(1) + '" y1="' + yTopSlabTop.toFixed(1) + '" x2="' + (dimX + 10).toFixed(1) + '" y2="' + yTopSlabTop.toFixed(1) + '" stroke="#475569" stroke-width="1.2" stroke-dasharray="4,3"/>');
+    svg.push('<line x1="' + extBotStartX.toFixed(1) + '" y1="' + yBotSlabBot.toFixed(1) + '" x2="' + (dimX + 10).toFixed(1) + '" y2="' + yBotSlabBot.toFixed(1) + '" stroke="#475569" stroke-width="1.2" stroke-dasharray="4,3"/>');
+    svg.push('<line x1="' + dimX + '" y1="' + yTopSlabTop.toFixed(1) + '" x2="' + dimX + '" y2="' + yBotSlabBot.toFixed(1) + '" stroke="#0f172a" stroke-width="1.6"/>');
+    svg.push('<line x1="' + (dimX - 8) + '" y1="' + yTopSlabTop.toFixed(1) + '" x2="' + (dimX + 8) + '" y2="' + yTopSlabTop.toFixed(1) + '" stroke="#0f172a" stroke-width="1.8"/>');
+    svg.push('<line x1="' + (dimX - 8) + '" y1="' + yBotSlabBot.toFixed(1) + '" x2="' + (dimX + 8) + '" y2="' + yBotSlabBot.toFixed(1) + '" stroke="#0f172a" stroke-width="1.8"/>');
+
+    var midY = (yTopSlabTop + yBotSlabBot) / 2;
+    var hText = m.mhHeight !== '' ? (m.mhHeight + ' mm') : '미입력';
+    svg.push('<rect x="' + (dimX - 18) + '" y="' + (midY - 17).toFixed(1) + '" width="92" height="34" rx="4" fill="#ffffff" stroke="#0f172a" stroke-width="1.2"/>');
+    svg.push('<text x="' + (dimX + 28) + '" y="' + (midY - 3).toFixed(1) + '" fill="#0f172a" font-size="10" font-weight="900" text-anchor="middle">전체 높이 H</text>');
+    svg.push('<text x="' + (dimX + 28) + '" y="' + (midY + 11).toFixed(1) + '" fill="#1d4ed8" font-size="11" font-weight="900" text-anchor="middle">' + escapeHtml(hText) + '</text>');
+
+    svg.push('</svg>');
+    return svg.join('');
+  }
+
+  /* 우측 시트 렌더링 */
+  function renderAllSheets() {
+    try { updateMhWeightBox(); } catch (e) {}
+    var viewport = document.getElementById('pagesViewport');
+    if (!viewport) return;
+    updateHoleWarn();
+    updateGratingHint();
+
+    var totalSheets = manholes.length;
+    var allHtml = '';
+
+    for (var idx = 0; idx < manholes.length; idx++) {
+      var m = manholes[idx];
+      allHtml += '<div class="sheet-scale-slot">' + buildSheet1LandscapeHTML(m, idx, idx + 1, totalSheets) + '</div>';
+    }
+
+    viewport.innerHTML = allHtml;
+    applyResponsiveSheetScale();
+  }
+
+  function buildSheet1LandscapeHTML(m, idx, pageNo, totalPages) {
+    var inCols = [];
+    for (var i = 0; i < 5; i++) {
+      var inl = m.inlets[i];
+      if (!inl.active) {
+        inCols.push({ ang: '', h: '', dia: '', type: '' });
+      } else {
+        var isPE = (inl.type === 'PE이중벽관' || inl.type === 'PE다중(삼중)벽관');
+        var peText = isPE ? ' (' + (inl.peOD ? escapeHtml(inl.peOD) + '/' : '') + escapeHtml(inl.peMethod) + ')' : '';
+        var dropText = (inl.dropPipe === 'O') ? ' [곡관:O]' : '';
+        inCols.push({
+          ang: inl.angle !== '' ? (inl.angle + '°') : '',
+          h: inl.height !== '' ? String(inl.height) : '',
+          dia: inl.dia !== '' ? ('Ø' + inl.dia) : '',
+          type: escapeHtml(inl.type) + peText + dropText
+        });
+      }
+    }
+
+    var hc = Number(m.holeCount) || 0;
+    var holeArr = [];
+    function holeAngTxt(a) { return (a !== '' && a !== undefined && a !== null) ? '(' + a + '°)' : ''; }
+    if (hc >= 1) holeArr.push('1홀:' + (m.hole1Spec || '-') + '(' + ((m.hole1Ang !== '' && m.hole1Ang !== undefined && m.hole1Ang !== null) ? m.hole1Ang : 0) + '°)');
+    var hCalc = computeHoles(m).holes;
+    if (hc >= 2 && m.hole2Spec) holeArr.push('2홀:' + m.hole2Spec + '(' + r1(hCalc[1].ang) + '°)');
+    if (hc >= 3 && m.hole3Spec) holeArr.push('3홀:' + m.hole3Spec + '(' + r1(hCalc[2].ang) + '°)');
+    var holeStr = holeArr.join(', ');
+    if (m.liftingLug) holeStr = (holeStr ? holeStr + ' ' : '') + '(고리:' + m.liftingLug + ')';
+
+    var spArr = [];
+    if (m.spScreen) spArr.push('스크린');
+    if (m.spBaffle) spArr.push('가벽');
+    if (m.spSquareHole) spArr.push('사각홀');
+    if (m.spApprovalDoc) spArr.push('공급원승인서류');
+    if (m.mhRemarks && m.mhRemarks.trim()) spArr.push(escapeHtml(m.mhRemarks.trim()));
+    var remarkFull = spArr.join(' / ');
+    var wRemark = mhWeightRemark(m);
+    if (wRemark) remarkFull = '<b style="color:#1d4ed8;">' + escapeHtml(wRemark) + '</b>' + (remarkFull ? ' / ' + remarkFull : '');
+
+    var titleMhNo = m.mhNo ? ' [' + escapeHtml(m.mhNo) + ']' : '';
+    var planSubRight = (hc ? '상부 ' + hc + '홀' : '상부홀 미선택') + ' / ' + (m.gratingType ? '그레이팅(' + escapeHtml(m.gratingType) + ')' : '그레이팅 미선택');
+    var GRs = resolveGrating(m);
+    var gratAngText = (GRs.has && GRs.fromInput && !GRs.noAngles) ? (r1(GRs.a1) + '°~' + r1(GRs.a2) + '°<br><span style="font-size:9px; color:#92400e;">(중심 ' + r1(GRs.c) + '°)</span>' + (GRs.warn ? ' ⚠' : '')) : '';
+    var botSlabText = (m.botSlabOD === '협의') ? '협의' : (m.botSlabOD !== '' && m.botSlabT !== '') ? ('Ø' + m.botSlabOD + '(mm) × ' + m.botSlabT + 'T(mm)') : '';
+    var topSlabText = (m.topSlabOD === '협의') ? '협의' : (m.topSlabOD !== '' && m.topSlabT !== '') ? ('Ø' + m.topSlabOD + '(mm) × ' + m.topSlabT + 'T(mm)') : '';
+    var mhNoQtyText = m.mhNo ? (escapeHtml(m.mhNo) + (m.mhQty ? '(' + m.mhQty + '조)' : '')) : (m.mhQty ? m.mhQty + '조' : '');
+
+    var html = '';
+    html += '<div class="sheet-landscape">';
+    html += '  <div>';
+    html += '    <div class="sheet-header">';
+    html += '      <div>';
+    html += '        <span class="sheet-badge">제 ' + pageNo + ' 장 / 총 ' + totalPages + ' 장</span>';
+    html += '        <span class="sheet-main-title" style="margin-left:8px;">GRP 펌프장 맨홀 제작 도면 및 주문서' + titleMhNo + '</span>';
+    html += '        <div style="margin-top:3px; font-size:10.5px; font-weight:800; color:#334155;">문의: yh3524996@hanmail.net</div>';
+    html += '      </div>';
+    html += '      <div class="info-align-box-landscape">';
+    html += '        <div class="info-item"><span class="info-label-col1">현장명</span><span class="info-colon">:</span><span class="info-val">' + escapeHtml(globalState.siteName) + '</span></div>';
+    html += '        <div class="info-item"><span class="info-label-col2">발주처(시공사)</span><span class="info-colon">:</span><span class="info-val">' + escapeHtml(globalState.clientName) + '</span></div>';
+    html += '        <div class="info-item"><span class="info-label-col1">담당자/연락처</span><span class="info-colon">:</span><span class="info-val">' + escapeHtml(globalState.managerContact) + '</span></div>';
+    html += '        <div class="info-item"><span class="info-label-col2">이메일</span><span class="info-colon">:</span><span class="info-val">' + escapeHtml(globalState.emailAddr) + '</span></div>';
+    html += '      </div>';
+    html += '    </div>';
+
+    html += '    <div class="drawings-grid">';
+    html += '      <div class="drawing-panel">';
+    html += '        <div class="drawing-panel-head">';
+    html += '          <span>■ 평면도 (0° 기준: 우측 OUT)</span>';
+    html += '          <span style="color:#1d4ed8;">' + planSubRight + '</span>';
+    html += '        </div>';
+    html += '        <div class="svg-holder">' + buildPlanViewSVG(m) + '</div>';
+    html += '      </div>';
+    html += '      <div class="drawing-panel">';
+    html += '        <div class="drawing-panel-head">';
+    html += '          <span>■ 단면도 (기준: 하부상단)</span>';
+    html += '          <span style="color:#be123c;">벽체 천공 및 내부 90° 곡관</span>';
+    html += '        </div>';
+    html += '        <div class="svg-holder">' + buildSectionViewSVG(m) + '</div>';
+    html += '      </div>';
+    html += '    </div>';
+    html += '  </div>';
+
+    html += '  <div>';
+    html += '    <table class="order-spec-table">';
+    html += '      <colgroup>';
+    html += '        <col style="width:7.5%;"><col style="width:5.5%;"><col style="width:9.0%;">';
+    html += '        <col style="width:8.0%;"><col style="width:8.0%;"><col style="width:8.0%;"><col style="width:8.0%;"><col style="width:8.0%;">';
+    html += '        <col style="width:7.5%;"><col style="width:8.5%;"><col style="width:6.5%;"><col style="width:6.5%;"><col style="width:9.0%;">';
+    html += '      </colgroup>';
+    html += '      <thead>';
+    html += '        <tr>';
+    html += '          <th>맨홀사양</th><th>구 분</th><th>유출(OUT)</th>';
+    html += '          <th>유입(IN1)</th><th>유입(IN2)</th><th>유입(IN3)</th><th>유입(IN4)</th><th>유입(IN5)</th>';
+    html += '          <th>전선구(C1)</th><th>환기구(C2)</th><th>사다리(상)</th><th>사다리(하)</th><th>그레이팅(H2)</th>';
+    html += '        </tr>';
+    html += '      </thead>';
+    html += '      <tbody>';
+    html += '        <tr>';
+    html += '          <td class="bg-sub">관 경(내경)</td><td class="bg-sub">각 도</td>';
+    html += '          <td style="font-weight:800; color:#c2410c;">0° (기준)</td>';
+    html += '          <td>' + inCols[0].ang + '</td><td>' + inCols[1].ang + '</td><td>' + inCols[2].ang + '</td><td>' + inCols[3].ang + '</td><td>' + inCols[4].ang + '</td>';
+    var c1Tbl = getC1Angles(m);
+    html += '          <td>' + (m.c1Active && m.c1Angle !== '' ? m.c1Angle + '°' + (c1Tbl.n > 1 ? '<br><span style="font-size:9px;">(중심) ' + c1Tbl.angs.map(function(a) { return Math.round(a); }).join('/') + '°</span>' : '') : '') + '</td>';
+    html += '          <td>' + (m.c2Active && m.c2Angle !== '' ? m.c2Angle + '°' : '') + '</td>';
+    html += '          <td>' + (m.topLadderAngle !== '' ? m.topLadderAngle + '°' : '') + '</td><td>' + (m.botLadderAngle !== '' ? m.botLadderAngle + '°' : '') + '</td>';
+    html += '          <td style="font-weight:800; color:#b45309;">' + gratAngText + '</td>';
+    html += '        </tr>';
+    html += '        <tr>';
+    html += '          <td style="font-weight:900; color:#1d4ed8; font-size:11px;">' + (m.mhDia ? 'D' + m.mhDia : '') + '</td><td class="bg-sub">높이(mm)</td>';
+    html += '          <td style="font-weight:800;">' + escapeHtml(m.outHeight) + '</td>';
+    html += '          <td>' + inCols[0].h + '</td><td>' + inCols[1].h + '</td><td>' + inCols[2].h + '</td><td>' + inCols[3].h + '</td><td>' + inCols[4].h + '</td>';
+    html += '          <td>' + (m.c1Active ? escapeHtml(m.c1Height) : '') + '</td>';
+    html += '          <td>' + (m.c2Active ? escapeHtml(m.c2Height) : '') + '</td>';
+    html += '          <td>상부</td><td>하부</td>';
+    html += '          <td style="font-weight:800;">' + escapeHtml(m.gratingHeight) + '</td>';
+    html += '        </tr>';
+    html += '        <tr>';
+    html += '          <td class="bg-sub">전체높이 H</td><td class="bg-sub">관 경</td>';
+    html += '          <td style="font-weight:800;">' + (m.outDia !== '' ? 'Ø' + escapeHtml(m.outDia) : '') + '</td>';
+    html += '          <td>' + inCols[0].dia + '</td><td>' + inCols[1].dia + '</td><td>' + inCols[2].dia + '</td><td>' + inCols[3].dia + '</td><td>' + inCols[4].dia + '</td>';
+    html += '          <td>' + (m.c1Active && m.c1Dia !== '' ? 'Ø' + m.c1Dia + (m.c1Qty ? '×' + m.c1Qty + 'EA' : '') : '') + '</td>';
+    html += '          <td>' + (m.c2Active && m.c2Dia !== '' ? 'Ø' + m.c2Dia : '') + '</td>';
+    html += '          <td colspan="2" style="font-weight:800;">공장 맞춤 부착</td>';
+    html += '          <td style="font-weight:800;">' + escapeHtml(m.gratingType) + '</td>';
+    html += '        </tr>';
+    html += '        <tr>';
+    html += '          <td style="font-weight:900; font-size:11px;">' + (m.mhHeight !== '' ? m.mhHeight + ' mm' : '') + '</td><td class="bg-sub">관 종</td>';
+    html += '          <td class="cell-wrap" style="font-size:9.5px; font-weight:800;">STS양면' + (m.outFlangeKS ? '(' + escapeHtml(m.outFlangeKS) + ')' : '') + '</td>';
+    html += '          <td class="cell-wrap" style="font-size:9.5px;">' + inCols[0].type + '</td><td class="cell-wrap" style="font-size:9.5px;">' + inCols[1].type + '</td><td class="cell-wrap" style="font-size:9.5px;">' + inCols[2].type + '</td><td class="cell-wrap" style="font-size:9.5px;">' + inCols[3].type + '</td><td class="cell-wrap" style="font-size:9.5px;">' + inCols[4].type + '</td>';
+    html += '          <td>' + (m.c1Active ? 'PE관' : '') + '</td>';
+    html += '          <td class="cell-wrap" style="font-size:9.5px;">' + (m.c2Active ? '1악' + (m.c2FlangeKS ? '(' + escapeHtml(m.c2FlangeKS) + ')' : '') : '') + '</td>';
+    html += '          <td colspan="2">' + escapeHtml(m.ladderMat) + '</td>';
+    html += '          <td style="font-weight:800;">' + escapeHtml(m.gratingMat) + '</td>';
+    html += '        </tr>';
+    html += '        <tr>';
+    html += '          <td class="bg-sub">하부슬라브</td>';
+    html += '          <td colspan="3" style="font-weight:800;">' + botSlabText + '</td>';
+    html += '          <td class="bg-sub">상부슬라브' + (hc ? '(' + hc + '홀)' : '') + '</td>';
+    html += '          <td colspan="3" style="font-weight:800;">' + topSlabText + '</td>';
+    html += '          <td class="bg-sub">홀크기</td>';
+    html += '          <td colspan="4" class="cell-wrap" style="font-weight:800; font-size:10px;">' + escapeHtml(holeStr) + '</td>';
+    html += '        </tr>';
+    html += '        <tr>';
+    html += '          <td class="bg-sub">특이사항</td>';
+    html += '          <td colspan="10" style="text-align:left; padding:0 6px;">' + remarkFull + ' <span style="color:#dc2626; font-weight:700; margin-left:4px;">(※ 슬라브 외경·두께 변경 시 도면 첨부 요함)</span></td>';
+    html += '          <td class="bg-sub">맨홀NO.</td>';
+    html += '          <td style="font-weight:900; color:#1d4ed8;">' + mhNoQtyText + '</td>';
+    html += '        </tr>';
+    html += '      </tbody>';
+    html += '    </table>';
+    html += '  </div>';
+    html += '</div>';
+
+    return html;
+  }
+
+  /* 파일 저장 및 불러오기 */
+  function openSaveModal() { document.getElementById('saveModal').classList.add('open'); }
+  function closeSaveModal() { document.getElementById('saveModal').classList.remove('open'); }
+
+  function getSafeFileNamePrefix() {
+    var s = (globalState.siteName || 'GRP펌프장맨홀').replace(/[\\/:*?"<>|]/g, '_');
+    var n = (manholes[0] && manholes[0].mhNo ? '_' + manholes[0].mhNo : '').replace(/[\\/:*?"<>|]/g, '_');
+    return 'GRP펌프장맨홀_주문서_' + s + n;
+  }
+
+  function downloadOrderJson() {
+    var payload = { version: '2.5', savedAt: new Date().toISOString(), globalState: globalState, manholes: manholes };
+    var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = getSafeFileNamePrefix() + '.json';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    var notice = document.getElementById('saveModalNotice');
+    notice.textContent = '✓ 주문서 데이터 파일(.json)이 저장되었습니다.';
+    notice.style.display = 'block';
+  }
+
+  function initApp() {
+    try {
+      renderTopTabs();
+      syncManholeToForm();
+      renderAllSheets();
+      window.addEventListener('resize', applyResponsiveSheetScale);
+      if (window.ResizeObserver) {
+        var ro = new ResizeObserver(function() { applyResponsiveSheetScale(); });
+        var rp = document.getElementById('rightPreview');
+        if (rp) ro.observe(rp);
+      }
+    } catch (err) { console.error(err); }
+  }
+
+  initApp();
+</script>
+
+<!-- [나의 업무 내장용] 새 버전에서 빠진 메일 창·파일 불러오기 기능 (나의 업무 안에서 본사 메일 발주에 사용) -->
+<input type="file" id="hiddenLoadInput" accept=".json" style="display:none;" onchange="handleLoadJsonFile(event)">
+<!-- 이메일 발송 모달 -->
+<div class="modal-backdrop" id="mailModal">
+  <div class="modal-card">
+    <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #e2e8f0; padding-bottom:10px; margin-bottom:12px;">
+      <h3 style="font-size:15px; font-weight:900; color:#0f172a;">✉ GRP 펌프장 맨홀 주문서 메일 발송</h3>
+      <button type="button" onclick="closeMailModal()" style="border:none; background:none; font-size:16px; font-weight:800; cursor:pointer; color:#64748b;">✕</button>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:10px;">
+      <div>
+        <label class="f-label">수신 이메일 주소</label>
+        <input type="email" id="modalMailTo" class="f-input" placeholder="수신자 이메일 주소 입력">
+      </div>
+      <div>
+        <label class="f-label">발송 대상 문서</label>
+        <div id="modalDocList" style="font-size:12px; font-weight:800; color:#047857; background:#ecfdf5; border:1px solid #6ee7b7; padding:8px; border-radius:6px;"></div>
+      </div>
+      <div>
+        <label class="f-label">메일 제목</label>
+        <input type="text" id="modalMailSubj" class="f-input">
+      </div>
+      <div>
+        <label class="f-label">메일 본문 내용</label>
+        <textarea id="modalMailBody" rows="6" class="f-textarea" style="font-family:monospace; font-size:11.5px;"></textarea>
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:6px;">
+        <button type="button" class="mh-action-btn" style="background:#64748b; color:#fff;" onclick="copyMailBody()">본문 복사</button>
+        <button type="button" class="btn-top btn-mail" onclick="sendMailNow()">메일 클라이언트로 발송</button>
+      </div>
+      <div id="mailNoticeMsg" style="font-size:12px; font-weight:800; color:#059669; text-align:center; display:none;"></div>
+    </div>
+  </div>
+</div>
+<script>
+  function triggerLoadFile() { document.getElementById('hiddenLoadInput').click(); }
+
+  function handleLoadJsonFile(e) {
+    var file = e.target.files && e.target.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function(evt) {
+      try {
+        var parsed = JSON.parse(evt.target.result);
+        if (parsed.globalState && Array.isArray(parsed.manholes)) {
+          globalState = parsed.globalState;
+          manholes = parsed.manholes.map(function(mm) {
+            var base = createBlankManholeData();
+            for (var k in mm) { base[k] = mm[k]; }
+            return base;
+          });
+          if (!manholes.length) manholes = [createBlankManholeData()];
+          currentIdx = 0;
+          renderTopTabs();
+          syncManholeToForm();
+          renderAllSheets();
+        }
+      } catch (err) { console.error(err); }
+    };
+    reader.readAsText(file, 'utf-8');
+  }
+
+  /* 이메일 발송 모달 */
+  function openMailModal() {
+    var modal = document.getElementById('mailModal');
+    if (!modal) return;
+    modal.classList.add('open');
+    document.getElementById('modalMailTo').value = globalState.emailAddr || '';
+    var hasApproval = false;
+    for (var i = 0; i < manholes.length; i++) {
+      if (manholes[i].spApprovalDoc) hasApproval = true;
+    }
+    var docText = '1. GRP 펌프장 맨홀 제작 도면 및 주문서 (' + manholes.length + '장)';
+    if (hasApproval) docText += '  |  2. 공급원승인서류 일체 (체크됨)';
+    document.getElementById('modalDocList').textContent = docText;
+    var siteTitle = globalState.siteName ? globalState.siteName : '현장명 미기입';
+    document.getElementById('modalMailSubj').value = '[GRP펌프장맨홀 발주] ' + siteTitle + ' - 주문서' + (hasApproval ? ' 및 승인서류' : '') + ' 송부의 건';
+
+    var lines = [];
+    lines.push('■ 현장명 : ' + (globalState.siteName || '-'));
+    lines.push('■ 발주처(시공사) : ' + (globalState.clientName || '-'));
+    lines.push('■ 담당자/연락처 : ' + (globalState.managerContact || '-'));
+    lines.push('■ 이메일 : ' + (globalState.emailAddr || '-'));
+    lines.push('■ 발송 서류 : 주문서(도면 포함)' + (hasApproval ? ', 공급원승인서류' : ''));
+    document.getElementById('modalMailBody').value = lines.join('\n');
+  }
+
+  function closeMailModal() { document.getElementById('mailModal').classList.remove('open'); }
+  function copyMailBody() {
+    var el = document.getElementById('modalMailBody');
+    el.select();
+    document.execCommand('copy');
+    var msg = document.getElementById('mailNoticeMsg');
+    msg.textContent = '✓ 본문이 복사되었습니다.';
+    msg.style.display = 'block';
+  }
+
+  function sendMailNow() {
+    var to = document.getElementById('modalMailTo').value.trim();
+    var subj = encodeURIComponent(document.getElementById('modalMailSubj').value);
+    var body = encodeURIComponent(document.getElementById('modalMailBody').value);
+    globalState.emailAddr = to;
+    document.getElementById('emailAddr').value = to;
+    renderAllSheets();
+    window.location.href = 'mailto:' + to + '?subject=' + subj + '&body=' + body;
+  }
+</script>
+<!-- ==================== [나의 업무 내장용 추가 기능] 휴대폰 화면 · 드라이브 저장 · 본사 메일 발주 ==================== -->
+<style>
+  .mob-draw-wrap { display: none; }
+  .pump-extra-btns { display: none; }
+  .pump-list-row { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:10px 4px; border-bottom:1px solid #e2e8f0; }
+  .pump-list-row b { font-size:13.5px; color:#0f172a; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .pump-list-row small { color:#64748b; font-size:11.5px; display:block; }
+  .pump-list-row button { background:#0284c7; color:#fff; border:none; border-radius:6px; padding:6px 12px; font-weight:800; font-size:12.5px; flex-shrink:0; }
+
+  @media screen and (max-width: 820px) {
+    html, body { width: 100%; height: auto; overflow: visible; background: #f1f5f9; font-size: 14px; }
+    .app-wrapper { width: 100%; height: auto; overflow: visible; }
+    .top-bar { height: auto; min-height: 0; flex-wrap: wrap; padding: 8px; gap: 6px; overflow: visible; }
+    .top-left-group { width: 100%; justify-content: space-between; }
+    .top-title { font-size: 15px; }
+    #btnToggleLeft, #btnFitMode, .btn-fullscreen, .btn-save, .btn-load { display: none !important; }
+    .manhole-tab-bar { width: 100%; overflow-x: auto; }
+    .top-right-actions { width: 100%; display: grid !important; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .top-right-actions .btn-top { width: 100%; padding: 9px 2px; font-size: 12.5px; justify-content: center; }
+    .pump-extra-btns { display: contents; }
+    .workspace { display: block; height: auto; overflow: visible; }
+    .left-panel, .left-panel.collapsed { width: 100% !important; min-width: 0 !important; max-width: none !important; height: auto; margin-left: 0 !important; overflow: visible; border-right: none; padding: 8px; }
+    .left-panel input, .left-panel select, .left-panel textarea { font-size: 16px !important; }
+    .right-preview { display: none !important; }
+    .mob-draw-wrap { display: block; padding: 0 8px 16px; }
+    .mob-draw-card { background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; margin-top: 10px; overflow: hidden; }
+    .mob-draw-title { font-size: 14px; font-weight: 900; padding: 9px 12px; border-bottom: 1px solid #e2e8f0; background: #f8fafc; display: flex; justify-content: space-between; }
+    .mob-draw-title span { font-size: 12px; color: #64748b; font-weight: 700; }
+    .mob-draw-body svg { display: block; width: 100% !important; height: auto !important; }
+    .modal-card { width: calc(100vw - 24px) !important; max-width: none !important; }
+  }
+  @media print { .mob-draw-wrap { display: none !important; } .right-preview { display: flex !important; } }
+</style>
+
+<div class="mob-draw-wrap" id="mobDrawWrap">
+  <div class="mob-draw-card"><div class="mob-draw-title">평면도 <span id="mobDrawLabel1"></span></div><div class="mob-draw-body" id="mobPlanBox"></div></div>
+  <div class="mob-draw-card"><div class="mob-draw-title">단면도 <span id="mobDrawLabel2"></span></div><div class="mob-draw-body" id="mobSectionBox"></div></div>
+</div>
+
+<!-- 드라이브 저장 목록 -->
+<div class="modal-backdrop" id="pumpListModal">
+  <div class="modal-card" style="max-height:80vh; overflow:auto;">
+    <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #e2e8f0; padding-bottom:10px; margin-bottom:8px;">
+      <h3 style="font-size:15.5px; font-weight:900; color:#0f172a;">📂 저장된 펌프장 주문서</h3>
+      <button type="button" onclick="document.getElementById('pumpListModal').classList.remove('open')" style="background:#f1f5f9; border:1px solid #cbd5e1; border-radius:6px; padding:5px 10px; font-weight:800;">닫기</button>
+    </div>
+    <div id="pumpListBox" style="font-size:13px;">불러오는 중...</div>
+  </div>
+</div>
+
+<script>
+(function() {
+  var host = (function() { try { return (window.parent && window.parent !== window && window.parent.google && window.parent.google.script) ? window.parent : null; } catch (e) { return null; } })()
+          || (function() { try { return (window.opener && window.opener.google && window.opener.google.script) ? window.opener : null; } catch (e) { return null; } })();
+  var gs = host ? host.google.script.run : null;
+  function toast(msg) { try { if (host && host.showToast) { host.showToast(msg); return; } } catch (e) {} alert(msg); }
+
+  // 1) 폼 아래에 평면도·단면도 (휴대폰)
+  var wrap = document.getElementById('mobDrawWrap');
+  var lp = document.getElementById('leftPanel');
+  if (wrap && lp && lp.parentNode) lp.parentNode.insertBefore(wrap, lp.nextSibling);
+
+  function renderMobileDrawings() {
+    try {
+      var m = manholes[currentIdx] || manholes[0];
+      var label = (m.mhNo ? m.mhNo + ' · ' : '') + (m.mhDia ? 'Ø' + m.mhDia : '') + (m.mhHeight ? ' H' + m.mhHeight : '');
+      document.getElementById('mobPlanBox').innerHTML = buildPlanViewSVG(m);
+      document.getElementById('mobSectionBox').innerHTML = buildSectionViewSVG(m);
+      document.getElementById('mobDrawLabel1').textContent = label;
+      document.getElementById('mobDrawLabel2').textContent = label;
+    } catch (e) { console.error(e); }
+  }
+  var origRender = renderAllSheets;
+  window.renderAllSheets = renderAllSheets = function() { origRender.apply(this, arguments); renderMobileDrawings(); };
+
+  // 2) 상단 버튼: 저장 · 목록 (나의 업무 안에서만 드라이브 사용)
+  var actions = document.querySelector('.top-right-actions');
+  if (actions && gs) {
+    var box = document.createElement('span');
+    box.className = 'pump-extra-btns';
+    box.innerHTML = '<button type="button" class="btn-top btn-save" style="display:inline-flex !important;" onclick="pumpSaveToDrive()">💾 저장</button>' +
+                    '<button type="button" class="btn-top btn-load" style="display:inline-flex !important;" onclick="pumpOpenList()">📂 목록</button>' +
+                    '<button type="button" class="btn-top btn-mail" style="display:inline-flex !important;" onclick="openMailModal()">✉ 메일발송</button>';
+    actions.insertBefore(box, actions.firstChild);
+  }
+  // 휴대폰에서는 인쇄 버튼 대신 4칸: 저장 · 목록 · 메일 · 비우기
+  var printBtn = document.querySelector('.btn-print');
+  if (printBtn && window.matchMedia('(max-width: 820px)').matches) printBtn.style.display = 'none';
+
+  function orderPayload_() {
+    return { version: '2.5', savedAt: new Date().toISOString(), globalState: globalState, manholes: manholes };
+  }
+  function applyOrder_(parsed) {
+    if (!parsed || !parsed.globalState || !Array.isArray(parsed.manholes)) { toast('⚠️ 주문서 형식이 아닙니다.'); return; }
+    globalState = parsed.globalState;
+    manholes = parsed.manholes.map(function(mm) { var b = createBlankManholeData(); for (var k in mm) b[k] = mm[k]; return b; });
+    if (!manholes.length) manholes = [createBlankManholeData()];
+    currentIdx = 0;
+    ['siteName', 'clientName', 'managerContact', 'emailAddr'].forEach(function(id) {
+      var el = document.getElementById(id); if (el) el.value = globalState[id] || '';
+    });
+    renderTopTabs(); syncManholeToForm(); renderAllSheets();
+  }
+
+  window.pumpSaveToDrive = function(silent, cb) {
+    if (!gs) { openSaveModal(); return; }
+    if (!globalState.siteName) { toast('⚠️ 현장명을 먼저 입력해 주세요.'); return; }
+    gs.withSuccessHandler(function(res) {
+      if (res && res.success) { if (!silent) toast('✅ 드라이브 [펌프장맨홀_주문서]에 저장했어요.'); if (cb) cb(res); }
+      else toast('❌ 저장 실패: ' + ((res && res.error) || ''));
+    }).withFailureHandler(function(err) { toast('❌ 저장 오류: ' + (err.message || err)); })
+      .savePumpOrderBackend({ fileName: getSafeFileNamePrefix() + '.json', json: JSON.stringify(orderPayload_(), null, 2) });
+  };
+
+  window.pumpOpenList = function() {
+    if (!gs) { triggerLoadFile(); return; }
+    var modal = document.getElementById('pumpListModal');
+    var boxEl = document.getElementById('pumpListBox');
+    modal.classList.add('open');
+    boxEl.innerHTML = '불러오는 중...';
+    gs.withSuccessHandler(function(res) {
+      var list = (res && res.list) || [];
+      if (!list.length) { boxEl.innerHTML = '<div style="padding:16px; color:#64748b;">저장된 주문서가 없습니다.</div>'; return; }
+      boxEl.innerHTML = '';
+      list.forEach(function(f) {
+        var row = document.createElement('div');
+        row.className = 'pump-list-row';
+        var nm = String(f.name || '').replace(/^GRP펌프장맨홀_주문서_/, '').replace(/\.json$/, '');
+        row.innerHTML = '<div style="min-width:0;"><b></b><small></small></div><button type="button">열기</button>';
+        row.querySelector('b').textContent = nm;
+        row.querySelector('small').textContent = f.updated || '';
+        row.querySelector('button').onclick = function() {
+          gs.withSuccessHandler(function(r) {
+            if (r && r.success) { try { applyOrder_(JSON.parse(r.json)); modal.classList.remove('open'); toast('📂 ' + nm + ' 불러옴'); } catch (e) { toast('⚠️ 파일 형식 오류'); } }
+            else toast('❌ ' + ((r && r.error) || '불러오기 실패'));
+          }).loadPumpOrderBackend(f.id);
+        };
+        boxEl.appendChild(row);
+      });
+    }).withFailureHandler(function(err) { boxEl.textContent = '❌ ' + (err.message || err); }).listPumpOrdersBackend();
+  };
+
+  // 3) 메일 발송: 나의 업무 계정(Gmail)으로 도면 그림 첨부해서 바로 발송
+  function svgToPng_(svgStr, width) {
+    return new Promise(function(resolve) {
+      try {
+        var svg = String(svgStr || '');
+        if (svg.indexOf('xmlns=') === -1) svg = svg.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
+        var vb = svg.match(/viewBox="\s*[\d.-]+\s+[\d.-]+\s+([\d.]+)\s+([\d.]+)/);
+        var ratio = vb ? (parseFloat(vb[2]) / parseFloat(vb[1])) : 0.75;
+        var w = width || 1400, h = Math.round(w * ratio);
+        svg = svg.replace('<svg', '<svg width="' + w + '" height="' + h + '"');
+        var img = new Image();
+        img.onload = function() {
+          var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+          var ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); ctx.drawImage(img, 0, 0, w, h);
+          resolve(cv.toDataURL('image/png'));
+        };
+        img.onerror = function() { resolve(''); };
+        img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+      } catch (e) { resolve(''); }
+    });
+  }
+  function specTablesHtml_(idx) {
+    // 주문서(도면 제외) 표만 메일 본문용으로 복사 — 메일 프로그램이 클래스 서식을 지우므로 테두리를 직접 지정
+    var tmp = document.createElement('div');
+    tmp.innerHTML = buildSheet1LandscapeHTML(manholes[idx], idx, idx + 1, manholes.length);
+    var out = '';
+    tmp.querySelectorAll('table').forEach(function(t) {
+      t.removeAttribute('class');
+      t.setAttribute('style', 'border-collapse:collapse; width:100%; font-size:12px; margin:6px 0;');
+      t.querySelectorAll('td,th').forEach(function(c) { c.setAttribute('style', 'border:1px solid #94a3b8; padding:4px 6px;' + (c.tagName === 'TH' ? ' background:#f1f5f9;' : '')); });
+      out += t.outerHTML;
+    });
+    return out;
+  }
+
+  window.sendMailNow = function() {
+    var to = document.getElementById('modalMailTo').value.trim();
+    var subj = document.getElementById('modalMailSubj').value;
+    var bodyText = document.getElementById('modalMailBody').value;
+    if (!gs) {
+      window.location.href = 'mailto:' + to + '?subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent(bodyText);
+      return;
+    }
+    if (!to || to.indexOf('@') === -1) { toast('⚠️ 받는 사람(본사) 메일 주소를 입력해 주세요.'); return; }
+    try { localStorage.setItem('pump_hq_mail_v1', to); } catch (e) {}
+    var msg = document.getElementById('mailNoticeMsg');
+    if (msg) { msg.textContent = '⏳ 도면 그림 만드는 중...'; msg.style.display = 'block'; }
+    var jobs = [];
+    manholes.forEach(function(m, i) {
+      jobs.push(svgToPng_(buildPlanViewSVG(m), 1400).then(function(d) { return { key: 'plan' + i, name: (m.mhNo || ('맨홀' + (i + 1))) + '_평면도.png', data: d }; }));
+      jobs.push(svgToPng_(buildSectionViewSVG(m), 1400).then(function(d) { return { key: 'sect' + i, name: (m.mhNo || ('맨홀' + (i + 1))) + '_단면도.png', data: d }; }));
+    });
+    Promise.all(jobs).then(function(imgs) {
+      var sections = manholes.map(function(m, i) {
+        return '<h3 style="margin:18px 0 6px; font-size:15px;">제 ' + (i + 1) + ' 장 / 총 ' + manholes.length + ' 장 ' + (m.mhNo ? '(' + escapeHtml(m.mhNo) + ')' : '') + '</h3>' +
+               specTablesHtml_(i) +
+               '<p style="margin:8px 0 2px; font-weight:bold;">평면도</p><img src="cid:plan' + i + '" style="max-width:100%; border:1px solid #cbd5e1;">' +
+               '<p style="margin:8px 0 2px; font-weight:bold;">단면도</p><img src="cid:sect' + i + '" style="max-width:100%; border:1px solid #cbd5e1;">';
+      }).join('');
+      var html = '<div style="font-family:Malgun Gothic, sans-serif; font-size:13px; color:#0f172a;">' +
+                 escapeHtml(bodyText).replace(/\n/g, '<br>') + sections + '</div>';
+      if (msg) msg.textContent = '⏳ 메일 보내는 중...';
+      gs.withSuccessHandler(function(res) {
+        if (res && res.success) {
+          if (msg) msg.textContent = '✅ ' + to + ' 로 발송 완료 (주문서는 드라이브에도 저장됨)';
+          toast('✅ 본사로 발주 메일을 보냈어요.');
+        } else if (msg) { msg.textContent = '❌ 발송 실패: ' + ((res && res.error) || ''); }
+      }).withFailureHandler(function(err) { if (msg) msg.textContent = '❌ 발송 오류: ' + (err.message || err); })
+        .sendPumpOrderMailBackend({
+          to: to, subject: subj, bodyText: bodyText, htmlBody: html,
+          images: imgs.filter(function(x) { return x.data; }),
+          fileName: getSafeFileNamePrefix() + '.json',
+          json: JSON.stringify(orderPayload_(), null, 2)
+        });
+    });
+  };
+
+  // 메일 창: 지난번 본사 주소를 기본값으로
+  var origOpenMail = openMailModal;
+  window.openMailModal = openMailModal = function() {
+    origOpenMail.apply(this, arguments);
+    try {
+      var last = localStorage.getItem('pump_hq_mail_v1');
+      var toEl = document.getElementById('modalMailTo');
+      if (last && toEl && !toEl.value) toEl.value = last;
+    } catch (e) {}
+    var sendBtn = document.querySelector('#mailModal [onclick*="sendMailNow"]');
+    if (sendBtn && gs) sendBtn.textContent = '📨 지금 발송 (Gmail)';
+  };
+
+  renderMobileDrawings();
+})();
+</script>
+
+</body>
+</html>
