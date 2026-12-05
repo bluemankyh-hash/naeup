@@ -117,9 +117,21 @@
         var d = (j.error.details || [])[0] || {};
         throw new Error(d.errorMessage || j.error.message || ('서버 오류 ' + o.status));
       }
-      return j.response ? j.response.result : undefined;
+      return defang(j.response ? j.response.result : undefined, false, 0);
     });
   }
+  /* 🔒 보안: 서버에서 받은 목록(명함·업체·문서·입금·일정 등) 글자 속 '<태그'를 무력화.
+     남이 보낸 PDF·메일에서 뽑은 업체명 등에 몰래 넣은 코드가 화면에서 실행돼 로그인 정보를 빼가는 일을 막음.
+     목록(배열) 안 기록의 글자만 바꾸고, html·본문·파일 같은 칸은 그대로 둠. '<' → 전각 '＜' (보기엔 거의 같음) */
+  var DEF_SKIP = /html|body|content|base64|data$|audio|svg|template|script|xml|csv|url|link|pdf|image|img|photo|file|blob/i;
+  function defang(v, inArr, depth) {
+    depth = depth || 0; if (depth > 8 || v == null) return v;
+    if (typeof v === 'string') return (inArr && v.indexOf('<') >= 0) ? v.replace(/<(?=[a-zA-Z\/!?])/g, '＜') : v;
+    if (Array.isArray(v)) { for (var i = 0; i < v.length; i++) v[i] = defang(v[i], true, depth + 1); return v; }
+    if (typeof v === 'object') { for (var k in v) if (Object.prototype.hasOwnProperty.call(v, k) && !DEF_SKIP.test(k)) v[k] = defang(v[k], inArr, depth + 1); return v; }
+    return v;
+  }
+  window.__naeupDefang = function(v){ return defang(v, false, 0); };
   function clean(v) {   // google.script.run 처럼: 함수·DOM 은 빼고 보냄
     try { return JSON.parse(JSON.stringify(v === undefined ? null : v)); } catch (e) { return null; }
   }
@@ -176,7 +188,7 @@
             busy(1);
             cacheGet(p).then(function (c) {
               if (!c || fresh) return;
-              cached = c;
+              cached = c = defang(c, false, 0);
               if (s) { try { s(c, u); } catch (e) { if (window.console) console.error(e); } }
             });
           }
@@ -275,7 +287,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261205-2031';
+var APP_BUILD = '20261205-2038';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
