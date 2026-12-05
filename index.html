@@ -275,7 +275,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261204-0004';
+var APP_BUILD = '20261205-2026';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -9287,11 +9287,8 @@ wrap.innerHTML =
 '<tbody>' + (itemRowsHtml || '<tr><td colspan="7" style="padding:8px; text-align:center;">품목 없음</td></tr>') + '</tbody>' +
 '</table>' +
 '</div>' +
-'<div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">' +
-'<button type="button" onclick="addCurrentToTaxBatchQueue()" style="background:linear-gradient(135deg, #0369A1, #0284C7); color:#ffffff; border:none; border-radius:10px; padding:13px 8px; font-size:14px; font-weight:900; cursor:pointer;">➕ (휴대폰)발행 대기에 담기</button>' +
-'<button type="button" onclick="downloadHometaxBatchExcel(\'xls\', false)" style="background:linear-gradient(135deg, #1F5FD6, #134E3B); color:#ffffff; border:none; border-radius:10px; padding:13px 8px; font-size:14px; font-weight:900; cursor:pointer;">📥 이 건만 바로 엑셀</button>' +
-'</div>' +
-'<div style="font-size:11.5px; color:#64748B; margin-top:6px; text-align:center;">밖에서는 [대기에 담기] → 사무실 PC에서 [대기 건 엑셀 만들기] → 홈택스 일괄발급 업로드</div>' +
+'<button type="button" onclick="v3MarkIssuedCurrent()" style="width:100%; background:#16A34A; color:#ffffff; border:none; border-radius:10px; min-height:48px; padding:12px 8px; font-size:16px; font-weight:900; cursor:pointer;">✅ 홈택스에서 발행했어요</button>' +
+'<div style="font-size:12.5px; color:#64748B; margin-top:6px; text-align:center;">계산서는 홈택스에서 직접 발행하고, 여기서는 발행했다고 표시만 해요. 누르면 [발행함]으로 바뀌고 입금관리에 미입금으로 올라가요.</div>' +
 '</div>';
 }
 function populateTaxSavedDocDropdown() {
@@ -15782,7 +15779,18 @@ function v3PickTaxDoc(id){
   var sel = document.getElementById('taxSavedDocSelect'); if (sel) sel.value = id;
   try { loadSavedDocIntoTaxInvoice(id); setTimeout(openTaxFoldsForMissing_, 200); } catch (e) { showToast('❌ ' + (e.message || e)); }
   var c = document.getElementById('taxInstantConfirmCard'); if (c) setTimeout(function(){ c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 250);
-  showToast('🧾 거래명세서 내용을 불러왔어요. 아래에서 확인 후 발행해 주세요');
+  showToast('🧾 불러왔어요. 홈택스에서 발행했으면 [✅ 홈택스에서 발행했어요]를 눌러 주세요');
+}
+// 계산서는 홈택스에서 직접 발행 → 앱에는 '발행함' 기록만 남김 (입금관리에 미입금으로 올라감)
+function v3MarkIssuedCurrent(){
+  var inv = null; try { inv = collectCurrentTaxInvoiceObject(); } catch (e) {}
+  if (!inv || !inv.recvCompany || !(Number(inv.supplyTotal) > 0)) { showCustomAlert('위에서 거래명세서를 먼저 골라 주세요.\n(공급받는자와 금액이 있어야 표시할 수 있어요)', '발행 표시'); return; }
+  var amt = (Number(inv.grandTotal) || (Number(inv.supplyTotal) + Number(inv.taxTotal || 0))) || 0;
+  showCustomConfirm('[' + inv.recvCompany + '] ' + amt.toLocaleString() + '원\n작성일자 ' + (inv.writeDate || '-') + ' 로 홈택스에서 발행했다고 표시할까요?\n\n날짜가 다르면 아래 [작성일자]를 고친 뒤 다시 눌러 주세요.', function(){
+    saveTaxInvoiceToServerAndLocal(inv, '', '', 'application/vnd.ms-excel', false);
+    setTimeout(function(){ try { v3RenderTaxDocs(); renderTaxInstantConfirmCard(); } catch (e) {} }, 300);
+    setTimeout(function(){ try { v3RenderTaxDocs(); v3RenderToday && v3RenderToday(); } catch (e) {} }, 4000);
+  }, '발행함으로 표시', '#16A34A');
 }
 function v3OpenTaxPage(){
   if (window.currentWorkspaceApp === 'doc') switchWorkspaceApp('hub');
