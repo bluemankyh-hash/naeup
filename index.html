@@ -287,7 +287,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261205-2038';
+var APP_BUILD = '20261207-0942';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -1589,7 +1589,7 @@ body:not(.v3-tab-manhole) #manholeOrderSection>div>.section-title:first-child{di
 /* 문서 작성 맨 위로 옮긴 진행 현황 */
 #docWriterSection>.pipeline-summary{margin:0 0 10px}
 /* 메일: 목록 5개가 보이게 */
-#mailListContainer{max-height:none !important;height:min(560px,calc(100dvh - 230px)) !important;min-height:420px}
+#mailListContainer{max-height:none !important;height:auto !important;min-height:0 !important;overflow:visible !important;border:none !important;background:transparent !important;padding:0 !important}
 /* 거래처 페이지 */
 .v3-bizh{font-size:15px;font-weight:800;margin:20px 0 10px;padding-top:16px;border-top:8px solid #F4F5F7}
 #bmContactResults{border:1px solid #E6E8EB;border-radius:10px;margin:-2px 0 10px;overflow:hidden;display:none}
