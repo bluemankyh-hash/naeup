@@ -287,7 +287,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261207-0942';
+var APP_BUILD = '20261208-0915';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -1530,7 +1530,7 @@ input:not(.cell-input):focus,select:focus,textarea:focus{border-color:#1F5FD6 !i
 .v3-act.main{border-color:#1F5FD6;color:#1F5FD6}
 .v3-act:active{background:#EEF3FF}
 .v3-tag{flex:none;font-size:12px;font-weight:700;padding:3px 8px;border-radius:6px;color:#4A4F57;background:#F0F1F3}
-.v3-tag.red{color:#C0362B;background:#FDECEA}.v3-tag.blue{color:#1F5FD6;background:#EAF1FD}.v3-tag.green{color:#0F7A55;background:#E6F5EE}.v3-tag.orange{color:#B45309;background:#FEF3E2}
+.v3-tag.red{color:#C0362B;background:#FDECEA}.v3-tag.blue{color:#1F5FD6;background:#EAF1FD}.v3-tag.green{color:#0F7A55;background:#E6F5EE}.v3-tag.orange{color:#B45309;background:#FEF3E2}.v3-tag.gray{color:#5B6170;background:#EEF0F3}
 .v3-rt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .v3-rt b{font-size:15px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .v3-rt small{font-size:12.5px;color:#6B7079;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -16199,7 +16199,8 @@ v3RenderDay = function(){
   var label = (+p[1]) + '월 ' + (+p[2]) + '일 (' + '일월화수목금토'.charAt(dt.getDay()) + ')' + (ds === v3Today() ? ' · 오늘' : '');
   var on = function(x){ try { return isScheduleOnDate(x, ds); } catch (e) { return false; } };
   var sc = (window.allSchedules || []).filter(on);
-  var td = v3ActiveTodos().filter(on);
+  // 달력 칸에는 끝난 단발업무도 보이므로, 아래 목록에도 똑같이 보여 줌 (예전엔 '완료'면 빠져서 눌러도 내용이 안 나왔음)
+  var td = (window.allTodos || []).filter(function(t){ var st = String(t && t.status || '').trim(); return t && t.task && st !== '삭제' && on(t); });
   var dc = (window.allDocRecords || []).filter(function(r){ return on({ date: r.date }); });
   var keep = box.querySelector('#v3SchedForm'), wasOpen = keep && keep.classList.contains('open');
   var rows = [];
@@ -16207,7 +16208,10 @@ v3RenderDay = function(){
     var sub = [x.location, x.memo].filter(Boolean).map(v3Esc).join(' · ');
     rows.push('<div class="v3li"><span class="v3-tag green">' + v3Esc(x.category || '일정') + '</span><span class="v3li-main" onclick="v3SchedStartEdit(' + i + ')"><b>' + v3Esc(x.title || '') + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span><span class="v3li-act"><button type="button" class="txt" onclick="v3SchedStartEdit(' + i + ')">수정</button><button type="button" class="txt del" onclick="v3SchedDelete(' + i + ')">삭제</button></span></div>');
   });
-  td.forEach(function(x){ rows.push(v3Row('할 일', 'blue', v3Esc(x.task), '', "v3Go('todo')")); });
+  td.forEach(function(x){
+    var st = String(x.status || '').trim(), done = st === '완료' || st === '종결';
+    rows.push('<div class="v3li"' + (done ? ' style="opacity:.75"' : '') + '><span class="v3-tag ' + (done ? 'gray' : 'blue') + '">' + (done ? '할 일 · 완료' : '할 일') + '</span><span class="v3li-main" onclick="v3Go(\'todo\')" style="white-space:normal"><b style="white-space:normal;word-break:keep-all;line-height:1.45">' + v3Esc(x.task) + '</b>' + (st && !done ? '<small>' + v3Esc(st) + '</small>' : '') + '</span></div>');
+  });
   dc.forEach(function(r){ rows.push(v3Row(v3Esc(r.docType || '문서'), 'orange', v3Esc(r.project || '(공사명 없음)'), r.totalAmount ? v3Won(r.totalAmount) : '', "openDocWriterFromSaved('" + v3Esc(r.id) + "')")); });
   window.__v3DaySched = sc;
   box.innerHTML = '<div class="v3-dlh"><b>' + label + '</b><button type="button" class="v3-pill" onclick="v3SchedOpenNew()">+ 일정 추가</button></div>' +
