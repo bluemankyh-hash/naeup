@@ -287,7 +287,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261208-0929';
+var APP_BUILD = '20261208-1446';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -17870,6 +17870,7 @@ window.bizTidy_ = function(d){
   item = tidy(noLatin(item)).split(/\s*,\s*/).map(joinH).filter(Boolean).join(', ');
   d.bizType = type; d.bizItem = item; d.biz_type = [type, item].filter(Boolean).join(' / ');
   var co = d.company || d.company_name;
+  if (co) co = String(co).replace(/\s*(?:nts\.go\.kr|www\.\S+|\S+\.(?:go|co|or)\.kr|국\s*세\s*청|홈\s*택\s*스)[\s\S]*$/i, '').trim();
   if (co) { co = joinH(tidy(co)).replace(/\(\s*주\s*\)\s*/g, '(주)').replace(/^주식회사\s*/, '주식회사 ').replace(/\s*주식회사$/, ' 주식회사').trim(); d.company = d.company_name = co; }
   if (d.address) d.address = tidy(d.address).replace(/([가-힣])\s+(\d+)\s*(로|길|번길|가)(?=\s|\d|$)/g, '$1$2$3').replace(/(\d+)\s+(호|층|동|번지)(?=[\s(,]|$)/g, '$1$2').replace(/\s+\(/g, '(').replace(/,\s*(\d)/g, ', $1');
   if (d.tel) d.tel = String(d.tel).replace(/(\d)\s*\)\s*(\d)/g, '$1-$2');
