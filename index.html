@@ -287,7 +287,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261208-0915';
+var APP_BUILD = '20261208-0929';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -14250,6 +14250,8 @@ if (keyword != null) document.getElementById('dlvSearch').value = keyword;
 renderDeliveryList();
 if (dlvPast === null) loadPastShipments_(function() { if (document.getElementById('dlvList').style.display !== 'none') renderDeliveryList(); });
 else renderPastBar_();
+// 드라이브 거래명세서(H) 폴더에 새로 생긴 명세서(PDF·엑셀)를 열 때마다 조용히 읽어 반영 (예전엔 버튼을 눌러야만 읽었음)
+if (!window.__dlvAutoRead) { window.__dlvAutoRead = true; setTimeout(function(){ try { runPastImport_(); } catch (e) {} }, 1500); }
 }
 function renderDeliveryList() {
 dlvCurrentKey = '';
