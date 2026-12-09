@@ -287,7 +287,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261208-1805';
+var APP_BUILD = '20261209-0944';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -5735,7 +5735,7 @@ tr.innerHTML = `
 </div>
 </td>
 <td><input type="text" class="cell-input text-center" value="${unit || ''}" placeholder="" style="text-align:center;" /></td>
-<td><input type="number" class="cell-input text-right item-qty" value="${qty !== undefined && qty !== null ? qty : ''}" placeholder="" oninput="calculateRow(this)" style="text-align:right;" /></td>
+<td><input type="text" inputmode="decimal" class="cell-input text-right item-qty" value="${qty !== undefined && qty !== null ? qtyFmt_(qty) : ''}" placeholder="" oninput="calculateRow(this)" style="text-align:right;" /></td>
 <td><input type="text" class="cell-input text-right item-price" value="${price ? Number(price).toLocaleString() : ''}" oninput="calculateRow(this)" style="text-align:right;" /></td>
 <td style="text-align:right; font-weight:bold;" class="item-amount">${amount ? Number(amount).toLocaleString() : '0'}</td>
 <td>
@@ -5753,9 +5753,27 @@ renderAutoNoteHint_(tr);
 // 단가·수량을 채우면 '단가 0원'·'수량 확인' 메모는 저절로 지움
 var _clr = function(re) { if (!tr.dataset.autoNote) return; tr.dataset.autoNote = tr.dataset.autoNote.split(' · ').filter(function(x) { return !re.test(x); }).join(' · '); renderAutoNoteHint_(tr); };
 var _pi = tr.querySelector('.item-price'), _qi = tr.querySelector('.item-qty');
+qtyCommaize_(_qi);
 if (_pi) _pi.addEventListener('input', function() { if ((Number(String(_pi.value).replace(/[^\d]/g, '')) || 0) > 0) _clr(/단가 0원/); });
 if (_qi) _qi.addEventListener('input', function() { if (String(_qi.value).trim() !== '') _clr(/수량 확인/); });
 return tr;
+}
+// 수량 칸: 화면에는 1,000 단위 쉼표(4,181), 앱이 값을 읽을 때는 쉼표 없는 숫자(4181) → 계산·저장은 예전 그대로
+function qtyFmt_(v) {
+  var t = String(v == null ? '' : v).replace(/,/g, '').trim();
+  if (!/^-?\d+(\.\d+)?$/.test(t)) return String(v == null ? '' : v);
+  var p = t.split('.'); return Number(p[0]).toLocaleString('en-US') + (p[1] ? '.' + p[1] : '');
+}
+var QTY_DESC_ = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+function qtyCommaize_(el) {
+  if (!el || el.__qtyComma) return; el.__qtyComma = true;
+  Object.defineProperty(el, 'value', {
+    configurable: true,
+    get: function() { return String(QTY_DESC_.get.call(this) || '').replace(/,/g, ''); },
+    set: function(v) { QTY_DESC_.set.call(this, qtyFmt_(v)); }
+  });
+  el.addEventListener('blur', function() { QTY_DESC_.set.call(el, qtyFmt_(QTY_DESC_.get.call(el))); });
+  el.addEventListener('focus', function() { var raw = String(QTY_DESC_.get.call(el) || '').replace(/,/g, ''); QTY_DESC_.set.call(el, raw); });
 }
 function onItemNoteInput(noteElem) {
 if (!noteElem) return;
@@ -6096,7 +6114,7 @@ td.appendChild(m);
 inp.__mirror = m;
 inp.classList.add('has-mirror');
 }
-var v = inp.value;
+var v = inp.__qtyComma ? qtyFmt_(inp.value) : inp.value;   // 수량은 1,000 단위 쉼표로 보이게
 m.textContent = v || inp.placeholder || '';
 m.classList.toggle('is-ph', !v);
 var cs = getComputedStyle(inp);
@@ -7239,7 +7257,7 @@ itemsHtml += `
 <td style="text-align:center; font-size:12px; font-weight:400;">${idx + 1}</td>
 <td style="text-align:left; padding-left:5px; font-size:${fitNameFont_(nameVal)}px !important; font-weight:400; white-space:nowrap; overflow:hidden; letter-spacing:-0.2px;">${nameVal}</td>
 <td style="text-align:center; font-size:12px; font-weight:400;">${unitVal}</td>
-<td style="text-align:right; font-size:12px; font-weight:400;">${qtyVal}</td>
+<td style="text-align:right; font-size:12px; font-weight:400;">${qtyFmt_(qtyVal)}</td>
 ${window.docHqCopy ? '' : `<td style="text-align:right; font-size:12px; font-weight:400;">${priceVal}</td>
 <td style="text-align:right; font-size:12px; font-weight:700;">${amtVal.toLocaleString()}</td>`}
 <td style="text-align:left; padding-left:4px; font-size:12px; font-weight:400;">${noteVal}</td>
