@@ -287,7 +287,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261209-1305';
+var APP_BUILD = '20261209-1716';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -14021,7 +14021,7 @@ function parseBankDepositMessages_(text, todayStr) {
       if (dm[3]) time = pad(Number(dm[3])) + ':' + dm[4];
     }
     var who = '';
-    var am = seg.match(/\d{2,6}-[\d*]{2,6}-[\d*]{2,8}\s+([^\n]+?)\s*(?:잔액|$)/m);
+    var am = seg.match(/\d{2,6}(?:-[\d*]{2,8}){2,4}\s+([^\n]+?)\s*(?:잔액|$)/m);   // 계좌번호 칸 수가 3~5개 (농협 301-****-9780-91 등)
     if (am) who = am[1];
     if (!who) {
       var lines = seg.split('\n').map(function(l) { return l.replace(/잔액\s*[\d,]+\s*원?/, '').replace(/\d{1,2}\/\d{1,2}\s*\d{1,2}:\d{2}/, '').trim(); });
@@ -14032,7 +14032,7 @@ function parseBankDepositMessages_(text, todayStr) {
         if (/[가-힣A-Za-z]{2,}/.test(l) && l.length <= 24) { who = l; break; }
       }
     }
-    who = String(who || '').replace(/\s+/g, ' ').trim();
+    who = String(who || '').replace(/^\s*\d{2,6}(?:-[\d*]{2,8}){1,4}\s*/, '').replace(/\s+/g, ' ').trim();   // 앞에 붙은 계좌번호 떼기
     var note = '입금문자 ' + (date ? date.slice(5).replace('-', '/') : '') + (time ? ' ' + time : '') + ' ' + h.amt.toLocaleString('en-US') + '원';
     out.push({ bank: bank, amount: h.amt, date: date, time: time, depositor: who, note: note.replace(/\s+/g, ' ') });
   });
@@ -14040,7 +14040,8 @@ function parseBankDepositMessages_(text, todayStr) {
 }
 
 function bankNormName_(s) {
-return String(s || '').replace(/\(주\)|㈜|주식회사|\(유\)|유한회사|\(합\)|\(사\)|\(재\)|\(株\)/g, '').replace(/[\s\-_.·()\[\]]/g, '').toLowerCase();
+// 계좌번호·법인 표시((주)·주식회사)·띄어쓰기를 빼고 비교 → '(주)부현종합'(은행 문자에서 잘린 이름) = '주식회사 부현종합건설'
+return String(s || '').replace(/\d{2,6}(?:-[\d*]{2,8}){1,4}/g, '').replace(/\(주\)|㈜|주식회사|\(유\)|유한회사|\(합\)|\(사\)|\(재\)|\(株\)/g, '').replace(/[\s\-_.·()\[\]]/g, '').toLowerCase();
 }
 function bankNameMatch_(a, b) {
 var x = bankNormName_(a), y = bankNormName_(b);
@@ -14074,6 +14075,8 @@ if (near.length) return { kind: 'near', label: '수수료 ' + (amt(near[0]) - A)
 var cnear = bankFindCombo_(same, A, 2000);
 if (cnear) return { kind: 'near', label: '같은 업체 ' + cnear.length + '건 합계에서 수수료가 빠진 금액으로 보여요', picks: cnear, pool: same };
 var amtOnly = list.filter(function(d) { return amt(d) === A; });
+// 업체 미수금이 한 건뿐이고 그보다 적게 들어왔으면 → 그 건에서 차감(부분입금)으로 바로 고르기
+if (same.length === 1 && A < amt(same[0])) return { kind: 'name', label: '업체가 맞아요 · 먼저 들어온 돈이에요 (차감하고 ' + (amt(same[0]) - A).toLocaleString() + '원 남김)', picks: [same[0]], pool: same };
 if (same.length) return { kind: 'name', label: '업체는 맞는데 금액이 달라요 (부분입금일 수 있어요)' + (amtOnly.length ? ' · 금액이 같은 다른 업체도 아래에 있어요' : ''), picks: [], pool: same.concat(amtOnly) };
 if (amtOnly.length) return { kind: 'amount', label: '금액만 맞아요 (입금자 이름이 거래처와 달라요)', picks: amtOnly.length === 1 ? amtOnly : [], pool: amtOnly };
 return { kind: 'none', label: '맞는 미수금을 못 찾았어요', picks: [], pool: [] };
