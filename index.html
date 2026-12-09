@@ -287,7 +287,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261209-1106';
+var APP_BUILD = '20261209-1118';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -2557,7 +2557,11 @@ style="padding: 6px 8px; border: 1px solid #86efac; border-radius: 4px; font-siz
 <!-- 서식 미리보기 상단 바 -->
 <div class="sheet-zoom-bar">
 <span style="font-size:12.5px; font-weight:bold; color:#334155;">📄 미리보기</span>
-<div>
+<div style="display:flex; align-items:center; gap:6px;">
+<label style="font-size:12px; color:#64748B; font-weight:700;">서류 종류</label>
+<select id="docTypeSwitch" onchange="v3ChangeDocType(this.value)" title="잘못 고른 서류 종류를 바꿔요 — 내용은 그대로, 저장하면 같은 줄에 덮어써요" style="height:34px; border:1px solid #CBD5E1; border-radius:8px; padding:0 8px; font-size:14px; font-weight:800; background:#fff;">
+<option value="EST">견적서</option><option value="TAX">거래명세서</option><option value="PO">발주서</option><option value="INV">송장</option>
+</select>
 <button id="btnToggleZoom" class="btn-header" style="background:#334155; padding:4px 9px;" onclick="toggleSheetZoom()">🔍 확대</button>
 </div>
 </div>
@@ -5467,6 +5471,7 @@ showToast("제조사가 변경되었습니다. 해당 단가표로 적용됩니�
 }
 function switchDocTab(type, ev) {
 currentDocType = type;
+try { var dts = document.getElementById('docTypeSwitch'); if (dts && dts.value !== type) dts.value = type; } catch (eDts) {}
 if (ev) {
 document.querySelectorAll('.doc-tabs .tab-btn').forEach(b => b.classList.remove('active'));
 ev.target.classList.add('active');
@@ -15828,6 +15833,15 @@ v3SyncTitle = function(){
   document.body.classList.toggle('v3-paged', paged);
   ['PO', 'EST', 'TAX', 'INV'].forEach(function(k){ document.body.classList.toggle('v3-doc-' + k, window.currentDocType === k); });
 };
+// 서류 종류 바꾸기: 견적서로 잘못 만든 걸 거래명세서로 (품목·거래처 등 내용은 그대로, [대장 저장] 하면 같은 줄에 덮어씀)
+function v3ChangeDocType(type){
+  if (!type || type === window.currentDocType) return;
+  var names = { EST: '견적서', TAX: '거래명세서', PO: '발주서', INV: '송장' };
+  v3DocTab(type);
+  window.lastPdfMeta = null;   // 예전 종류로 만든 PDF가 메일에 붙지 않게
+  try { v3SyncTitle(); } catch (e) {}
+  showToast('📄 ' + (names[type] || type) + '(으)로 바꿨어요. 내용은 그대로예요 — [대장 저장]을 누르면 ' + (currentEditingDocId ? '같은 줄에 덮어써요' : '저장돼요'));
+}
 function v3DocTab(type){
   var btn = document.querySelector('#docWriterSection .doc-tabs .tab-btn[onclick*="\'' + type + '\'"]');
   try { switchDocTab(type, btn ? { target: btn } : null); } catch (e) {}
