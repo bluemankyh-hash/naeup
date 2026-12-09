@@ -287,7 +287,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261209-1126';
+var APP_BUILD = '20261209-1305';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -1690,6 +1690,66 @@ body.v3-overdoc #taxInvoiceSection>.section-title:first-child{display:flex !impo
 #calMonthYear{color:#1A1C20 !important}
 
 </style>
+<style>
+.photo3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;width:100%;flex:3 1 0}
+.photo3 button{min-height:44px;border:1px solid #1F5FD6;background:#fff;color:#1F5FD6;border-radius:10px;font-size:15px;font-weight:800;cursor:pointer;padding:0 4px;white-space:nowrap}
+.photo3 button:active{background:#EEF4FF}
+</style>
+<script>
+/* 📷 사진 넣는 곳 공통: [촬영] [사진 붙여넣기] [사진첩]
+   촬영 = 앱 안 카메라(사진첩에 안 남음) · 사진 붙여넣기 = 카톡 등에서 [복사]한 사진 · 사진첩 = 이미 있는 사진(파일도 고를 수 있음) */
+function photo3Html_(id, pre) {
+  var p = pre ? String(pre).replace(/"/g, '&quot;') + ';' : '';
+  return '<div class="photo3">' +
+    '<button type="button" onclick="' + p + 'photoPick_(\'' + id + '\',\'cam\')">촬영</button>' +
+    '<button type="button" onclick="' + p + 'photoPick_(\'' + id + '\',\'paste\')">사진 붙여넣기</button>' +
+    '<button type="button" onclick="' + p + 'photoPick_(\'' + id + '\',\'album\')">사진첩</button></div>';
+}
+document.addEventListener('DOMContentLoaded', function(){
+  [['exiPhoto3','exiAddFile'],['genLogPhoto3','cameraGenLogInput'],['bizLicPhoto3','cameraBizInput'],['portalExPhoto3','portalExFile']].forEach(function(p){ var el = document.getElementById(p[0]); if (el) el.innerHTML = photo3Html_(p[1]); });
+});
+function photoGive_(inp, files) {
+  try { var dt = new DataTransfer(); files.forEach(function(f){ dt.items.add(f); }); inp.files = dt.files; } catch (e) { showToast('이 브라우저는 붙여넣기를 지원하지 않아요. [사진첩]을 써 주세요'); return; }
+  inp.dispatchEvent(new Event('change', { bubbles: true }));
+}
+function photoPick_(id, mode, camId) {
+  var inp = document.getElementById(id); if (!inp) return;
+  if (mode === 'cam') {
+    var c = camId ? document.getElementById(camId) : null;
+    if (c) { c.click(); return; }
+    var had = inp.getAttribute('capture'); inp.setAttribute('capture', 'environment'); inp.click();
+    setTimeout(function(){ if (had == null) inp.removeAttribute('capture'); }, 2000); return;
+  }
+  if (mode === 'album') {
+    var had2 = inp.getAttribute('capture'); inp.removeAttribute('capture'); inp.click();
+    setTimeout(function(){ if (had2 != null) inp.setAttribute('capture', had2); }, 2000); return;
+  }
+  // 사진 붙여넣기: 클립보드의 사진을 그대로 (사진첩에 저장하지 않음)
+  if (!navigator.clipboard || !navigator.clipboard.read) { photoPasteBox_(inp); return; }
+  navigator.clipboard.read().then(function(items){
+    var jobs = [];
+    items.forEach(function(it){ var t = (it.types || []).filter(function(x){ return /^image\//.test(x); })[0]; if (t) jobs.push(it.getType(t).then(function(b){ return new File([b], 'paste_' + Date.now() + '.' + (t.split('/')[1] || 'png').replace('jpeg', 'jpg'), { type: t }); })); });
+    if (!jobs.length) { showToast('복사한 사진이 없어요. 카톡에서 사진을 길게 눌러 [복사]한 뒤 다시 눌러 주세요'); return; }
+    Promise.all(jobs).then(function(files){ photoGive_(inp, files); });
+  }).catch(function(){ photoPasteBox_(inp); });
+}
+// 클립보드를 바로 못 읽는 브라우저: 붙여넣기 칸을 잠깐 띄움
+function photoPasteBox_(inp) {
+  var bg = document.createElement('div');
+  bg.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px';
+  bg.innerHTML = '<div style="background:#fff;border-radius:14px;padding:16px;width:100%;max-width:360px"><div contenteditable="true" id="photoPasteArea" style="min-height:120px;border:2px dashed #1F5FD6;border-radius:10px;display:flex;align-items:center;justify-content:center;color:#64748B;font-size:16px;font-weight:700;text-align:center;padding:10px">여기를 길게 눌러 붙여넣기</div><button type="button" style="margin-top:10px;width:100%;min-height:44px;border-radius:10px;border:1px solid #CBD5E1;background:#fff;font-size:15px;font-weight:800">닫기</button></div>';
+  document.body.appendChild(bg);
+  var area = bg.querySelector('#photoPasteArea'), close = function(){ bg.remove(); };
+  bg.querySelector('button').onclick = close; bg.onclick = function(e){ if (e.target === bg) close(); };
+  area.addEventListener('paste', function(e){
+    var fs = Array.prototype.slice.call((e.clipboardData && e.clipboardData.files) || []).filter(function(f){ return /^image\//.test(f.type); });
+    e.preventDefault();
+    if (!fs.length) { showToast('복사한 사진이 없어요'); return; }
+    close(); photoGive_(inp, fs);
+  });
+  setTimeout(function(){ try { area.focus(); } catch (e) {} }, 50);
+}
+</script>
 </head>
 <body>
 <div id="toastMessage"></div>
@@ -2386,10 +2446,7 @@ try { fetchInitialData(false); } catch (e) { ov.style.display = 'none'; }
 <label style="color:#166534; font-size:15px; font-weight:800; margin:0;">👤 담당자</label>
 <div style="display: flex; align-items: center; gap: 8px;">
 <span id="genLogAiStatus" style="font-size: 12px; font-weight: bold;"></span>
-<label style="background: #166534; color: white; padding: 6px 12px; border-radius: 6px; font-size: 12px; font-weight: bold; cursor: pointer; margin: 0;">
-📷 촬영
-<input type="file" id="cameraGenLogInput" accept="image/*" capture="environment" style="display: none;">
-</label>
+<input type="file" id="cameraGenLogInput" accept="image/*" style="display: none;"><div id="genLogPhoto3" style="min-width:250px"></div>
 </div>
 </div>
 <div style="margin-bottom: 10px;">
@@ -2844,10 +2901,7 @@ style="width: 100%; padding: 8px 10px; font-size: 16px !important; border: 1px s
 </div>
 <div class="v3-bizh" id="v3BizFormHead">거래처 등록 · 수정</div>
 <div style="margin-bottom: 14px;">
-<label style="display: block; width: 100%; box-sizing: border-box; text-align: center; background: #047857; color: white; padding: 12px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 14px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
-📷 사업자등록증 사진·PDF로 채우기
-<input type="file" id="cameraBizInput" accept="image/*,application/pdf" style="display: none;">
-</label>
+<input type="file" id="cameraBizInput" accept="image/*,application/pdf" style="display: none;"><div id="bizLicPhoto3"></div>
 <div id="bizAiStatus" style="font-size: 12px; font-weight: bold; margin-top: 6px; text-align: center; min-height: 18px;"></div>
 </div>
 <input type="hidden" id="editingBizId" value="" />
@@ -8870,13 +8924,12 @@ showToast('❌ 주문서 분석 오류: ' + (err.message || err));
 <button type="button" class="exi-btn" id="exiFolderBtn" onclick="openExtractFolder()">📂 폴더 열기</button>
 <label class="exi-toggle"><input type="checkbox" id="exiAutoToggle" onchange="setExtractAuto(this.checked)" /> 10분마다 자동</label>
 </div>
+<input type="file" id="exiAddFile" accept="image/*,application/pdf,.xls,.xlsx" multiple style="display:none" onchange="exiAddFiles_(this)">
+<div id="exiPhoto3" style="margin-top:8px"></div>
 </div>
 <div class="exi-chips" id="exiChips"></div>
 <label class="exi-toggle" style="margin:4px 0 8px;"><input type="checkbox" id="exiShowDone" onchange="loadExtractQueue()" /> 완료·제외 포함</label>
 <div id="exiList"></div>
-<div style="font-size:11.5px; color:#64748B; margin-top:10px; line-height:1.6;">
-💡 카톡 사진·파일 → <b>공유 → Drive → 나의업무_V1 / 추출함</b>에 넣으면 10분 안에 자동으로 읽고 분류돼요. 메일 첨부(거래처 메일 · 발주/견적/주문 등 제목)는 자동으로 들어와요.
-</div>
 </div>
 
 <!-- ==================== [신규 독립 모듈: 전자세금계산서 자동 발행 (홈택스 일괄발행 .xls & 사업자 자동추출 로그인 브릿지)] ==================== -->
@@ -11050,15 +11103,9 @@ showToast('🟢 PDF 사업자 [' + suppProf.name + '] 자동 추출 및 로그�
 </div>
 <div style="font-size:12.5px; color:#475569; margin-bottom:8px;">본사와 협의가 끝난 견적·내역 사진(모니터 촬영 포함), PDF, 엑셀을 넣으면 품목·단가·현장·담당자를 그대로 가져옵니다. 맨홀·일반 구분 없이 모두 추출해요.</div>
 <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:8px;">
-<label class="ex-btn" style="background:linear-gradient(135deg,#7C3AED,#5B21B6);">
-<span>📷 촬영</span>
-<input type="file" accept="image/*" capture="environment" style="display:none;" onchange="handlePortalExtractFile(event)" />
-</label>
-<label class="ex-btn" style="background:linear-gradient(135deg,#4F46E5,#3730A3);">
-<span>📂 파일</span>
-<input type="file" accept="image/*,.pdf,.xls,.xlsx,.csv" style="display:none;" onchange="handlePortalExtractFile(event)" />
-</label>
-<button type="button" class="ex-btn" style="background:linear-gradient(135deg,#0F766E,#115E59); border:none;" onclick="applyPortalExtractToDocWriter()">📄 문서 작성</button>
+<input type="file" id="portalExFile" accept="image/*,.pdf,.xls,.xlsx,.csv" style="display:none;" onchange="handlePortalExtractFile(event)" />
+<div id="portalExPhoto3" style="grid-column:1 / -1"></div>
+<button type="button" class="ex-btn" style="grid-column:1 / -1; background:linear-gradient(135deg,#0F766E,#115E59); border:none;" onclick="applyPortalExtractToDocWriter()">📄 문서 작성</button>
 </div>
 <div id="exStatus" style="display:none; margin-top:8px; font-size:12.5px; font-weight:700;"></div>
 <details id="exRawWrap" style="display:none; margin-top:6px;">
@@ -13555,6 +13602,26 @@ return '<div class="exi-card' + (ty === '확인필요' ? ' need' : '') + (isDone
 '<div class="exi-actions">' + actions + '</div><div class="exi-pump-wrap"></div></div>';
 }).join('');
 }
+// 추출함에 바로 넣기: 사진을 줄여서(긴 쪽 2000px) 올리고 바로 읽기 시작
+function exiAddFiles_(inp) {
+  var fs = Array.prototype.slice.call(inp.files || []); inp.value = '';
+  if (!fs.length) return;
+  var st = document.getElementById('exiStatusText'); if (st) st.innerText = '⏳ 추출함에 넣는 중... (' + fs.length + '건)';
+  Promise.all(fs.map(function(f){ return new Promise(function(res){
+    if (/^image\//.test(f.type) && f.size > 900000) {
+      var img = new Image(), url = URL.createObjectURL(f);
+      img.onload = function(){ var k = Math.min(1, 2000 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); res({ name: f.name.replace(/\.\w+$/, '') + '.jpg', mime: 'image/jpeg', data: c.toDataURL('image/jpeg', 0.85).split(',')[1] }); };
+      img.onerror = function(){ res(null); }; img.src = url; return;
+    }
+    var r = new FileReader(); r.onload = function(){ res({ name: f.name || ('사진_' + Date.now()), mime: f.type || 'application/octet-stream', data: String(r.result).split(',')[1] }); }; r.onerror = function(){ res(null); }; r.readAsDataURL(f);
+  }); })).then(function(list){
+    list = list.filter(Boolean);
+    google.script.run.withSuccessHandler(function(r){
+      if (!r || !r.success) { showToast('❌ ' + ((r && r.error) || '넣지 못했어요')); return; }
+      showToast('📥 추출함에 ' + r.saved + '건 넣었어요 — 바로 읽을게요'); runExtractInboxNow();
+    }).withFailureHandler(function(e){ showToast('❌ ' + (e.message || e)); }).addToExtractInboxBackend(list);
+  });
+}
 function runExtractInboxNow() {
 var st = document.getElementById('exiStatusText'); if (st) st.innerText = '⏳ 추출함과 메일 첨부를 읽는 중... (사진 1장에 몇 초)';
 google.script.run
@@ -15981,7 +16048,7 @@ function v3RenderDocSrc(){
   if (box.dataset.type !== type || !document.getElementById('v3SrcQ')) {
     box.dataset.type = type;
     box.innerHTML = '<div class="v3-lh"><span id="v3SrcTitle"></span><button type="button" onclick="v3NewDoc()">새로 쓰기</button></div>' +
-      '<div class="v3-srcbar"><input type="search" id="v3SrcQ" placeholder="🔍 공사명·거래처 검색" value="' + v3Esc(v3SrcQ) + '" oninput="v3SrcQ=this.value; v3RenderDocSrc();"><button type="button" class="v3-pill" onclick="document.getElementById(\'v3DocFile\').click()">📄 파일에서 추출</button></div>' +
+      '<div class="v3-srcbar"><input type="search" id="v3SrcQ" placeholder="🔍 공사명·거래처 검색" value="' + v3Esc(v3SrcQ) + '" oninput="v3SrcQ=this.value; v3RenderDocSrc();"></div>' + photo3Html_('v3DocFile') +
       '<div id="v3SrcExtra"></div><div id="v3SrcList"></div>';
   }
   document.getElementById('v3SrcTitle').textContent = title;
@@ -16155,7 +16222,7 @@ function v3ContactForm(open){
   if (sec && search && form) {
     search.placeholder = '🔍 이름·소속·전화 검색';
     var tools = document.createElement('div'); tools.className = 'v3-tools';
-    tools.innerHTML = '<button type="button" class="v3-pill" style="flex:1" onclick="var _sec=document.getElementById(\'contactBookSection\'), _n=document.getElementById(\'addContName\'); if(!(_sec && !_sec.classList.contains(\'v3-form-open\') && _n && _n.value)) resetContactForm(); v3ContactForm(true)">+ 새 담당자</button><button type="button" class="v3-pill" style="flex:1" onclick="document.getElementById(\'contactCardInput\').click(); v3ContactForm(true)">📷 명함 촬영</button>';
+    tools.innerHTML = '<button type="button" class="v3-pill" style="flex:1" onclick="var _sec=document.getElementById(\'contactBookSection\'), _n=document.getElementById(\'addContName\'); if(!(_sec && !_sec.classList.contains(\'v3-form-open\') && _n && _n.value)) resetContactForm(); v3ContactForm(true)">+ 새 담당자</button>' + photo3Html_('contactCardInput', 'v3ContactForm(true)');
     var title = sec.querySelector('.section-title');
     sec.insertBefore(search, title ? title.nextSibling : sec.firstChild);
     sec.insertBefore(tools, search.nextSibling);
@@ -16202,7 +16269,7 @@ function v3RenderBizList(kw){
   search.placeholder = '🔍 상호·사업자번호·대표자 검색';
   search.style.height = '44px';
   var tools = document.createElement('div'); tools.className = 'v3-tools'; tools.style.marginTop = '10px';
-  tools.innerHTML = '<button type="button" class="v3-pill" style="flex:1" onclick="var _m=document.getElementById(\'bizModal\'), _c=document.getElementById(\'bmCompany\'); if(!(_m && !_m.classList.contains(\'v3-form-open\') && _c && _c.value)) resetBizForm(); v3BizForm(true)">+ 새 거래처</button><button type="button" class="v3-pill" style="flex:1" onclick="resetBizForm(); v3BizForm(true); document.getElementById(\'cameraBizInput\').click()">📷 사업자등록증</button>';
+  tools.innerHTML = '<button type="button" class="v3-pill" style="flex:1" onclick="var _m=document.getElementById(\'bizModal\'), _c=document.getElementById(\'bmCompany\'); if(!(_m && !_m.classList.contains(\'v3-form-open\') && _c && _c.value)) resetBizForm(); v3BizForm(true)">+ 새 거래처</button>' + photo3Html_('cameraBizInput', 'resetBizForm(); v3BizForm(true)');
   search.parentNode.parentNode.insertBefore(tools, search.parentNode.nextSibling);
   var lb = document.createElement('div'); lb.id = 'v3BizList';
   tools.parentNode.insertBefore(lb, tools.nextSibling);
