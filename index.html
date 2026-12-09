@@ -287,7 +287,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261209-1101';
+var APP_BUILD = '20261209-1106';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -4709,7 +4709,7 @@ function applyQuickBizPartner(id) {
 if (!id) return;
 const b = allBizPartners.find(item => String(item.id) === String(id));
 if (!b) return;
-document.getElementById('recvCompany').innerText = b.company || '';
+document.getElementById('recvCompany').innerText = b.company || ''; document.getElementById('recvCompany').dataset.fromContact = '';   // 직접 고른 거래처
 document.getElementById('recvBizNo').innerText = b.bizNo || '';
 document.getElementById('recvContact').innerText = `${b.ceo || ''} ${b.contact ? '/ ' + b.contact : ''}`.replace(/^\s*\/\s*/, '').trim();
 document.getElementById('recvAddress').innerText = b.address || b.contactRegion || '';
@@ -4798,7 +4798,9 @@ return name.includes(rawKw) || org.includes(rawKw) || region.includes(rawKw) || 
 });
 renderQuickDocContactOptions(matched);
 const sel = document.getElementById('docContactSelect');
-if (matched.length > 0 && sel && sel.options.length > 1) {
+// 글자를 치는 중에 첫 번째 사람을 바로 넣지 않음 — 딱 한 명만 맞을 때만 자동으로 넣음
+// (예전엔 '김'만 쳐도 김성학(Dong Myeong…)이 들어가 상호가 엉뚱하게 남았음)
+if (matched.length === 1 && sel && sel.options.length > 1) {
 sel.selectedIndex = 1;
 applyQuickContactToDoc(matched[0].uid);
 }
@@ -4811,11 +4813,13 @@ if (!c) return;
 // 담당자를 고르면 담당자 칸(이름·전화·메일)만 바꾸고, 상호·등록번호·주소는 비어 있을 때만 채움 (먼저 고른 거래처를 덮어쓰지 않음)
 const normCo = x => String(x || '').replace(/[A-Za-z]{2,}\s+/g, '').replace(/\(\s*주\s*\)|㈜|주식회사|[\s()（）]/g, '');
 const el = id => document.getElementById(id);
-const cur = el('recvCompany').innerText.trim();
+// 상호가 앞서 담당자를 고를 때 자동으로 들어간 것이면 새 담당자 회사로 바꿈 (직접 고른 거래처는 그대로)
+const curRaw = el('recvCompany').innerText.trim();
+const cur = (curRaw && el('recvCompany').dataset.fromContact === curRaw) ? '' : curRaw;
 const findBiz = name => { const n = normCo(name); return n ? (allBizPartners || []).find(b => { const nb = normCo(b.company); return nb && (nb === n || (n.length >= 3 && (nb.indexOf(n) >= 0 || n.indexOf(nb) >= 0))); }) : null; };
 const biz = findBiz(cur) || findBiz(c.org);
 const setIfEmpty = (id, v) => { const e = el(id); if (e && v && !e.innerText.trim()) e.innerText = v; };
-if (!cur) el('recvCompany').innerText = (biz && biz.company) || c.org || c.name || '';
+if (!cur) { el('recvCompany').innerText = (biz && biz.company) || c.org || c.name || ''; el('recvCompany').dataset.fromContact = el('recvCompany').innerText.trim(); }
 setIfEmpty('recvBizNo', (biz && biz.bizNo) || c.bizNo);
 const ad = el('recvAddress'); if (ad && ad.innerText.trim().length < 6) ad.innerText = (biz && biz.address) || ad.innerText.trim() || c.address || c.region || '';
 const person = `${c.name}${c.role ? ' ' + c.role : ''}`.trim();
@@ -7092,7 +7096,12 @@ const docTitle = document.getElementById('docMainTitle').innerText.replace(/\s+/
 // 지금 화면(거래처용/본사용)과 맞는 PDF를 먼저 저장했는지 확인 — 다른 PDF 링크가 잘못 나가지 않게
 var lm = window.lastPdfMeta;
 if (!lm || lm.project !== project.trim() || !!lm.hq !== !!window.docHqCopy) {
-showCustomAlert('지금 화면' + (window.docHqCopy ? '(🏭 본사·공장용)' : '(거래처용)') + '의 PDF를 먼저 [PDF 저장] 해 주세요.\n저장한 PDF 링크가 메일에 들어가요.', 'PDF 먼저 저장');
+// PDF가 아직 없으면 알아서 PDF를 저장한 뒤 메일 창을 염 (예전엔 'PDF 먼저 저장' 안내만 띄우고 멈췄음)
+if (window.__pdfThenMail) return;   // 이미 만드는 중
+window.__pdfThenMail = true;
+showToast('☁️ PDF를 먼저 저장하고 메일 창을 열게요…');
+try { saveAndExportDrivePdf(); } catch (eP) { window.__pdfThenMail = false; showCustomAlert('PDF를 저장하지 못했어요. [PDF 저장]을 눌러 주세요.', 'PDF 저장'); }
+setTimeout(function(){ window.__pdfThenMail = false; }, 90000);
 return;
 }
 if (window.docHqCopy) {   // 본사·공장용: 받는 사람은 거래처가 아니라 본사·공장 → 비워 두고 직접 입력
@@ -7213,6 +7222,7 @@ function saveAndExportDrivePdf() {
 const proj = document.getElementById('fieldProject').innerText.trim();
 if (!proj) {
 showToast("⚠️ 공사명을 입력해야 구글 드라이브에 저장할 수 있습니다.");
+window.__pdfThenMail = false;
 return;
 }
 const overlay = document.getElementById('loadingOverlay');
@@ -7386,10 +7396,11 @@ lastGeneratedPdfUrl = res.pdfUrl;
 window.lastPdfMeta = { project: (document.getElementById('fieldProject').innerText || '').trim(), hq: !!window.docHqCopy, name: res.fileName || '', revised: !!(res.revised || payload.revision) };
 localStorage.setItem('last_saved_pdf_url', res.pdfUrl);
 const targetFolderLabel = res.folderName || ('영업문서_' + (res.docCategory || 'PDF'));
+if (window.__pdfThenMail) { window.__pdfThenMail = false; showToast('☁️ PDF 저장 완료 — 메일 창을 열어요'); setTimeout(sendClientEmail, 300); return; }
 showToast("☁️ 구글 드라이브 [" + targetFolderLabel + "] 폴더에 PDF가 " + (res.overwritten ? "예전 파일에 덮어써졌어요 (같은 파일·같은 링크)" + (res.fileName ? " · " + res.fileName : "") : (res.revised ? "'수정' 이름으로 저장됐어요 · " + (res.fileName || "") : "저장되었습니다.")));
 openGeneratedPdf();
 } else {
-showCustomAlert(res.message || "PDF 생성을 완료하지 못했습니다.", "구글 PDF 저장 안내");
+window.__pdfThenMail = false; showCustomAlert(res.message || "PDF 생성을 완료하지 못했습니다.", "구글 PDF 저장 안내");
 }
 })
 .withFailureHandler(function(err) {
@@ -7399,7 +7410,9 @@ showCustomAlert("서버 통신 오류: " + err.message, "오류 안내");
 .handleAction({ action: "generateAndSavePdf", pdfPayload: payload }); };
 google.script.run
 .withSuccessHandler(function(r0) {
-if (r0 && r0.success && r0.pdfUrl) { savePdfFinal_ = null; lastGeneratedPdfUrl = r0.pdfUrl; if (overlay) overlay.style.display = 'none'; showToast('☁️ PDF가 저장되었습니다.'); openGeneratedPdf(); return; }   // 예전 서버(쪽 번호 기능 전)
+if (r0 && r0.success && r0.pdfUrl) { savePdfFinal_ = null; lastGeneratedPdfUrl = r0.pdfUrl; if (overlay) overlay.style.display = 'none';
+  window.lastPdfMeta = { project: (document.getElementById('fieldProject').innerText || '').trim(), hq: !!window.docHqCopy, name: r0.fileName || '', revised: false };
+  if (window.__pdfThenMail) { window.__pdfThenMail = false; setTimeout(sendClientEmail, 300); return; } showToast('☁️ PDF가 저장되었습니다.'); openGeneratedPdf(); return; }   // 예전 서버(쪽 번호 기능 전)
 if (!r0 || !r0.success || !r0.pdfBase64) { if (overlay) overlay.style.display = 'none'; showCustomAlert((r0 && (r0.message || r0.error)) || 'PDF 생성을 완료하지 못했습니다.', '구글 PDF 저장 안내'); return; }
 var sendBack = function(b64) { var p2 = Object.assign({}, p); delete p2.htmlString; delete p2.returnBytes; p2.pdfBase64 = b64; savePdfFinal_(p2); };
 addPdfPageNumbers_(r0.pdfBase64).then(sendBack).catch(function() { sendBack(r0.pdfBase64); });   // 쪽 번호를 못 찍어도 저장은 그대로
