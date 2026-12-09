@@ -287,7 +287,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261209-0944';
+var APP_BUILD = '20261209-1059';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -5759,6 +5759,12 @@ if (_qi) _qi.addEventListener('input', function() { if (String(_qi.value).trim()
 return tr;
 }
 // 수량 칸: 화면에는 1,000 단위 쉼표(4,181), 앱이 값을 읽을 때는 쉼표 없는 숫자(4181) → 계산·저장은 예전 그대로
+// 직관(유리섬유복합관·GRP 직관)은 단위 M — 단가표에 EA로 적혀 있어도 M (연결구·곡관·T자관·캡 같은 부속은 그대로)
+function isStraightPipe_(name) {
+  var n = String(name || '').replace(/\s+/g, '');
+  return /(유리섬유복합관|직관)/.test(n) && !/(연결구|곡관|T자관|T형|티|십자|레듀|편락|캡|마개|플랜지|어댑터|아답타|이음관|소켓|커플링|패킹|고무링)/i.test(n);
+}
+function pipeUnit_(name, unit) { return isStraightPipe_(name) ? 'M' : (unit || 'EA'); }
 function qtyFmt_(v) {
   var t = String(v == null ? '' : v).replace(/,/g, '').trim();
   if (!/^-?\d+(\.\d+)?$/.test(t)) return String(v == null ? '' : v);
@@ -6632,7 +6638,7 @@ const dbLookupPrefix = (plainSpec.kind === 'coupling') ? '유리섬유연결구'
 const displayPrefix = (plainSpec.kind === 'coupling' && plainSpec.isGrpCouplingPrefix) ? 'GRP연결구' : dbLookupPrefix;
 const defaultUnit = (plainSpec.kind === 'coupling') ? 'EA' : 'M';
 const unitInputP = currentTr.querySelector('input.text-center');
-if (unitInputP && !unitInputP.value.trim()) unitInputP.value = defaultUnit;
+if (unitInputP && (!unitInputP.value.trim() || (defaultUnit === 'M' && /^EA$/i.test(unitInputP.value.trim())))) unitInputP.value = defaultUnit;
 const qtyInputP = currentTr.querySelector('.item-qty');
 if (qtyInputP && !qtyInputP.value.trim()) qtyInputP.value = '1';
 
@@ -6701,7 +6707,7 @@ return dbLoose === normValLoose;
 });
 if (exactCatalogItem) {
 const unitInputEx = currentTr.querySelector('input.text-center');
-if (unitInputEx && !unitInputEx.value.trim()) unitInputEx.value = exactCatalogItem.unit || 'EA';
+if (unitInputEx && (!unitInputEx.value.trim() || isStraightPipe_(exactCatalogItem.name))) unitInputEx.value = pipeUnit_(exactCatalogItem.name, exactCatalogItem.unit);
 const qtyInputEx = currentTr.querySelector('.item-qty');
 if (qtyInputEx && !qtyInputEx.value.trim()) qtyInputEx.value = '1';
 const baseCeilEx = Math.ceil(Number(exactCatalogItem.basePrice || 0) / 100) * 100;
@@ -6938,7 +6944,7 @@ row.onclick = function(e) {
 e.stopPropagation();
 inputElem.value = (mfr === 'coatingkorea' && pfpKey_(item.name)) ? pfpHqName_(pfpKey_(item.name)) : item.name;
 const tr = inputElem.closest('tr');
-tr.querySelector('input.text-center').value = item.unit || 'EA';
+tr.querySelector('input.text-center').value = pipeUnit_(item.name, item.unit);
 const baseCeil = Math.ceil(Number(item.basePrice || 0) / 100) * 100;
 tr.dataset.basePrice = baseCeil;
 tr.dataset.calcDesc = `단가표 기준가: ${Number(item.basePrice).toLocaleString()}원 (100원 올림 기준가: ${baseCeil.toLocaleString()}원)`;
