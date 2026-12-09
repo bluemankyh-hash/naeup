@@ -287,7 +287,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261209-1716';
+var APP_BUILD = '20261209-1810';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -2216,7 +2216,6 @@ try { fetchInitialData(false); } catch (e) { ov.style.display = 'none'; }
 <!-- [§21] 입금 문자로 확인하기 -->
 <div id="bankMsgBox" style="background:#F0FDF4; border:1.5px solid #86EFAC; border-radius:10px; padding:10px; margin-bottom:12px; box-sizing:border-box;">
 <div style="font-size:13.5px; font-weight:900; color:#166534; margin-bottom:4px;">💬 입금 문자로 확인하기</div>
-<div style="font-size:11.5px; color:#475569; margin-bottom:6px; line-height:1.45;">사장님이 카톡으로 보내 준 입금 문자를 길게 눌러 복사 → 아래에 붙여넣기. 여러 건도 한 번에 돼요. (캡처 사진은 추출함에 넣으면 자동으로 여기로 와요)</div>
 <textarea id="bankMsgInput" rows="3" placeholder="예) 농협 입금36,224,650원&#10;10/30 17:32 842-01-****22 (주)한동종합 잔액76,752,168원" style="width:100%; box-sizing:border-box; padding:8px; border:1px solid #86EFAC; border-radius:8px; font-size:13px; line-height:1.45; font-family:inherit; resize:vertical; background:#fff;"></textarea>
 <div style="display:flex; gap:6px; margin-top:6px;">
 <button type="button" onclick="checkBankMessages()" style="flex:1; height:40px; background:#16A34A; color:#fff; border:none; border-radius:8px; font-size:13.5px; font-weight:900; cursor:pointer;">🔍 미수금 맞춰보기</button>
@@ -14076,7 +14075,7 @@ var cnear = bankFindCombo_(same, A, 2000);
 if (cnear) return { kind: 'near', label: '같은 업체 ' + cnear.length + '건 합계에서 수수료가 빠진 금액으로 보여요', picks: cnear, pool: same };
 var amtOnly = list.filter(function(d) { return amt(d) === A; });
 // 업체 미수금이 한 건뿐이고 그보다 적게 들어왔으면 → 그 건에서 차감(부분입금)으로 바로 고르기
-if (same.length === 1 && A < amt(same[0])) return { kind: 'name', label: '업체가 맞아요 · 먼저 들어온 돈이에요 (차감하고 ' + (amt(same[0]) - A).toLocaleString() + '원 남김)', picks: [same[0]], pool: same };
+if (same.length === 1 && A < amt(same[0])) return { kind: 'name', label: '업체 맞음 · 부분입금', picks: [same[0]], pool: same };
 if (same.length) return { kind: 'name', label: '업체는 맞는데 금액이 달라요 (부분입금일 수 있어요)' + (amtOnly.length ? ' · 금액이 같은 다른 업체도 아래에 있어요' : ''), picks: [], pool: same.concat(amtOnly) };
 if (amtOnly.length) return { kind: 'amount', label: '금액만 맞아요 (입금자 이름이 거래처와 달라요)', picks: amtOnly.length === 1 ? amtOnly : [], pool: amtOnly };
 return { kind: 'none', label: '맞는 미수금을 못 찾았어요', picks: [], pool: [] };
@@ -14147,11 +14146,11 @@ var sum = selList.reduce(function(a, d) { return a + (Number(d.amount) || 0); },
 var diff = sum - m.amount;
 var sumTxt = selList.length ? '선택 ' + selList.length + '건 · ' + won(sum) + (diff === 0 ? ' · 딱 맞아요' : (diff > 0 ? ' · ' + won(diff) + ' 덜 들어옴' : ' · ' + won(-diff) + ' 더 들어옴')) : '아래에서 입금된 건을 골라 주세요';
 var al = (selList.length && diff > 2000) ? bankAlloc_(selList, m.amount) : null;
-if (al) sumTxt = '받은 ' + won(m.amount) + ' 차감 → ' + (al.full.length ? al.full.length + '건 입금완료' + (al.part ? ' + ' : '') : '') + (al.part ? esc(al.part.d.company) + ' ' + won(al.part.remain) + ' 남김' : '');
-var btnTxt = al ? (al.part ? '➖ 차감하고 ' + won(al.part.remain) + ' 남기기' : '✅ 입금완료') : '✅ 입금완료';
+if (al) sumTxt = (al.full.length ? al.full.length + '건 입금완료' + (al.part ? ' · ' : '') : '') + (al.part ? '남은 돈 ' + won(al.part.remain) : '');
+var btnTxt = al ? (al.part ? '➖ 차감' : '✅ 입금완료') : '✅ 입금완료';
 return '<div class="bm-card">' + head + '<div class="bm-label ' + cls + '">' + esc(r.label) + '</div>' + rows +
-'<div class="bm-foot"><span class="bm-sum">' + sumTxt + '</span><span style="display:flex; gap:6px;">' +
-'<button type="button" onclick="bankToggleAll_(' + i + ')" style="background:#fff; color:#334155; border:1px solid #CBD5E1;">' + (st.showAll ? '추천만 보기' : '📋 다른 미수금에서 고르기') + '</button>' +
+'<div class="bm-foot"><span class="bm-sum">' + sumTxt + '</span><span style="display:flex; gap:6px; flex-wrap:wrap; max-width:100%;">' +
+'<button type="button" onclick="bankToggleAll_(' + i + ')" style="background:#fff; color:#334155; border:1px solid #CBD5E1;">' + (st.showAll ? '추천만 보기' : '📋 다른 미수금') + '</button>' +
 '<button type="button" onclick="applyBankMessage_(' + i + ')" style="background:#16A34A; color:#fff; border:none;"' + (selList.length ? '' : ' disabled') + '>' + btnTxt + '</button></span></div></div>';
 }).join('');
 }
@@ -14176,9 +14175,9 @@ else if (diff > 0 && diff <= 2000) q = '수수료 ' + diff.toLocaleString() + '�
 else if (diff > 0) {
   var al = bankAlloc_(selList, m.amount);
   partial = al.part ? al.part.recv : 0;
-  q = '받은 ' + m.amount.toLocaleString() + '원을 오래된 미수금부터 차감할게요.\n' +
-    al.full.map(function(d) { return '✅ 입금완료: ' + d.company + ' ' + (Number(d.amount) || 0).toLocaleString() + '원 (' + (d.date || '') + ')'; }).join('\n') + (al.full.length && al.part ? '\n' : '') +
-    (al.part ? '➖ 차감: ' + al.part.d.company + ' ' + (Number(al.part.d.amount) || 0).toLocaleString() + '원 중 ' + al.part.recv.toLocaleString() + '원 받음 → 남은 ' + al.part.remain.toLocaleString() + '원은 미입금으로 남아요' : '');
+  q = '받은 ' + m.amount.toLocaleString() + '원 차감\n' +
+    al.full.map(function(d) { return '✅ ' + d.company + ' 입금완료'; }).join('\n') + (al.full.length && al.part ? '\n' : '') +
+    (al.part ? '➖ ' + al.part.d.company + '\n남은 돈 ' + al.part.remain.toLocaleString() + '원' : '');
   st._alloc = al;
 }
 else q = '입금액이 ' + (-diff).toLocaleString() + '원 더 많아요. 그래도 입금완료할까요?\n' + names;
@@ -14204,7 +14203,7 @@ if (alc) {
     (res.linkedDocs || []).forEach(function(ld) { if (!ld || !ld.changed) return; var doc = (allDocRecords || []).find(function(x) { return String(x.id) === String(ld.id); }); if (doc) { doc.flowStatus = '완료'; doc.hidden = true; } });
     if (typeof updatePipelineSummaryCounts === 'function') updatePipelineSummaryCounts();
     st.done = true; renderBankMessages_(); renderDepositManagementView();
-    showToast('✅ ' + (alc.full.length ? alc.full.length + '건 입금완료' : '') + (alc.full.length && alc.part ? ' · ' : '') + (alc.part ? alc.part.d.company + ' ' + alc.part.remain.toLocaleString() + '원 남김 (미입금)' : ''));
+    showToast('✅ ' + (alc.full.length ? alc.full.length + '건 입금완료' : '') + (alc.full.length && alc.part ? ' · ' : '') + (alc.part ? '남은 돈 ' + alc.part.remain.toLocaleString() + '원' : ''));
     if (st.exId && bankMsgState.every(function(x) { return x.done || x.exId !== st.exId; })) setExtractStatus(st.exId, '완료');
     if (typeof loadHubBriefing === 'function') setTimeout(loadHubBriefing, 500);
   }).catch(function(err) { document.getElementById('loadingOverlay').style.display = 'none'; showToast('❌ ' + ((err && err.message) || err)); });
