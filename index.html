@@ -287,7 +287,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261209-1118';
+var APP_BUILD = '20261209-1126';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -8853,7 +8853,7 @@ showToast('❌ 주문서 분석 오류: ' + (err.message || err));
 <option value="all">전체 기간</option><option value="year">올해</option><option value="6m">최근 6개월</option><option value="3m">최근 3개월</option>
 </select>
 </div>
-<div id="dlvPastBar" style="display:none;"></div>
+<div id="dlvPastBar" style="display:block; margin:6px 0 10px; padding:10px 12px; background:#F0F9FF; border:1px solid #BAE6FD; border-radius:10px; font-size:13px; color:#0F172A; line-height:1.6;"></div>
 <div id="dlvList"></div>
 <div id="dlvDetail" style="display:none;"></div>
 </div>
@@ -14183,11 +14183,11 @@ var c = (dlvPast && dlvPast.counts) || {};
 var read = (c['정상'] || 0) + (c['합계보정'] || 0) + (c['확인필요'] || 0) + (c['읽기실패'] || 0) + (c['중복'] || 0);
 var probs = (dlvPast && dlvPast.list || []).filter(function(x) { return x.status === '확인필요' || x.status === '읽기실패'; });
 bar.innerHTML = (msg ? '<b>' + msg + '</b><br>' : '') +
-'📂 예전 거래명세서(PDF): ' + (read ? '읽음 ' + read + '건 (반영 ' + ((c['정상'] || 0) + (c['합계보정'] || 0) + (c['확인필요'] || 0)) + (c['합계보정'] ? ' · 문서 합계로 넣음 ' + c['합계보정'] : '') + ' · 중복 ' + (c['중복'] || 0) + (probs.length ? ' · <a href="#" onclick="togglePastProblems_(); return false;" style="color:#B45309; font-weight:900;">확인 필요 ' + probs.length + '</a>' : '') + ')' : '아직 안 읽었어요') +
-' <button type="button" onclick="runPastImport_()" id="btnPastImport" style="margin-left:4px; height:28px; padding:0 10px; border-radius:6px; border:1px solid #1F5FD6; background:#fff; color:#1F5FD6; font-weight:900; cursor:pointer;">' + (read ? '🔄 새 PDF 읽기' : '📥 예전 PDF 읽기') + '</button>' +
+'📂 드라이브 거래명세서(PDF·엑셀): ' + (read ? '읽음 ' + read + '건 (반영 ' + ((c['정상'] || 0) + (c['합계보정'] || 0) + (c['확인필요'] || 0)) + (c['합계보정'] ? ' · 문서 합계로 넣음 ' + c['합계보정'] : '') + ' · 중복 ' + (c['중복'] || 0) + (probs.length ? ' · <a href="#" onclick="togglePastProblems_(); return false;" style="color:#B45309; font-weight:900;">확인 필요 ' + probs.length + '</a>' : '') + ')' : '아직 안 읽었어요') +
+' <button type="button" onclick="runPastImport_()" id="btnPastImport" style="margin-left:4px; height:28px; padding:0 10px; border-radius:6px; border:1px solid #1F5FD6; background:#fff; color:#1F5FD6; font-weight:900; cursor:pointer;">' + (read ? '🔄 새 명세서 읽기' : '📥 예전 명세서 읽기') + '</button>' +
 '<div id="dlvPastProblems" style="display:none; margin-top:6px;">' + probs.map(function(x) {
 return '<div style="padding:3px 0; border-top:1px dashed #BAE6FD;">⚠️ <a href="https://drive.google.com/file/d/' + x.fileId + '/view" target="_blank">' + dlvEsc_(x.name) + '</a><br><small style="color:#64748B;">' + dlvEsc_(x.status + ' · ' + x.memo) + '</small></div>';
-}).join('') + (probs.length ? '<button type="button" onclick="runPastImport_(true)" style="margin-top:4px; height:28px; padding:0 10px; border-radius:6px; border:1px solid #B45309; background:#fff; color:#B45309; font-weight:800; cursor:pointer;">확인 필요한 것만 다시 읽기</button>' : '') + '</div>';
+}).join('') + (probs.length ? '<button type="button" onclick="runPastImport_(true)" style="margin-top:4px; height:28px; padding:0 10px; border-radius:6px; border:1px solid #B45309; background:#fff; color:#B45309; font-weight:800; cursor:pointer;">못 읽은 것 다시 읽기 (AI)</button>' : '') + '</div>';
 }
 function togglePastProblems_() { var d = document.getElementById('dlvPastProblems'); if (d) d.style.display = d.style.display === 'none' ? 'block' : 'none'; }
 var dlvPastLeft_ = null;
