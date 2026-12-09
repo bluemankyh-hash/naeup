@@ -287,7 +287,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261209-1059';
+var APP_BUILD = '20261209-1101';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -5787,6 +5787,12 @@ const tr = noteElem.closest('tr');
 if (!tr) return;
 // 사용자가 비고란을 직접 수정한 경우 자동 표기 태그 해제 후 해당 행 즉시 재계산
 tr.dataset.autoSpecNote = '';
+// 비고가 규격(하수1-4·상수·T자관 주관/종관·악단관 등)에 관한 글일 때만 품명·단가를 다시 계산.
+// '참고', '확인 필요' 같은 일반 메모는 품명·단가를 건드리지 않음 (예전엔 메모만 써도 품명이 바뀌고 단가가 0이 됐음)
+var SPEC_RE = /하\s*수|상\s*수|T\s*자|티\s*자|주\s*관|종\s*관|악\s*단|악\s*이\s*음|[123]\s*F\b|지\s*관|[DdØø∅Φφ]\s*\d{3}/i;
+var nowV = noteElem.value || '', wasSpec = tr.dataset.noteWasSpec === '1', isSpec = SPEC_RE.test(nowV);
+tr.dataset.noteWasSpec = isSpec ? '1' : '';
+if (!isSpec && !wasSpec) return;
 const nameInput = tr.querySelector('.item-name-input');
 if (nameInput && nameInput.value.trim()) {
 filterItemListDropdown(nameInput, true);
@@ -6661,12 +6667,12 @@ inputElem.value = fullStdName;
 currentTr.dataset.autoFormattedName = fullStdName;
 const matchedItem = currentDB.find(it => (it.name.includes(dbLookupPrefix) || it.name.includes(displayPrefix)) && diaRegexP.test(it.name) && it.name.includes(plainSpec.pipeType));
 if (matchedItem) {
-const baseCeilP = Math.ceil(Number(matchedItem.basePrice || 0) / 100) * 100;
+const baseCeilP = Number(matchedItem.basePrice || 0);   // 기준가는 그대로, 율 곱한 뒤 한 번만 100원 올림
 const finalUnitP = Math.ceil((baseCeilP * (currentRate / 100)) / 100) * 100;
 applyManholeCalculation(currentTr, {
 basePrice: baseCeilP,
 unitPrice: finalUnitP,
-calcDesc: `[단가표 기준 자동 연동 - ${fullStdName}]\n• 단가표 기준가: ${Number(matchedItem.basePrice).toLocaleString()}원\n• 100원 올림 기준가: ${baseCeilP.toLocaleString()}원\n• 요율(${currentRate}%) 적용 단가: ${finalUnitP.toLocaleString()}원`
+calcDesc: `[단가표 기준 자동 연동 - ${fullStdName}]\n• 단가표 기준가: ${Number(matchedItem.basePrice).toLocaleString()}원\n• 기준가(올림 전): ${baseCeilP.toLocaleString()}원\n• 요율(${currentRate}%) 적용 단가: ${finalUnitP.toLocaleString()}원`
 }, isSilent);
 dropdown.style.display = 'none';
 return;
@@ -6683,14 +6689,14 @@ if (mfr === 'coatingkorea') {
     if (unitInputP && !unitInputP.value.trim()) unitInputP.value = pfp.item.unit || 'EA';
     const qtyInputP = currentTr.querySelector('.item-qty');
     if (qtyInputP && !qtyInputP.value.trim()) qtyInputP.value = '1';
-    const baseCeilP = Math.ceil(Number(pfp.item.basePrice || 0) / 100) * 100;
+    const baseCeilP = Number(pfp.item.basePrice || 0);
     const existingP = parseFloat((currentTr.querySelector('.item-price') ? currentTr.querySelector('.item-price').value : '').replace(/[^\d.-]/g, '')) || 0;
     const keepP = Boolean(isSilent && currentTr.dataset.hasParsedPrice === 'true' && existingP > 0);
     const finalP = keepP ? existingP : (Math.ceil((baseCeilP * (currentRate / 100)) / 100) * 100);
     applyManholeCalculation(currentTr, {
       basePrice: keepP ? existingP : baseCeilP,
       unitPrice: finalP,
-      calcDesc: `[코팅코리아 단가표 · 본사 품목 이름]\n• 표시 품명: ${pfp.name}\n• 단가표 품명: ${pfp.item.name}\n• 단가표 기준가: ${Number(pfp.item.basePrice).toLocaleString()}원\n• 100원 올림 기준가: ${baseCeilP.toLocaleString()}원` + (keepP ? `\n• 문서 명시 단가 사용: ${existingP.toLocaleString()}원` : `\n• 요율(${currentRate}%) 적용 단가: ${finalP.toLocaleString()}원`)
+      calcDesc: `[코팅코리아 단가표 · 본사 품목 이름]\n• 표시 품명: ${pfp.name}\n• 단가표 품명: ${pfp.item.name}\n• 단가표 기준가: ${Number(pfp.item.basePrice).toLocaleString()}원\n• 기준가(올림 전): ${baseCeilP.toLocaleString()}원` + (keepP ? `\n• 문서 명시 단가 사용: ${existingP.toLocaleString()}원` : `\n• 요율(${currentRate}%) 적용 단가: ${finalP.toLocaleString()}원`)
     }, isSilent);
     dropdown.style.display = 'none';
     return;
@@ -6710,7 +6716,7 @@ const unitInputEx = currentTr.querySelector('input.text-center');
 if (unitInputEx && (!unitInputEx.value.trim() || isStraightPipe_(exactCatalogItem.name))) unitInputEx.value = pipeUnit_(exactCatalogItem.name, exactCatalogItem.unit);
 const qtyInputEx = currentTr.querySelector('.item-qty');
 if (qtyInputEx && !qtyInputEx.value.trim()) qtyInputEx.value = '1';
-const baseCeilEx = Math.ceil(Number(exactCatalogItem.basePrice || 0) / 100) * 100;
+const baseCeilEx = Number(exactCatalogItem.basePrice || 0);
 const existingPriceNum = parseFloat((currentTr.querySelector('.item-price') ? currentTr.querySelector('.item-price').value : '').replace(/[^\d.-]/g, '')) || 0;
 const keepParsedPrice = Boolean(isSilent && currentTr.dataset.hasParsedPrice === 'true' && existingPriceNum > 0);
 const finalUnitEx = keepParsedPrice ? existingPriceNum : (Math.ceil((baseCeilEx * (currentRate / 100)) / 100) * 100);
@@ -6719,7 +6725,7 @@ basePrice: keepParsedPrice ? existingPriceNum : baseCeilEx,
 unitPrice: finalUnitEx,
 calcDesc: keepParsedPrice
 ? `[주문서/견적서 명시 단가 적용]\n• 품명: ${exactCatalogItem.name}\n• 문서 명시 단가: ${existingPriceNum.toLocaleString()}원 (단가표 기준가: ${Number(exactCatalogItem.basePrice).toLocaleString()}원)`
-: `[단가표 표준 품목 기준가 적용]\n• 품명: ${exactCatalogItem.name}\n• 단가표 기준가: ${Number(exactCatalogItem.basePrice).toLocaleString()}원\n• 100원 올림 기준가: ${baseCeilEx.toLocaleString()}원\n• 요율(${currentRate}%) 적용 단가: ${finalUnitEx.toLocaleString()}원`
+: `[단가표 표준 품목 기준가 적용]\n• 품명: ${exactCatalogItem.name}\n• 단가표 기준가: ${Number(exactCatalogItem.basePrice).toLocaleString()}원\n• 기준가(올림 전): ${baseCeilEx.toLocaleString()}원\n• 요율(${currentRate}%) 적용 단가: ${finalUnitEx.toLocaleString()}원`
 }, isSilent);
 dropdown.style.display = 'none';
 return;
@@ -6945,9 +6951,9 @@ e.stopPropagation();
 inputElem.value = (mfr === 'coatingkorea' && pfpKey_(item.name)) ? pfpHqName_(pfpKey_(item.name)) : item.name;
 const tr = inputElem.closest('tr');
 tr.querySelector('input.text-center').value = pipeUnit_(item.name, item.unit);
-const baseCeil = Math.ceil(Number(item.basePrice || 0) / 100) * 100;
+const baseCeil = Number(item.basePrice || 0);
 tr.dataset.basePrice = baseCeil;
-tr.dataset.calcDesc = `단가표 기준가: ${Number(item.basePrice).toLocaleString()}원 (100원 올림 기준가: ${baseCeil.toLocaleString()}원)`;
+tr.dataset.calcDesc = `단가표 기준가: ${Number(item.basePrice).toLocaleString()}원 (기준가(올림 전): ${baseCeil.toLocaleString()}원)`;
 const ratePercent = parseFloat(document.getElementById('docRateInput').value) || 100;
 const applied = Math.ceil((baseCeil * (ratePercent / 100)) / 100) * 100;
 tr.querySelector('.item-price').value = applied.toLocaleString();
