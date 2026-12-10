@@ -116,6 +116,15 @@ h1{margin:0;font-size:24px;font-weight:800;letter-spacing:-.4px}
 .lblr span{font-size:13px;font-weight:800;color:var(--sub)}
 .rate{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:800;color:var(--sub)}
 .rate input{width:72px;height:40px;padding:0 8px;border:1px solid #D5D8DD;border-radius:10px;font-size:16px;text-align:right;font-weight:800;color:var(--ink)}
+.p4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.p4 button{height:46px;border:1px solid #D5D8DD;border-radius:10px;background:#fff;font-size:13.5px;font-weight:700;white-space:nowrap;padding:0 2px}
+.exrow{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid #F0F1F3}
+.exrow input{width:22px;height:22px;margin-top:2px;flex:0 0 auto;accent-color:var(--c)}
+.exrow div{flex:1;min-width:0;font-size:14.5px;line-height:1.45;word-break:keep-all}
+.exrow small{display:block;color:var(--sub);font-size:12.5px}
+.seg3{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:#EEF0F2;border-radius:12px;padding:4px;margin:10px 0}
+.seg3 button{min-height:42px;border:0;border-radius:9px;background:transparent;font-size:13px;font-weight:800;color:var(--sub);line-height:1.25}
+.seg3 button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
 .add{width:100%;height:48px;border:1.5px dashed #B8BEC6;border-radius:14px;background:transparent;font-size:15px;font-weight:800;color:var(--sub)}
 .tot{background:#fff;border-radius:16px;padding:12px 14px;margin-top:12px}
 .tot div{display:flex;justify-content:space-between;padding:4px 0;font-size:15px}
@@ -216,6 +225,14 @@ h1{margin:0;font-size:24px;font-weight:800;letter-spacing:-.4px}
   <div class="btns"><button type="button" class="btn del" id="shDel">삭제</button><button type="button" class="btn" id="shSave">저장</button></div>
 </div></div>
 <datalist id="bizNames"></datalist>
+<input type="file" id="fileAny" accept="image/*,.pdf,.xls,.xlsx,.csv,.doc,.docx,.hwp,.hwpx,.txt" hidden>
+<div class="sheet" id="exSheet"><div class="in">
+  <div class="hd"><b id="exTitle"></b><button type="button" id="exX">닫기</button></div>
+  <div id="exInfo" style="font-size:13.5px;color:var(--sub);margin-bottom:4px"></div>
+  <div class="seg3" id="exMode"><button type="button" data-m="mix">단가표 우선<br>없으면 파일</button><button type="button" data-m="table">단가표 × 율</button><button type="button" data-m="file">파일 단가<br>그대로</button></div>
+  <div id="exList"></div>
+  <button type="button" class="btn" id="exGo" style="margin-top:12px">서류에 넣기</button>
+</div></div>
 
 <!-- 서류작성: 목록 -->
 <div class="v" id="vDocs">
@@ -236,6 +253,8 @@ h1{margin:0;font-size:24px;font-weight:800;letter-spacing:-.4px}
     <div class="pick"><input id="edPerson" placeholder="담당자" autocomplete="off"><div class="sug" id="edPersonSug"></div></div>
     <div class="chips" id="edPeople"></div>
     <div class="row2" style="margin-top:12px"><label class="f"><span>현장명</span><input id="edSite"></label><label class="f"><span>작성일</span><input id="edDate" type="date"></label></div>
+    <div class="lbl">파일에서 품목 읽기</div>
+    <div class="p4" id="exBtns"><button type="button" data-x="cam">촬영</button><button type="button" data-x="paste">사진 붙여넣기</button><button type="button" data-x="album">사진첩</button><button type="button" data-x="file">파일</button></div>
     <div class="lblr"><span>품목</span><label class="rate">율 <input id="edRate" inputmode="decimal" value="100"> %</label></div>
     <div id="edItems"></div>
     <button type="button" class="add" id="edAdd">＋ 품목 추가</button>
@@ -344,7 +363,7 @@ function photoButtons() {
   });
   ['fileCam', 'fileAlbum'].forEach(function (id) { $(id).onchange = function () { var f = this.files && this.files[0]; if (f) gotPhoto(f); }; });
   document.addEventListener('paste', function (e) {
-    if (!photoTarget || !($('vSetup').classList.contains('on') || $('vBook').classList.contains('on'))) return;
+    if (!photoTarget || !($('vSetup').classList.contains('on') || $('vBook').classList.contains('on') || $('vDoc').classList.contains('on'))) return;
     var it = [].find.call((e.clipboardData && e.clipboardData.items) || [], function (x) { return /^image\//.test(x.type); });
     if (it) { e.preventDefault(); gotPhoto(it.getAsFile()); }
   });
@@ -368,7 +387,7 @@ function loadImg(file) {
   });
 }
 function gotPhoto(file) {
-  if (photoTarget === 'biz') readBiz(file); else if (photoTarget === 'seal') makeSeal(file); else if (photoTarget === 'book') bookPhoto(file);
+  if (photoTarget === 'biz') readBiz(file); else if (photoTarget === 'seal') makeSeal(file); else if (photoTarget === 'book') bookPhoto(file); else if (photoTarget === 'ex') exFile(file);
 }
 
 /* ===== 사업자등록증 → 칸 채우기 ===== */
@@ -686,6 +705,125 @@ $('edItems').onclick = function (e) {
 $('edAdd').onclick = function () { DC.cur.items.push(newItem()); renderItems(); var l = $('edItems').lastElementChild; if (l) l.querySelector('input').focus(); };
 $('edSave').onclick = saveDoc; $('edDel').onclick = delDoc;
 $('edRate').oninput = reRate;
+
+/* ===== 파일에서 품목 읽기: 사진 · PDF · 엑셀 · 워드 · 한글 · 복사한 글 / 맨홀 주문서는 맨홀마다 한 줄 ===== */
+var EX = { data: null, mode: 'mix' };
+try { EX.mode = ls('sp_exmode_v1') || 'mix'; } catch (e) {}
+$('exBtns').onclick = function (e) {
+  var b = e.target.closest('[data-x]'); if (!b) return;
+  photoTarget = 'ex';
+  if (b.dataset.x === 'cam') { $('fileCam').value = ''; $('fileCam').click(); }
+  else if (b.dataset.x === 'album') { $('fileAlbum').value = ''; $('fileAlbum').click(); }
+  else if (b.dataset.x === 'file') { $('fileAny').value = ''; $('fileAny').click(); }
+  else exPaste();
+};
+$('fileAny').onchange = function () { var f = this.files && this.files[0]; if (f) exFile(f); };
+function exPaste() {
+  var cb = navigator.clipboard;
+  if (!cb) { toast('복사한 사진이나 글이 없어요'); return; }
+  var viaText = function () { if (!cb.readText) { toast('복사한 사진이나 글이 없어요'); return; } cb.readText().then(function (t) { if (t && t.trim()) exSend({ text: t }); else toast('복사한 사진이나 글이 없어요'); }).catch(function () { toast('복사한 사진이나 글이 없어요'); }); };
+  if (!cb.read) { viaText(); return; }
+  cb.read().then(function (items) {
+    for (var i = 0; i < items.length; i++) { var ty = items[i].types.find(function (t) { return /^image\//.test(t); }); if (ty) return items[i].getType(ty).then(exFile); }
+    for (var k = 0; k < items.length; k++) if (items[k].types.indexOf('text/plain') >= 0) return items[k].getType('text/plain').then(function (bl) { return bl.text(); }).then(function (t) { if (t.trim()) exSend({ text: t }); else toast('복사한 사진이나 글이 없어요'); });
+    toast('복사한 사진이나 글이 없어요');
+  }).catch(viaText);
+}
+function exFile(file) {
+  if (/^image\//.test(file.type)) {
+    busy(true);
+    loadImg(file).then(function (im) {
+      var s2 = Math.min(1, 2200 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+      c.width = Math.round(im.width * s2); c.height = Math.round(im.height * s2); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      exSend({ b64: c.toDataURL('image/jpeg', 0.88).split(',')[1], mime: 'image/jpeg', name: 'photo.jpg' });
+    }).catch(fail);
+    return;
+  }
+  if (file.size > 15 * 1024 * 1024) { toast('파일이 너무 커요 (15MB까지)'); return; }
+  var rd = new FileReader();
+  rd.onload = function () { exSend({ b64: String(rd.result).split(',')[1], mime: file.type || '', name: file.name }); };
+  rd.onerror = function () { toast('파일을 읽지 못했어요'); };
+  busy(true); rd.readAsDataURL(file);
+}
+function exSend(p) {
+  busy(true);
+  run('spExtract', p).then(function (r) {
+    busy(false);
+    if (!r || !r.success) { toast('⚠️ ' + ((r && r.error) || '읽지 못했어요')); return; }
+    EX.data = r.data; exOpen();
+  }).catch(fail);
+}
+var KINDS = [[/복합관|직관/, '유리섬유복합관'], [/연결구|이음관|커플링|칼라|칼러/, '유리섬유연결구'], [/곡관|엘보|벤드/, '유리섬유곡관'], [/T자관|티관|\bT\b/i, 'T자관'], [/지수단관/, '지수단관'], [/새들/, '새들분기관'], [/추진관/, 'GRP추진관'], [/STS\s*밴드|밴드/i, 'STS밴드'], [/슬라브|슬래브/, '상부슬라브'], [/고무링/, '수밀고무링'], [/사다리/, '사다리'], [/높이조절/, '높이조절용단관'], [/지관추가/, '지관추가']];
+function exMatch(name, spec) {
+  var s2 = (String(name || '') + ' ' + String(spec || '')).replace(/\s+/g, '');
+  if (/맨홀/.test(s2) && !/지관|슬라브|사다리|고무링|단관/.test(s2)) return null;
+  var kind = null; for (var i = 0; i < KINDS.length; i++) if (KINDS[i][0].test(s2)) { kind = KINDS[i][1]; break; }
+  if (!kind) return null;
+  var dm = s2.match(/(?:D|Φ|ø|φ)(\d{2,4})/i) || s2.match(/(?:^|\D)(\d{3,4})(?:mm|㎜)?(?:\D|$)/);
+  var dia = dm ? +dm[1] : 0;
+  var cls = (s2.match(/(하수|상수)(\d-\d)/) || [])[0] || (/상수/.test(s2) ? '상수1-2' : '하수1-4');
+  var ang = (s2.match(/(11\.25|22\.5|45|90)(?:°|도|')/) || [])[1];
+  var hits = PR.list.filter(function (r) {
+    var n = r[0].replace(/\s+/g, '');
+    if (n.indexOf(kind) < 0) return false;
+    if (dia && !dRe(dia).test(n)) return false;
+    if (/유리섬유(복합관|연결구|곡관)|T자관|지수단관/.test(kind) && n.indexOf(cls) < 0) return false;
+    if (kind === '유리섬유곡관' && ang && n.indexOf(ang + "'") < 0) return false;
+    if (kind === 'T자관') return n.indexOf('(주관)') >= 0;
+    return true;
+  });
+  return hits.length ? hits[0] : null;
+}
+function exRows() {
+  var d = EX.data || {}, rows = [];
+  (d.blocks || []).forEach(function (b) {
+    var h = Math.round(Number(b.heightMm) || 0); if (h > 0 && h < 50) h = Math.round(h * 1000);
+    var dias = [b.outDia].concat(b.inDias || []).map(Number).filter(function (x) { return x > 0; });
+    rows.push({ name: '맨홀(' + b.innerDia + '*' + dias.join('*') + (h ? '*H' + h : '') + ')', unit: 'EA', qty: 1, price: 0, note: b.mhNo || '', mh: true });
+  });
+  (d.items || []).forEach(function (x) {
+    rows.push({ name: [x.name, x.spec].filter(Boolean).join(' '), rawName: x.name, spec: x.spec, unit: x.unit || '', qty: Number(x.qty) || 0, price: Number(x.price) || 0, note: x.note || '', mh: /맨홀/.test(x.name) && /\d+\s*\*\s*\d+/.test(String(x.name) + String(x.spec)) });
+  });
+  return rows;
+}
+function exOpen() {
+  var d = EX.data, rows = exRows();
+  $('exTitle').textContent = (rows.every(function (r) { return r.mh; }) ? '맨홀 ' : '품목 ') + rows.length + '개';
+  $('exInfo').textContent = [d.issuer || d.recipient, d.project].filter(Boolean).join(' · ');
+  [].forEach.call($('exMode').children, function (b) { b.classList.toggle('on', b.dataset.m === EX.mode); });
+  $('exList').innerHTML = rows.map(function (r, i) {
+    return '<label class="exrow"><input type="checkbox" data-r="' + i + '" checked><div>' + esc(r.name) + '<small>' + esc([r.qty ? qtyText(r.qty) + ' ' + (r.unit || '') : '', r.price ? won(r.price) + '원' : '', r.note].filter(Boolean).join(' · ')) + '</small></div></label>';
+  }).join('');
+  $('exSheet').classList.add('on');
+}
+$('exMode').onclick = function (e) { var b = e.target.closest('[data-m]'); if (!b) return; EX.mode = b.dataset.m; ls('sp_exmode_v1', EX.mode); [].forEach.call($('exMode').children, function (x) { x.classList.toggle('on', x === b); }); };
+$('exX').onclick = function () { $('exSheet').classList.remove('on'); };
+$('exGo').onclick = function () {
+  var rows = exRows(), d = EX.data || {}, mode = EX.mode, mhIdx = [];
+  var pick = [].filter.call($('exList').querySelectorAll('[data-r]'), function (c) { return c.checked; }).map(function (c) { return rows[+c.dataset.r]; });
+  if (!pick.length) { toast('넣을 품목을 골라 주세요'); return; }
+  readForm();
+  if (!DC.cur.company) {
+    var mine = nk(ME.profile['상호']), cand = [d.issuer, d.recipient].filter(function (x) { return x && nk(x) !== mine; })[0] || '';
+    var hit = BK.biz.find(function (b) { var k = nk(b['상호']); return k && cand && (k === nk(cand) || nk(cand).indexOf(k) >= 0 || k.indexOf(nk(cand)) >= 0); });
+    if (hit) pickComp(hit['상호']); else if (cand) $('edComp').value = cand;
+  }
+  if (!$('edSite').value.trim() && d.project) $('edSite').value = d.project;
+  DC.cur.items = DC.cur.items.filter(function (it) { return String(it.name).trim(); });
+  pick.forEach(function (r) {
+    var it = { name: r.name, unit: r.unit || 'EA', qty: r.qty || 1, price: '', note: r.note, base: 0, calc: '' };
+    var m = (mode !== 'file' && !r.mh) ? exMatch(r.rawName || r.name, r.spec) : null;
+    if (m) { it.name = m[0]; it.unit = r.unit || m[1]; it.base = m[2]; it.calc = '[단가표 기준]\n• 파일 품명: ' + r.name + '\n• ' + m[0] + '\n• 기준가: ' + won(m[2]) + '원\n'; }
+    else if (mode !== 'table' && r.price) it.price = r.price;
+    DC.cur.items.push(it);
+    if (r.mh && !(mode === 'file' && r.price)) mhIdx.push(DC.cur.items.length - 1);
+  });
+  readForm(); renderItems(); reRate();
+  mhIdx.forEach(function (i) { specCalc(i); });
+  $('exSheet').classList.remove('on');
+  var none = DC.cur.items.filter(function (it) { return !num(it.price); }).length;
+  toast('✅ ' + pick.length + '개를 넣었어요' + (none ? ' · 단가 없는 품목 ' + none + '개' : ''));
+};
 
 /* ===== 단가표 (물가정보) · 거래처별 율 · 맨홀 규격 자동 계산 ===== */
 var PR = { list: [], rates: {} };
