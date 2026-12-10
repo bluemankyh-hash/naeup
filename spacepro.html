@@ -779,7 +779,7 @@ function exRows() {
   (d.blocks || []).forEach(function (b) {
     var h = Math.round(Number(b.heightMm) || 0); if (h > 0 && h < 50) h = Math.round(h * 1000);
     var dias = [b.outDia].concat(b.inDias || []).map(Number).filter(function (x) { return x > 0; });
-    rows.push({ name: '맨홀(' + b.innerDia + '*' + dias.join('*') + (h ? '*H' + h : '') + ')', unit: 'EA', qty: 1, price: 0, note: b.mhNo || '', mh: true });
+    rows.push({ name: '맨홀(' + b.innerDia + '*' + dias.join('*') + (h ? '*H' + h : '') + ')' + (b.bugwan ? 'B' : 'C'), unit: 'EA', qty: 1, price: 0, note: b.mhNo || '', mh: true });
   });
   (d.items || []).forEach(function (x) {
     rows.push({ name: [x.name, x.spec].filter(Boolean).join(' '), rawName: x.name, spec: x.spec, unit: x.unit || '', qty: Number(x.qty) || 0, price: Number(x.price) || 0, note: x.note || '', mh: /맨홀/.test(x.name) && /\d+\s*\*\s*\d+/.test(String(x.name) + String(x.spec)) });
