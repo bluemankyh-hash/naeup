@@ -37,6 +37,11 @@ a{color:inherit}
 .btn.ic{width:44px;padding:0;font-size:20px}
 .meta{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;margin-top:4px}
 .meta details{display:inline}
+.doc{display:inline-block;font-size:13px;font-weight:700;color:#1D4ED8;background:#EAF0FE;border-radius:8px;padding:3px 10px;text-decoration:none}
+.reasons{display:flex;flex-wrap:wrap;gap:6px;width:100%}
+.rchip{appearance:none;border:1px solid #D5D8DD;background:#fff;border-radius:999px;height:38px;padding:0 12px;font:inherit;font-size:13px;cursor:pointer}
+.rchip[aria-pressed="true"]{background:#1D4ED8;border-color:#1D4ED8;color:#fff}
+.act input.rtxt{flex:1;min-width:0;font:inherit;font-size:16px;height:44px;border:1px solid #D5D8DD;border-radius:12px;padding:0 10px}
 .search input{flex:1;min-width:0;font:inherit;font-size:16px;height:44px;padding:0 12px;border:1px solid #D5D8DD;border-radius:12px;background:#fff}
 .row{display:flex;gap:6px;align-items:center;overflow-x:auto;padding-bottom:2px;-webkit-overflow-scrolling:touch}
 .lab{flex:none;color:#6B7079;font-size:12px;min-width:28px}
@@ -224,9 +229,9 @@ function api(path, opt, retried) {
 
 /* ===== 시트 탭 ===== */
 var TABS = {
-  sangsu: '상수_입찰공고!A1:J', hasu: '하수_입찰공고!A1:J', big50: '추진관_예상공사_50억이상!A1:J', big10: '추진관_예상용역_10억이상!A1:J',
-  prespec: '사전규격!A1:J', bidres: '개찰결과!A1:J', envcorp: '환경공단_도시침수!A1:J', material: '관급자재_계약!A1:I',
-  ended: '사업종료!A1:K', fixes: '분류수정!A1:E', contacts: '업체연락처!A1:J'
+  sangsu: '상수_입찰공고!A1:Z', hasu: '하수_입찰공고!A1:Z', big50: '추진관_예상공사_50억이상!A1:Z', big10: '추진관_예상용역_10억이상!A1:Z',
+  prespec: '사전규격!A1:Z', bidres: '개찰결과!A1:Z', envcorp: '환경공단_도시침수!A1:Z', material: '관급자재_계약!A1:Z',
+  ended: '사업종료!A1:K', fixes: '분류수정!A1:F', contacts: '업체연락처!A1:J'
 };
 function toRows(values) {
   var v = Array.isArray(values) ? values : [];
@@ -336,10 +341,11 @@ function calcItems(R) {
       개찰일 = N.ymd(N.date(res['개찰일시']));
     } else if (o.낙찰) 개찰일 = N.ymd(dl);
     out.set(n, { 공고번호: n, 사업명: o.사업명, 수요기관: o.수요기관, 지역: region, 분야: 분야, 종류: o.종류 || '공사', 단계: 단계, 비고: 비고,
-      마감: N.ymdhm(dl), 남은일: days, 금액억: o.금액억 != null ? o.금액억 : 낙찰금액억, 링크: o.링크 || '', 업체: 업체, 낙찰률: 낙찰률, 낙찰금액억: 낙찰금액억, 개찰일: 개찰일, 제외사유: 제외사유 });
+      마감: N.ymdhm(dl), 남은일: days, 금액억: o.금액억 != null ? o.금액억 : 낙찰금액억, 링크: o.링크 || '', 업체: 업체, 낙찰률: 낙찰률, 낙찰금액억: 낙찰금액억, 개찰일: 개찰일, 제외사유: 제외사유, 내역서: o.내역서 || '' });
   }
+  var docOf = function (r) { var u = String(r['내역서링크'] || '').trim(); if (!/^https?:\/\//i.test(u)) u = String(r['내역서'] || '').trim(); return /^https?:\/\//i.test(u) ? u : ''; };
   var kindOf = function (s) { return /용역/.test(s || '') ? '용역' : (/자재|구매/.test(s || '') ? '자재' : (/공사/.test(s || '') ? '공사' : '')); };
-  var bidRow = function (r, extra) { return Object.assign({ 사업명: r['공고명'] || '', 수요기관: r['수요기관'] || '', 분야: String(r['분야'] || '').trim(), 종류: kindOf(r['구분']) || '공사', 마감: r['마감일시'], 금액억: N.amt(r['추정가격/예산(억원)']), 링크: r['상세/규격링크'] || '' }, extra); };
+  var bidRow = function (r, extra) { return Object.assign({ 사업명: r['공고명'] || '', 수요기관: r['수요기관'] || '', 분야: String(r['분야'] || '').trim(), 종류: kindOf(r['구분']) || '공사', 마감: r['마감일시'], 금액억: N.amt(r['추정가격/예산(억원)']), 링크: r['상세/규격링크'] || '', 내역서: docOf(r) }, extra); };
   R.big50.forEach(function (r) { add(no(r), bidRow(r, {})); });
   R.big10.forEach(function (r) { add(no(r), { 사업명: r['공고명'] || '', 수요기관: r['수요기관'] || '', 종류: '용역', 마감: r['마감일'], 금액억: N.amt(r['추정가격(원)']), 링크: r['링크'] || '' }); });
   R.prespec.forEach(function (r) { add(no(r), bidRow(r, { 사전규격: true, 종류: kindOf(r['구분']) || '용역' })); });
@@ -348,15 +354,15 @@ function calcItems(R) {
   R.material.forEach(function (r) {
     var s = String(r['수요기관'] || '');
     add(no(r), { 사업명: r['공고명(자재명)'] || '', 수요기관: s.indexOf('^') >= 0 ? (s.replace(/^\[|\]$/g, '').split('^')[2] || '').trim() : s,
-      종류: '자재', 마감: r['공고/개찰일시'], 금액억: N.amt(r['계약·낙찰금액(억원)']), 링크: r['상세링크'] || '',
+      종류: '자재', 마감: r['공고/개찰일시'], 금액억: N.amt(r['계약·낙찰금액(억원)']), 링크: r['상세링크'] || '', 내역서: docOf(r),
       낙찰: /낙찰|계약/.test(r['진행상태'] || ''), 업체: String(r['계약·낙찰업체'] || '').replace(/^\[\d*$/, '').trim() });
   });
   R.envcorp.forEach(function (r) {
     add(no(r), { 사업명: r['공고명'] || '', 수요기관: r['본부·수요기관'] || '', 종류: kindOf((r['구분'] || '') + (r['단계'] || '')) || '공사',
       사전규격: /사전규격/.test(r['단계'] || ''), 마감: r['마감일시/낙찰업체'] && N.date(r['마감일시/낙찰업체']) ? r['마감일시/낙찰업체'] : r['공고/개찰일시'],
-      금액억: N.amt(r['추정·낙찰금액(억원)']), 링크: r['상세링크'] || '' });
+      금액억: N.amt(r['추정·낙찰금액(억원)']), 링크: r['상세링크'] || '', 내역서: docOf(r) });
   });
-  R.bidres.forEach(function (r) { add(no(r), { 사업명: r['공고명'] || '', 수요기관: r['수요기관'] || '', 분야: String(r['분야'] || '').trim(), 종류: kindOf(r['구분']) || '공사', 마감: r['개찰일시'] }); });
+  R.bidres.forEach(function (r) { add(no(r), { 사업명: r['공고명'] || '', 수요기관: r['수요기관'] || '', 분야: String(r['분야'] || '').trim(), 종류: kindOf(r['구분']) || '공사', 마감: r['개찰일시'], 내역서: docOf(r) }); });
   R.ended.filter(function (r) { return endMap.has(no(r)); }).forEach(function (r) { add(no(r), { 사업명: r['사업명'] || '', 수요기관: r['수요기관'] || '', 종류: '', 마감: r['당초일자'], 금액억: N.amt(r['금액(원)']), 링크: r['링크'] || '', 업체: r['낙찰/계약업체'] || '' }); });
   return Array.from(out.values());
 }
@@ -453,6 +459,7 @@ function calcProjects(items, fixes, contacts) {
       금액억: amts.length ? Math.max.apply(null, amts) : null, 링크: top.링크 || (list.filter(function (i) { return i.링크; })[0] || {}).링크 || '',
       남은일: 남은일, 열림: 열림, 경과일: 경과일, 할일: 할일, 할일유형: 할일유형, 제외사유: 제외사유, 수정: 수정, 종료사유: 종료사유, 공고: 공고,
       연락대상: 연락대상, 연락처: contactOf(연락대상),
+      내역서: (list.filter(function (i) { return i.종류 !== '용역' && i.내역서; })[0] || {}).내역서 || '',
       검색어: list.map(function (i) { return [i.사업명, i.수요기관, i.업체, i.공고번호].join(' '); }).join(' ').toLowerCase().replace(/\s+/g, '')
     });
   });
@@ -498,15 +505,17 @@ function projRow(p, withActions) {
   var a = N.el('div'); a.append(badge(p));
   var b = N.el('div');
   b.append(N.link(p.링크, p.사업명, 'ttl'));
-  b.append(N.el('span', 'sub', [p.분야, p.수요기관, p.종료사유].filter(Boolean).join(' · ')));
+  b.append(N.el('span', 'sub', [p.분야, p.수요기관].filter(Boolean).join(' · ')));
   var flow = [];
   if (p.설계사) flow.push('설계 ' + p.설계사);
   if (p.시공사) flow.push('시공 ' + p.시공사);
   if (p.자재상태) flow.push(p.자재업체 ? '자재 ' + p.자재업체 : p.자재상태);
   if ([p.설계사, p.시공사, p.자재업체].filter(Boolean).length >= 2) b.append(N.el('span', 'flow', flow.join(' → ')));
   if (p.할일 && !p.제외사유) b.append(N.el('span', 'todo', p.할일));
+  if (p.단계 === '종료사업' && p.종료사유) b.append(N.el('span', 'todo', p.종료사유));
   if (p.연락대상 && !p.제외사유) b.append(telLine(p));
   var meta = N.el('div', 'meta');
+  if (p.내역서) meta.append(N.link(p.내역서, '내역서', 'doc'));
   if (p.공고.length >= 2) {
     var det = N.el('details', 'more');
     det.append(N.el('summary', null, '공고 ' + p.공고.length));
@@ -561,12 +570,21 @@ function actions(p) {
   else {
     box.append(p.우리수주 ? twoTap('당사 계약 취소', function () { write(box, [fixRowOf(p, '당사취소')]); })
       : twoTap('당사 계약', function () { write(box, [fixRowOf(p, '당사계약')]); }));
-    var sel = N.el('select'); sel.setAttribute('aria-label', '종료 사유');
-    ['당사 수주', '타사 수주', '사업 취소·보류', '기타'].forEach(function (v) { sel.append(new Option(v, v)); });
-    sel.value = p.우리수주 ? '당사 수주' : (p.자재업체 ? '타사 수주' : '기타');
-    box.append(sel, twoTap('종료 승인', function () {
+    var reasons = N.el('div', 'reasons'), picked = '';
+    var txt = N.el('input', 'rtxt'); txt.type = 'text'; txt.placeholder = '종료 사유'; txt.hidden = true;
+    ['당사 수주', '타사 수주', '당사제품 설계 미반영', '타 관종(PC맨홀·주철관 등)', '비관로·소규모 공사', '사업 취소·보류', '직접 입력'].forEach(function (v) {
+      var c = N.el('button', 'rchip', v); c.type = 'button'; c.setAttribute('aria-pressed', 'false');
+      c.onclick = function () {
+        picked = v; reasons.querySelectorAll('.rchip').forEach(function (x) { x.setAttribute('aria-pressed', String(x === c)); });
+        txt.hidden = v !== '직접 입력'; if (!txt.hidden) txt.focus();
+      };
+      reasons.append(c);
+    });
+    box.append(reasons, txt, twoTap('종료', function () {
+      var why = picked === '직접 입력' ? txt.value.trim() : picked;
+      if (!why) { box.querySelector('.msg').textContent = '사유를 골라 주세요'; return; }
       var 원 = p.금액억 != null ? Math.round(p.금액억 * 1e8) : '';
-      write(box, [['사업종료!A1', [N.ymd(new Date()), p.대표공고번호, '대시보드', p.수요기관, p.사업명, p.자재업체 || p.시공사 || '', 원, '', sel.value, '대시보드에서 종료 승인', p.링크 || '']], fixRowOf(p, '종료', sel.value)]);
+      write(box, [['사업종료!A1', [N.ymd(new Date()), p.대표공고번호, '대시보드', p.수요기관, p.사업명, p.자재업체 || p.시공사 || '', 원, '', why, '대시보드에서 종료', p.링크 || '']], ['분류수정!A1', [p.대표공고번호, '종료', '', N.ymd(new Date()), p.사업명, why]]]);
     }, 'primary'));
   }
   box.append(N.el('span', 'msg'));
