@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="스페이스프로">
+<meta name="theme-color" content="#ffffff">
+<link rel="apple-touch-icon" href="spacepro-touch.png">
+<link rel="icon" href="spacepro-192.png">
+<link rel="manifest" href="manifest-spacepro.json">
+<title>스페이스프로</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" media="print" onload="this.media='all'">
+<style>
+:root{--c:#0F766E;--c2:#CCFBF1;--bg:#F4F5F7;--ink:#1A1C20;--sub:#6B7079;--line:#E3E5E8}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:'Pretendard','Noto Sans KR',system-ui,-apple-system,sans-serif;font-size:15px;-webkit-text-size-adjust:100%}
+button,input,textarea,select{font:inherit;color:inherit}
+.v{display:none;min-height:100vh;min-height:100dvh}
+.v.on{display:block}
+.center{display:none;align-items:center;justify-content:center;padding:24px 16px}
+.center.on{display:flex}
+.card{background:#fff;border-radius:18px;padding:18px 16px;box-shadow:0 1px 4px rgba(20,22,26,.05)}
+.box{width:100%;max-width:400px;text-align:center;padding:34px 22px 26px}
+.logo{width:64px;height:64px;margin:0 auto 14px;border-radius:18px;background:var(--c);color:#fff;font-size:30px;font-weight:900;display:flex;align-items:center;justify-content:center}
+h1{margin:0;font-size:24px;font-weight:800;letter-spacing:-.4px}
+.box p{margin:8px 0 22px;color:var(--sub);font-size:14.5px;line-height:1.6}
+.gbtn{width:100%;height:52px;border:1px solid #D5D8DD;border-radius:12px;background:#fff;font-size:16px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer}
+.btn{width:100%;height:50px;border:0;border-radius:12px;background:var(--c);color:#fff;font-size:16px;font-weight:800;cursor:pointer}
+.btn.gray{background:#EEF0F2;color:var(--ink)}
+.btn:disabled{opacity:.5}
+.msg{display:none;margin-top:12px;padding:10px 12px;border-radius:10px;background:#FDECEA;color:#A8322A;font-size:13.5px;text-align:left}
+.top{position:sticky;top:0;z-index:5;background:#fff;display:flex;align-items:center;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;border-bottom:1px solid var(--line)}
+.top h2{flex:1;margin:0;font-size:19px;font-weight:800;letter-spacing:-.3px}
+.ib{min-width:44px;height:44px;border:0;background:transparent;border-radius:12px;font-size:20px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.ib:active{background:#F1F3F5}
+.wrap{max-width:620px;margin:0 auto;padding:14px 14px calc(96px + env(safe-area-inset-bottom))}
+.sum{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.sum .card{padding:14px}
+.sum small{display:block;color:var(--sub);font-size:13px;font-weight:700}
+.sum b{display:block;margin-top:6px;font-size:20px;font-weight:900;letter-spacing:-.3px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{height:96px;border:0;border-radius:18px;background:#fff;box-shadow:0 1px 4px rgba(20,22,26,.05);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:16px;font-weight:800;cursor:pointer}
+.tile i{font-style:normal;font-size:28px}
+.tile:active{background:#F1F3F5}
+.sec{margin:0 0 12px}
+.sec h3{margin:0 0 10px;font-size:15px;font-weight:800}
+.f{display:block;margin:0 0 10px}
+.f span{display:block;margin:0 0 4px;font-size:13px;font-weight:700;color:var(--sub)}
+.f input{width:100%;height:46px;padding:0 12px;border:1px solid #D5D8DD;border-radius:10px;background:#fff;font-size:16px}
+.f input:focus{outline:2px solid var(--c2);border-color:var(--c)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.p3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.p3 button{height:46px;border:1px solid #D5D8DD;border-radius:10px;background:#fff;font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap}
+.p3 button:active{background:#F1F3F5}
+.seal{display:none;margin-top:10px;align-items:center;gap:12px}
+.seal.on{display:flex}
+.seal .pv{width:96px;height:96px;border-radius:12px;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;background:repeating-conic-gradient(#EEF0F2 0 25%,#fff 0 50%) 0 0/16px 16px}
+.seal img{max-width:88px;max-height:88px}
+.seal button{height:44px;padding:0 14px;border:1px solid #D5D8DD;border-radius:10px;background:#fff;font-weight:700}
+.foot{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#fff;border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
+.foot .btn{max-width:592px;margin:0 auto;display:block}
+.toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:50;background:#1F2328;color:#fff;padding:10px 16px;border-radius:999px;font-size:14px;font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
+.toast.on{opacity:1}
+.spin{width:36px;height:36px;border:3px solid var(--c2);border-top-color:var(--c);border-radius:50%;animation:sp 1s linear infinite;margin:0 auto}
+@keyframes sp{to{transform:rotate(360deg)}}
+.busy{position:fixed;inset:0;z-index:40;background:rgba(255,255,255,.6);display:none;align-items:center;justify-content:center}
+.busy.on{display:flex}
+.who{margin-top:16px;color:var(--sub);font-size:12.5px}
+.who a{color:var(--sub)}
+.f.inline{text-align:left}
+</style>
+</head>
+<body>
+
+<!-- 로그인 -->
+<div class="v center" id="vLogin"><div class="card box">
+  <div class="logo">S</div><h1>스페이스프로</h1><p>견적·발주·명세서·송장·입금</p>
+  <button type="button" class="gbtn" id="loginBtn"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.6-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.5z"/></svg>구글로 로그인</button>
+  <div class="msg" id="loginMsg"></div>
+</div></div>
+
+<!-- 불러오는 중 -->
+<div class="v center on" id="vLoad"><div class="spin"></div></div>
+
+<!-- 사용 신청 -->
+<div class="v center" id="vSignup"><div class="card box">
+  <div class="logo">S</div><h1>사용 신청</h1><p id="suEmail"></p>
+  <label class="f inline"><span>이름</span><input id="suName" autocomplete="name"></label>
+  <label class="f inline"><span>회사</span><input id="suCompany" autocomplete="organization"></label>
+  <label class="f inline"><span>연락처</span><input id="suPhone" inputmode="tel" autocomplete="tel"></label>
+  <button type="button" class="btn" id="suBtn">신청</button>
+  <div class="msg" id="suMsg"></div>
+  <div class="who"><a href="#" data-logout>다른 계정으로 로그인</a></div>
+</div></div>
+
+<!-- 승인 대기 / 거절 / 오류 -->
+<div class="v center" id="vWait"><div class="card box">
+  <div class="logo">S</div><h1 id="wTitle">승인을 기다리고 있어요</h1><p id="wText"></p>
+  <button type="button" class="btn gray" id="wBtn">다시 확인</button>
+  <div class="who"><span id="wEmail"></span> · <a href="#" data-logout>다른 계정</a></div>
+</div></div>
+
+<!-- 기본설정 -->
+<div class="v" id="vSetup">
+  <div class="top"><button type="button" class="ib" id="setBack" aria-label="뒤로">←</button><h2>기본설정</h2></div>
+  <div class="wrap">
+    <div class="card sec">
+      <h3>사업자등록증</h3>
+      <div class="p3" data-photo="biz"></div>
+    </div>
+    <div class="card sec">
+      <h3>내 사업자 정보</h3>
+      <label class="f"><span>상호</span><input data-k="상호"></label>
+      <div class="row2"><label class="f"><span>대표자</span><input data-k="대표자"></label><label class="f"><span>사업자번호</span><input data-k="사업자번호" inputmode="numeric"></label></div>
+      <label class="f"><span>주소</span><input data-k="주소"></label>
+      <div class="row2"><label class="f"><span>업태</span><input data-k="업태"></label><label class="f"><span>종목</span><input data-k="종목"></label></div>
+      <div class="row2"><label class="f"><span>전화</span><input data-k="전화" inputmode="tel"></label><label class="f"><span>팩스</span><input data-k="팩스" inputmode="tel"></label></div>
+      <label class="f"><span>메일 (G메일)</span><input data-k="메일" type="email" inputmode="email"></label>
+      <label class="f"><span>입금 계좌</span><input data-k="계좌" placeholder="은행 계좌번호 예금주"></label>
+    </div>
+    <div class="card sec">
+      <h3>인감</h3>
+      <div class="p3" data-photo="seal"></div>
+      <div class="seal" id="sealBox"><div class="pv"><img id="sealImg" alt="인감"></div><button type="button" id="sealDel">지우기</button></div>
+    </div>
+    <div class="who" style="text-align:center"><span id="setEmail"></span> · <a href="#" data-logout>로그아웃</a></div>
+  </div>
+  <div class="foot"><button type="button" class="btn" id="setSave">저장</button></div>
+</div>
+
+<!-- 홈 -->
+<div class="v" id="vHome">
+  <div class="top"><h2 id="homeName">스페이스프로</h2><button type="button" class="ib" id="homeSet" aria-label="기본설정">⚙️</button></div>
+  <div class="wrap">
+    <div class="sum">
+      <div class="card"><small>오늘 할 일</small><b id="sTodo">0건</b></div>
+      <div class="card"><small>미입금</small><b id="sMoney">0원</b></div>
+    </div>
+    <div class="tiles">
+      <button type="button" class="tile" data-go="doc"><i>📄</i>서류작성</button>
+      <button type="button" class="tile" data-go="biz"><i>🏢</i>거래명부</button>
+      <button type="button" class="tile" data-go="money"><i>💰</i>입금관리</button>
+      <button type="button" class="tile" data-go="note"><i>📒</i>나의수첩</button>
+    </div>
+  </div>
+</div>
+
+<div class="busy" id="busy"><div class="spin"></div></div>
+<div class="toast" id="toast"></div>
+<input type="file" id="fileCam" accept="image/*" capture="environment" hidden>
+<input type="file" id="fileAlbum" accept="image/*" hidden>
+
+<script>
+/* ===== 로그인: 「나의 업무」와 같은 구글 로그인 장치를 함께 씀 (토큰은 이 기기에만) ===== */
+var CFG = {
+  clientId: '588715502910-nbqlug8csahlotdorc4pidqgk7fkitpu.apps.googleusercontent.com',
+  scriptId: 'AKfycbw_eerNyTwfnnHfN37IkpnUBL0Rg4K14ggiE0w7yTFRU1EQAohHDloVh4kSvA2farPC',
+  authUrl: 'https://script.google.com/macros/s/AKfycbztVP9tHDkRD_dEHRdzmbQTwazQIBs0PdwT0_YRj_O16R98jEys5WT2czqfbAmxKKzb/exec',
+  redirectUri: 'https://bluemankyh-hash.github.io/naeup/',
+  scopes: ['https://www.googleapis.com/auth/spreadsheets', 'https://www.googleapis.com/auth/drive', 'https://mail.google.com/',
+    'https://www.googleapis.com/auth/script.send_mail', 'https://www.googleapis.com/auth/script.external_request',
+    'https://www.googleapis.com/auth/script.scriptapp', 'https://www.googleapis.com/auth/contacts',
+    'https://www.googleapis.com/auth/userinfo.email', 'openid'].join(' '),
+  RT: 'naeup_rt_v1', AT: 'naeup_at_v1'
+};
+function ls(k, v) {
+  try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {}
+  return null;
+}
+function startLogin() {
+  var state = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  try { sessionStorage.setItem('naeup_state', state); sessionStorage.setItem('naeup_return', 'spacepro.html'); } catch (e) {}
+  var q = { client_id: CFG.clientId, redirect_uri: CFG.redirectUri, response_type: 'code', scope: CFG.scopes,
+    access_type: 'offline', prompt: 'consent', include_granted_scopes: 'true', state: state };
+  location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + Object.keys(q).map(function (k) { return k + '=' + encodeURIComponent(q[k]); }).join('&');
+}
+function logout() { ls(CFG.RT, null); ls(CFG.AT, null); tok = null; show('vLogin'); }
+var tok = null, tokExp = 0, refreshing = null;
+try { var c0 = JSON.parse(ls(CFG.AT) || 'null'); if (c0 && c0.exp > Date.now() + 60000) { tok = c0.t; tokExp = c0.exp; } } catch (e) {}
+function loginErr(m) { var e = new Error(m || 'LOGIN'); e.login = true; return e; }
+function getToken(force) {
+  if (!force && tok && Date.now() < tokExp) return Promise.resolve(tok);
+  var rt = ls(CFG.RT);
+  if (!rt) return Promise.reject(loginErr());
+  if (!refreshing) {
+    refreshing = fetch(CFG.authUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'oauthRefresh', refresh_token: rt }) })
+      .then(function (r) { return r.json(); })
+      .then(function (r) {
+        refreshing = null;
+        if (!r || !r.ok) { if (r && (r.error === 'invalid_grant' || r.error === 'unauthorized_client')) { ls(CFG.RT, null); throw loginErr(); } throw new Error('로그인 갱신 실패'); }
+        tok = r.access_token; tokExp = Date.now() + (Number(r.expires_in || 3600) - 120) * 1000;
+        ls(CFG.AT, JSON.stringify({ t: tok, exp: tokExp }));
+        return tok;
+      }, function () { refreshing = null; throw new Error('인터넷 연결을 확인해 주세요'); });
+  }
+  return refreshing;
+}
+/* 서버 함수 부르기 (내 계정으로 실행 → 내 드라이브에만 저장) */
+function run(fn) {
+  var args = [].slice.call(arguments, 1);
+  var go = function (retried) {
+    return getToken(retried).then(function (t) {
+      return fetch('https://script.googleapis.com/v1/scripts/' + CFG.scriptId + ':run', {
+        method: 'POST', headers: { 'Authorization': 'Bearer ' + t, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 'function': fn, parameters: args })
+      });
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (r.status === 401 && !retried) { tok = null; ls(CFG.AT, null); return go(true); }
+        if (r.status === 403 && /insufficient/i.test(JSON.stringify(j))) { ls(CFG.RT, null); throw loginErr('권한이 바뀌었어요. 다시 로그인해 주세요.'); }
+        if (j.error) { var d = (j.error.details || [])[0] || {}; throw new Error(d.errorMessage || j.error.message || ('서버 오류 ' + r.status)); }
+        return j.response ? j.response.result : undefined;
+      });
+    });
+  };
+  return go(false);
+}
+
+/* ===== 화면 도우미 ===== */
+function $(id) { return document.getElementById(id); }
+function show(id) { [].forEach.call(document.querySelectorAll('.v'), function (v) { v.classList.toggle('on', v.id === id); }); window.scrollTo(0, 0); }
+var tt = null;
+function toast(m) { var t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(function () { t.classList.remove('on'); }, 2200); }
+function busy(on) { $('busy').classList.toggle('on', !!on); }
+function errMsg(el, m) { el.textContent = m; el.style.display = m ? 'block' : 'none'; }
+function fail(e) {
+  busy(false);
+  if (e && e.login) { if (e.message && e.message !== 'LOGIN') errMsg($('loginMsg'), e.message); show('vLogin'); return; }
+  toast('⚠️ ' + ((e && e.message) || e));
+}
+
+/* ===== 사진 넣기 공통: [촬영] [사진 붙여넣기] [사진첩] ===== */
+var photoTarget = null;
+function photoButtons() {
+  [].forEach.call(document.querySelectorAll('[data-photo]'), function (box) {
+    box.innerHTML = '<button type="button" data-m="cam">촬영</button><button type="button" data-m="paste">사진 붙여넣기</button><button type="button" data-m="album">사진첩</button>';
+    box.onclick = function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      photoTarget = box.dataset.photo;
+      if (b.dataset.m === 'cam') { $('fileCam').value = ''; $('fileCam').click(); }
+      else if (b.dataset.m === 'album') { $('fileAlbum').value = ''; $('fileAlbum').click(); }
+      else pastePhoto();
+    };
+  });
+  ['fileCam', 'fileAlbum'].forEach(function (id) { $(id).onchange = function () { var f = this.files && this.files[0]; if (f) gotPhoto(f); }; });
+  document.addEventListener('paste', function (e) {
+    if (!photoTarget || !$('vSetup').classList.contains('on')) return;
+    var it = [].find.call((e.clipboardData && e.clipboardData.items) || [], function (x) { return /^image\//.test(x.type); });
+    if (it) { e.preventDefault(); gotPhoto(it.getAsFile()); }
+  });
+}
+function pastePhoto() {
+  if (!navigator.clipboard || !navigator.clipboard.read) { toast('복사한 사진을 길게 눌러 붙여넣기 해 주세요'); return; }
+  navigator.clipboard.read().then(function (items) {
+    for (var i = 0; i < items.length; i++) {
+      var ty = items[i].types.find(function (t) { return /^image\//.test(t); });
+      if (ty) return items[i].getType(ty).then(gotPhoto);
+    }
+    toast('복사한 사진이 없어요');
+  }).catch(function () { toast('복사한 사진이 없어요'); });
+}
+function loadImg(file) {
+  return new Promise(function (res, rej) {
+    var u = URL.createObjectURL(file), im = new Image();
+    im.onload = function () { res(im); setTimeout(function () { URL.revokeObjectURL(u); }, 1000); };
+    im.onerror = function () { rej(new Error('사진을 열지 못했어요')); };
+    im.src = u;
+  });
+}
+function gotPhoto(file) {
+  if (photoTarget === 'biz') readBiz(file); else if (photoTarget === 'seal') makeSeal(file);
+}
+
+/* ===== 사업자등록증 → 칸 채우기 ===== */
+function readBiz(file) {
+  busy(true);
+  loadImg(file).then(function (im) {
+    var s = Math.min(1, 2000 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+    c.width = Math.round(im.width * s); c.height = Math.round(im.height * s);
+    c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+    return run('spReadBizLicense', c.toDataURL('image/jpeg', 0.88).split(',')[1], 'image/jpeg');
+  }).then(function (r) {
+    busy(false);
+    if (!r || !r.success) { toast('⚠️ ' + ((r && r.error) || '읽지 못했어요')); return; }
+    var n = 0;
+    Object.keys(r.data).forEach(function (k) { var v = r.data[k], el = document.querySelector('[data-k="' + k + '"]'); if (el && v) { el.value = v; n++; } });
+    toast(n ? '✅ ' + n + '칸을 채웠어요. 확인 후 저장해 주세요' : '읽은 내용이 없어요');
+  }).catch(fail);
+}
+
+/* ===== 인감: 흰 바탕을 지워 투명하게 + 도장 둘레만 남기기 ===== */
+var sealNew = '', sealRemove = false;
+function makeSeal(file) {
+  loadImg(file).then(function (im) {
+    var s = Math.min(1, 800 / Math.max(im.width, im.height)), w = Math.round(im.width * s), h = Math.round(im.height * s);
+    var c = document.createElement('canvas'); c.width = w; c.height = h;
+    var g = c.getContext('2d'); g.drawImage(im, 0, 0, w, h);
+    var d = g.getImageData(0, 0, w, h), p = d.data, x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (var i = 0; i < p.length; i += 4) {
+      var r = p[i], gg = p[i + 1], b = p[i + 2], mn = Math.min(r, gg, b), red = r - Math.max(gg, b);
+      var a = red > 40 ? Math.min(255, red * 3) : (mn > 170 ? 0 : Math.max(0, Math.min(255, (170 - mn) * 2.2)));
+      p[i + 3] = a;
+      if (a > 60) { var px = (i / 4) % w, py = Math.floor(i / 4 / w); if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py; }
+    }
+    if (x1 < 0) { toast('도장이 보이지 않아요. 흰 종이에 찍어서 다시 찍어 주세요'); return; }
+    g.putImageData(d, 0, 0);
+    var pad = 4; x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(w - 1, x1 + pad); y1 = Math.min(h - 1, y1 + pad);
+    var cw = x1 - x0 + 1, ch = y1 - y0 + 1, k = Math.min(1, 300 / Math.max(cw, ch));
+    var o = document.createElement('canvas'); o.width = Math.round(cw * k); o.height = Math.round(ch * k);
+    o.getContext('2d').drawImage(c, x0, y0, cw, ch, 0, 0, o.width, o.height);
+    sealNew = o.toDataURL('image/png'); sealRemove = false;
+    $('sealImg').src = sealNew; $('sealBox').classList.add('on');
+  }).catch(fail);
+}
+
+/* ===== 기본설정 ===== */
+var ME = { email: '', profile: {}, seal: '' };
+function fillSetup() {
+  [].forEach.call(document.querySelectorAll('[data-k]'), function (el) { el.value = ME.profile[el.dataset.k] || ''; });
+  var m = document.querySelector('[data-k="메일"]'); if (m && !m.value && /@gmail\.com$/i.test(ME.email)) m.value = ME.email;
+  sealNew = ''; sealRemove = false;
+  if (ME.seal) { $('sealImg').src = ME.seal; $('sealBox').classList.add('on'); } else $('sealBox').classList.remove('on');
+  $('setEmail').textContent = ME.email;
+  $('setBack').style.visibility = ME.profile['상호'] ? 'visible' : 'hidden';
+}
+function saveSetup() {
+  var p = {};
+  [].forEach.call(document.querySelectorAll('[data-k]'), function (el) { p[el.dataset.k] = el.value.trim(); });
+  if (!p['상호'] || !p['사업자번호']) { toast('상호와 사업자번호는 꼭 적어 주세요'); return; }
+  if (p['메일'] && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(p['메일'])) { toast('메일 주소를 확인해 주세요'); return; }
+  if (sealNew) p.sealB64 = sealNew.split(',')[1]; else if (sealRemove) p.sealRemove = true;
+  busy(true);
+  run('spSaveProfile', p).then(function (r) {
+    busy(false);
+    if (!r || !r.success) { toast('⚠️ ' + ((r && r.error) || '저장하지 못했어요')); return; }
+    ME.profile = r.profile || p; ME.seal = r.seal || ''; toast('✅ 저장했어요'); goHome();
+  }).catch(fail);
+}
+
+/* ===== 홈 ===== */
+function goHome() { $('homeName').textContent = ME.profile['상호'] || '스페이스프로'; show('vHome'); }
+
+/* ===== 시작: 로그인 → 승인 확인 → (처음이면) 기본설정 → 홈 ===== */
+function gate() {
+  show('vLoad');
+  run('spGate').then(function (g) {
+    g = g || {};
+    ME.email = g.email || '';
+    if (g.status === 'ok') {
+      ME.profile = g.profile || {}; ME.seal = g.seal || '';
+      if (!g.setupDone) { fillSetup(); show('vSetup'); } else goHome();
+    } else if (g.status === 'signup') {
+      $('suEmail').textContent = ME.email; show('vSignup');
+    } else {
+      var t = { '신청': ['승인을 기다리고 있어요', '승인되면 메일로 알려 드려요.'], '거절': ['사용 신청이 거절됐어요', ''], '정지': ['사용이 멈춰 있어요', ''] }[g.status] || ['연결하지 못했어요', g.error || ''];
+      $('wTitle').textContent = t[0]; $('wText').textContent = t[1]; $('wEmail').textContent = ME.email; show('vWait');
+    }
+  }).catch(fail);
+}
+function signup() {
+  var f = { name: $('suName').value.trim(), company: $('suCompany').value.trim(), phone: $('suPhone').value.trim() };
+  if (!f.name || !f.company) { errMsg($('suMsg'), '이름과 회사를 적어 주세요.'); return; }
+  errMsg($('suMsg'), ''); busy(true);
+  run('spSignup', f).then(function (r) {
+    busy(false);
+    if (!r || !r.success) { errMsg($('suMsg'), (r && r.error) || '신청하지 못했어요'); return; }
+    gate();
+  }).catch(fail);
+}
+
+$('loginBtn').onclick = startLogin;
+$('suBtn').onclick = signup;
+$('wBtn').onclick = gate;
+$('setSave').onclick = saveSetup;
+$('setBack').onclick = goHome;
+$('homeSet').onclick = function () { fillSetup(); show('vSetup'); };
+$('sealDel').onclick = function () { sealNew = ''; sealRemove = true; $('sealBox').classList.remove('on'); };
+[].forEach.call(document.querySelectorAll('[data-logout]'), function (a) { a.onclick = function (e) { e.preventDefault(); logout(); }; });
+[].forEach.call(document.querySelectorAll('[data-go]'), function (b) { b.onclick = function () { toast('다음 단계에서 만들어요'); }; });
+photoButtons();
+if (!ls(CFG.RT) && !(tok && Date.now() < tokExp)) show('vLogin'); else gate();
+</script>
+</body>
+</html>
