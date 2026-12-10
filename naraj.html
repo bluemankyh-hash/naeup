@@ -26,6 +26,11 @@ a{color:inherit}
 .lead b{color:#1A1C20}
 .bar{position:sticky;top:0;z-index:5;background:#F4F5F7;padding:6px 0;display:flex;flex-direction:column;gap:6px}
 .search{display:flex;gap:6px}
+.hrow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.hrow .h{margin:0}
+.seg{display:flex;background:#EEF0F3;border-radius:10px;padding:3px;flex:none}
+.seg button{appearance:none;border:0;background:transparent;font:inherit;font-size:13px;height:34px;padding:0 12px;border-radius:8px;color:#6B7079;cursor:pointer}
+.seg button[aria-pressed="true"]{background:#fff;color:#1A1C20;font-weight:700;box-shadow:0 1px 2px rgba(0,0,0,.08)}
 .sels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .sels .sel{width:100%;min-width:0;border-radius:12px;height:44px}
 .hs{font-size:13px;font-weight:500;color:#6B7079;margin-left:6px}
@@ -119,7 +124,7 @@ details.more ul{margin:6px 0 0;padding-left:16px;font-size:13px;line-height:1.6}
     </div>
 
     <div class="card" id="todo">
-      <h2 class="h">오늘 할 영업</h2>
+      <div class="hrow"><h2 class="h">오늘 할 영업</h2><div class="seg" id="sortSeg"><button type="button" data-sort="date" aria-pressed="true">일정순</button><button type="button" data-sort="amt" aria-pressed="false">금액순</button></div></div>
       <div class="row" id="todoChips"></div>
       <div class="list" id="todoList"></div>
       <p class="empty" id="todoEmpty"></p>
@@ -457,10 +462,10 @@ function calcProjects(items, fixes, contacts) {
 
 <script>
 /* ===== 화면 ===== */
-var S = { region: 'all', bunya: 'all', kind: 'all', q: '', stage: '자재확인', stageBunya: '', todo: 'all' };
-try { var s0 = JSON.parse(ls('naraj_state_v1') || 'null'); if (s0) ['region', 'bunya', 'kind'].forEach(function (k) { if (s0[k]) S[k] = s0[k]; }); } catch (e) {}
+var S = { sort: 'date', region: 'all', bunya: 'all', kind: 'all', q: '', stage: '자재확인', stageBunya: '', todo: 'all' };
+try { var s0 = JSON.parse(ls('naraj_state_v1') || 'null'); if (s0) ['region', 'bunya', 'kind', 'sort'].forEach(function (k) { if (s0[k]) S[k] = s0[k]; }); } catch (e) {}
 var DATA = { projects: [] };
-function saveState() { ls('naraj_state_v1', JSON.stringify({ region: S.region, bunya: S.bunya, kind: S.kind })); }
+function saveState() { ls('naraj_state_v1', JSON.stringify({ region: S.region, bunya: S.bunya, kind: S.kind, sort: S.sort })); }
 function $(id) { return document.getElementById(id); }
 function view() {
   var q = S.q.toLowerCase().replace(/\s+/g, '');
@@ -608,7 +613,8 @@ function render() {
   N.TODOS.forEach(function (t) { var n = todoAll.filter(function (x) { return x.할일유형 === t; }).length; if (n) tc.append(mk(t, N.TODO_SHOW[t] || t, n)); });
   var tr = todoAll.filter(function (x) { return S.todo === 'all' || x.할일유형 === S.todo; });
   var tRank = function (x) { return N.TODOS.indexOf(x.할일유형); };
-  tr.sort(function (a, b) {
+  if (S.sort === 'amt') tr.sort(function (a, b) { return (b.금액억 || 0) - (a.금액억 || 0); });
+  else tr.sort(function (a, b) {
     var ua = a.열림 && a.남은일 != null && a.남은일 <= 7 ? 0 : 1, ub = b.열림 && b.남은일 != null && b.남은일 <= 7 ? 0 : 1;
     if (ua !== ub) return ua - ub;
     if (!ua) return a.남은일 - b.남은일;
@@ -616,6 +622,7 @@ function render() {
     if (a.열림 && b.열림) return a.남은일 - b.남은일;
     return (a.경과일 == null ? 9999 : a.경과일) - (b.경과일 == null ? 9999 : b.경과일);
   });
+  document.querySelectorAll('#sortSeg button').forEach(function (x) { x.setAttribute('aria-pressed', String(x.dataset.sort === S.sort)); });
   var tl = $('todoList'); tl.replaceChildren();
   tr.slice(0, 60).forEach(function (p) { tl.append(projRow(p)); });
   $('todoEmpty').textContent = !tr.length ? '없음' : (tr.length > 60 ? '60건까지 보여요' : '');
@@ -723,6 +730,7 @@ var qT = null;
 $('q').addEventListener('input', function () { var v = this.value; clearTimeout(qT); qT = setTimeout(function () { S.q = v.trim(); render(); }, 250); });
 $('q').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(qT); S.q = this.value.trim(); render(); this.blur(); } });
 $('reload').onclick = refresh;
+document.querySelectorAll('#sortSeg button').forEach(function (x) { x.onclick = function () { S.sort = x.dataset.sort; saveState(); render(); }; });
 $('loginBtn').onclick = startLogin;
 if (/KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|; wv\)/i.test(navigator.userAgent)) { $('inapp').hidden = false; $('loginBtn').disabled = true; }
 $('needCopy').onclick = function () {
