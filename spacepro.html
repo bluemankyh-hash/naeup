@@ -103,13 +103,19 @@ h1{margin:0;font-size:24px;font-weight:800;letter-spacing:-.4px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .chips button{min-height:40px;padding:0 14px;border:1px solid #D5D8DD;border-radius:999px;background:#fff;font-size:14px;font-weight:700}
 .chips button.on{background:var(--c);border-color:var(--c);color:#fff}
-.it{background:#fff;border-radius:16px;padding:12px;margin-bottom:10px;box-shadow:0 1px 4px rgba(20,22,26,.05)}
+.it{position:relative;background:#fff;border-radius:16px;padding:12px;margin-bottom:10px;box-shadow:0 1px 4px rgba(20,22,26,.05)}
 .it input{width:100%;height:44px;padding:0 10px;border:1px solid #D5D8DD;border-radius:10px;background:#fff;font-size:16px}
 .it .r3{display:grid;grid-template-columns:1.1fr .8fr 1.4fr;gap:8px;margin-top:8px}
 .it .bt{display:flex;align-items:center;gap:8px;margin-top:8px}
 .it .bt input{flex:1}
 .it .amt{font-weight:800;white-space:nowrap}
 .it .x{width:40px;height:40px;border:0;background:#F1F5F9;border-radius:10px;color:#94A3B8;font-size:16px}
+.it .sug{top:58px;left:12px;right:12px}
+.it .i{width:40px;height:40px;border:0;background:#ECFDF5;border-radius:10px;color:var(--c);font-weight:900}
+.lblr{display:flex;align-items:center;justify-content:space-between;margin:16px 2px 8px}
+.lblr span{font-size:13px;font-weight:800;color:var(--sub)}
+.rate{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:800;color:var(--sub)}
+.rate input{width:72px;height:40px;padding:0 8px;border:1px solid #D5D8DD;border-radius:10px;font-size:16px;text-align:right;font-weight:800;color:var(--ink)}
 .add{width:100%;height:48px;border:1.5px dashed #B8BEC6;border-radius:14px;background:transparent;font-size:15px;font-weight:800;color:var(--sub)}
 .tot{background:#fff;border-radius:16px;padding:12px 14px;margin-top:12px}
 .tot div{display:flex;justify-content:space-between;padding:4px 0;font-size:15px}
@@ -230,7 +236,7 @@ h1{margin:0;font-size:24px;font-weight:800;letter-spacing:-.4px}
     <div class="pick"><input id="edPerson" placeholder="담당자" autocomplete="off"><div class="sug" id="edPersonSug"></div></div>
     <div class="chips" id="edPeople"></div>
     <div class="row2" style="margin-top:12px"><label class="f"><span>현장명</span><input id="edSite"></label><label class="f"><span>작성일</span><input id="edDate" type="date"></label></div>
-    <div class="lbl">품목</div>
+    <div class="lblr"><span>품목</span><label class="rate">율 <input id="edRate" inputmode="decimal" value="100"> %</label></div>
     <div id="edItems"></div>
     <button type="button" class="add" id="edAdd">＋ 품목 추가</button>
     <div class="tot"><div><span>공급가</span><b id="tSup">0</b></div><div><span>부가세</span><b id="tVat">0</b></div><div><span>합계</span><b id="tTot">0</b></div></div>
@@ -561,7 +567,8 @@ function openDoc(type, id) {
   $('edType').innerHTML = TYPES.map(function (t) { return '<option' + (t === DC.cur.type ? ' selected' : '') + '>' + t + '</option>'; }).join('');
   $('edComp').value = DC.cur.company; $('edPerson').value = DC.cur.person; $('edSite').value = DC.cur.site; $('edDate').value = DC.cur.date || today();
   $('edDel').style.display = DC.cur.id ? '' : 'none';
-  renderPeople(); renderItems(); show('vDoc');
+  $('edRate').value = (DC.cur.meta && DC.cur.meta.rate) || rateOf(DC.cur.company) || 100;
+  renderPeople(); renderItems(); show('vDoc'); loadPrices();
 }
 /* 거래처 고르기 */
 function compSug() {
@@ -572,6 +579,7 @@ function compSug() {
 }
 function pickComp(name) {
   $('edComp').value = name; $('edCompSug').classList.remove('on');
+  var rt = rateOf(name); if (rt && rt !== num($('edRate').value)) { $('edRate').value = rt; reRate(); }
   var ppl = peopleOf(name);
   if (ppl.length === 1) $('edPerson').value = ppl[0]['이름'];
   else if ($('edPerson').value && !ppl.some(function (p) { return p['이름'] === $('edPerson').value; })) $('edPerson').value = '';
@@ -594,9 +602,9 @@ function qtyText(v) { if (v === '' || v == null) return ''; var n = num(v); retu
 function renderItems() {
   $('edItems').innerHTML = DC.cur.items.map(function (it, i) {
     return '<div class="it" data-i="' + i + '">' +
-      '<input data-ik="name" placeholder="품명" value="' + esc(it.name) + '">' +
+      '<input data-ik="name" placeholder="품명 (예: D300 하수1-4, 900*300 H=1.8)" autocomplete="off" value="' + esc(it.name) + '"><div class="sug" data-sug></div>' +
       '<div class="r3"><input data-ik="qty" inputmode="decimal" placeholder="수량" value="' + esc(qtyText(it.qty)) + '"><input data-ik="unit" placeholder="단위" value="' + esc(it.unit) + '"><input data-ik="price" inputmode="numeric" placeholder="단가" value="' + esc(it.price === '' ? '' : won(it.price)) + '"></div>' +
-      '<div class="bt"><input data-ik="note" placeholder="비고" value="' + esc(it.note) + '"><span class="amt" data-amt>' + won(num(it.qty) * num(it.price)) + '</span><button type="button" class="x" data-del aria-label="품목 지우기">✕</button></div></div>';
+      '<div class="bt"><input data-ik="note" placeholder="비고" value="' + esc(it.note) + '"><span class="amt" data-amt>' + won(num(it.qty) * num(it.price)) + '</span>' + (it.calc ? '<button type="button" class="i" data-calc aria-label="단가 근거">i</button>' : '') + '<button type="button" class="x" data-del aria-label="품목 지우기">✕</button></div></div>';
   }).join('');
   sumUp();
 }
@@ -611,10 +619,12 @@ function readForm() {
 function saveDoc() {
   readForm();
   if (!DC.cur.company) { toast('거래처를 골라 주세요'); $('edComp').focus(); return; }
-  var items = DC.cur.items.filter(function (it) { return String(it.name).trim(); }).map(function (it) { return { name: it.name, unit: it.unit, qty: num(it.qty), price: num(it.price), note: it.note }; });
+  var items = DC.cur.items.filter(function (it) { return String(it.name).trim(); }).map(function (it) { return { name: it.name, unit: it.unit, qty: num(it.qty), price: num(it.price), note: it.note, base: it.base || 0, calc: it.calc || '' }; });
   if (!items.length) { toast('품목을 하나 이상 적어 주세요'); return; }
   busy(true);
-  run('spSaveDoc', { id: DC.cur.id, type: DC.cur.type, date: DC.cur.date, company: DC.cur.company, person: DC.cur.person, site: DC.cur.site, items: items }).then(function (r) {
+  var rate = num($('edRate').value) || 100;
+  if (PR.rates) PR.rates[nk(DC.cur.company)] = rate;
+  run('spSaveDoc', { id: DC.cur.id, type: DC.cur.type, date: DC.cur.date, company: DC.cur.company, person: DC.cur.person, site: DC.cur.site, rate: rate, items: items }).then(function (r) {
     busy(false);
     if (!r || !r.success) { toast('⚠️ ' + ((r && r.error) || '저장하지 못했어요')); return; }
     var d = r.doc, i = DC.docs.findIndex(function (x) { return x.id === d.id; });
@@ -654,20 +664,121 @@ $('edPeople').onclick = function (e) { var b = e.target.closest('[data-p]'); if 
 $('edItems').oninput = function (e) {
   var el = e.target, card = el.closest('[data-i]'); if (!card || !el.dataset.ik) return;
   var it = DC.cur.items[+card.dataset.i]; it[el.dataset.ik] = el.value;
+  if (el.dataset.ik === 'name') nameSug(card, el.value);
+  if (el.dataset.ik === 'price') { it.base = 0; it.calc = ''; paintItem(+card.dataset.i); }
   if (el.dataset.ik === 'qty' || el.dataset.ik === 'price') { card.querySelector('[data-amt]').textContent = won(num(it.qty) * num(it.price)); sumUp(); }
 };
 $('edItems').addEventListener('focusout', function (e) {   // 칸을 벗어나면 천 단위 쉼표
-  var el = e.target; if (el.dataset.ik === 'qty' && el.value) el.value = qtyText(el.value); if (el.dataset.ik === 'price' && el.value) el.value = won(num(el.value));
+  var el = e.target;
+  if (el.dataset.ik === 'name') { var cd = el.closest('[data-i]'); setTimeout(function () { var sg = cd.querySelector('[data-sug]'); if (sg) sg.classList.remove('on'); specCalc(+cd.dataset.i); }, 200); } if (el.dataset.ik === 'qty' && el.value) el.value = qtyText(el.value); if (el.dataset.ik === 'price' && el.value) el.value = won(num(el.value));
 });
 $('edItems').addEventListener('focusin', function (e) {
   var el = e.target; if ((el.dataset.ik === 'qty' || el.dataset.ik === 'price') && el.value) el.value = String(num(el.value));
 });
+$('edItems').addEventListener('mousedown', function (e) { if (e.target.closest('[data-sug]')) e.preventDefault(); });
 $('edItems').onclick = function (e) {
+  var sg = e.target.closest('[data-pick]');
+  if (sg) { var ci = +sg.closest('[data-i]').dataset.i; pickPrice(ci, PR.list[+sg.dataset.pick]); return; }
+  if (e.target.closest('[data-calc]')) { var it0 = DC.cur.items[+e.target.closest('[data-i]').dataset.i]; alert(it0.calc); return; }
   if (!e.target.closest('[data-del]')) return;
   var i = +e.target.closest('[data-i]').dataset.i; DC.cur.items.splice(i, 1); if (!DC.cur.items.length) DC.cur.items.push(newItem()); renderItems();
 };
 $('edAdd').onclick = function () { DC.cur.items.push(newItem()); renderItems(); var l = $('edItems').lastElementChild; if (l) l.querySelector('input').focus(); };
 $('edSave').onclick = saveDoc; $('edDel').onclick = delDoc;
+$('edRate').oninput = reRate;
+
+/* ===== 단가표 (물가정보) · 거래처별 율 · 맨홀 규격 자동 계산 ===== */
+var PR = { list: [], rates: {} };
+try { var pr0 = JSON.parse(ls('sp_prices_v1') || 'null'); if (pr0) { PR.list = pr0.list || []; PR.rates = pr0.rates || {}; } } catch (e) {}
+function loadPrices() {
+  run('spPriceList').then(function (r) {
+    if (r && r.prices && r.prices.length) { PR.list = r.prices; PR.rates = r.rates || {}; ls('sp_prices_v1', JSON.stringify(PR)); }
+    else if (r && !r.success) toast('⚠️ 단가표: ' + (r.error || '받지 못했어요'));
+  }).catch(function () {});
+}
+function rateOf(comp) { return PR.rates[nk(comp)] || 0; }
+function ceil100(n) { return Math.ceil(Math.round(n) / 100) * 100; }
+function withRate(base) { return ceil100(base * (num($('edRate').value) || 100) / 100); }
+function reRate() {
+  var r = num($('edRate').value) || 100;
+  DC.cur.items.forEach(function (it) {
+    if (!(it.base > 0)) return;
+    it.price = withRate(it.base);
+    it.calc = String(it.calc || '').replace(/▶ 율 [\s\S]*$/, '') + '▶ 율 ' + r + '% (100원 올림): ' + won(it.base) + '원 → ' + won(it.price) + '원';
+  });
+  DC.cur.items.forEach(function (_, i) { paintItem(i); }); sumUp();
+}
+/* 다시 그리지 않고 그 품목 칸만 고침 (입력 중인 칸이 닫히지 않게) */
+function paintItem(i) {
+  var card = $('edItems').querySelector('[data-i="' + i + '"]'), it = DC.cur.items[i]; if (!card || !it) return;
+  var set = function (k, v) { var el = card.querySelector('[data-ik="' + k + '"]'); if (el && document.activeElement !== el) el.value = v; };
+  set('name', it.name); set('unit', it.unit); set('qty', qtyText(it.qty)); set('price', it.price === '' ? '' : won(it.price));
+  card.querySelector('[data-amt]').textContent = won(num(it.qty) * num(it.price));
+  var ib = card.querySelector('[data-calc]');
+  if (it.calc && !ib) { ib = document.createElement('button'); ib.type = 'button'; ib.className = 'i'; ib.dataset.calc = '1'; ib.setAttribute('aria-label', '단가 근거'); ib.textContent = 'i'; card.querySelector('[data-del]').before(ib); }
+  else if (!it.calc && ib) ib.remove();
+}
+function nameSug(card, v) {
+  var box = card.querySelector('[data-sug]'), toks = String(v || '').toLowerCase().split(/\s+/).filter(Boolean);
+  if (!toks.length || !PR.list.length) { box.classList.remove('on'); return; }
+  var hits = [];
+  for (var i = 0; i < PR.list.length && hits.length < 8; i++) {
+    var n = PR.list[i][0].toLowerCase().replace(/\s+/g, '');
+    if (toks.every(function (t) { return n.indexOf(t) >= 0; })) hits.push(i);
+  }
+  box.innerHTML = hits.map(function (i) { return '<div data-pick="' + i + '">' + esc(PR.list[i][0]) + '<small>' + won(PR.list[i][2]) + '원 / ' + esc(PR.list[i][1]) + '</small></div>'; }).join('');
+  box.classList.toggle('on', hits.length > 0);
+}
+function pickPrice(i, row) {
+  if (!row) return;
+  var it = DC.cur.items[i];
+  it.name = row[0]; it.unit = row[1] || 'EA'; it.base = row[2]; it.price = withRate(row[2]);
+  if (it.qty === '' || it.qty == null) it.qty = 1;
+  it.calc = '[단가표 기준]\n• ' + row[0] + '\n• 기준가: ' + won(row[2]) + '원\n';
+  var card = $('edItems').querySelector('[data-i="' + i + '"]'), ni = card && card.querySelector('[data-ik="name"]');
+  if (ni) { ni.value = row[0]; ni.blur(); card.querySelector('[data-sug]').classList.remove('on'); }
+  reRate();
+}
+function findP(fn) { for (var i = 0; i < PR.list.length; i++) if (fn(PR.list[i][0])) return PR.list[i]; return null; }
+function dRe(d) { return new RegExp('D' + d + '(?:\\D|$)'); }
+/* 나의 업무 앱과 같은 계산: 맨홀 = 기준몸체 − 기본지관 + 현장지관 + 높이조절단관(10mm), 100원 올림 후 율 적용 */
+function specCalc(i) {
+  var it = DC.cur.items[i]; if (!it) return;
+  var val = String(it.name || '').trim(); if (!val || !PR.list.length) return;
+  if (PR.list.some(function (r) { return r[0] === val; })) return;   // 단가표 품명 그대로면 계산 안 함
+  var hM = val.match(/[Hh]\s*[:=]?\s*(\d+\.?\d*)/);
+  var rest = (hM ? val.replace(hM[0], ' ') : val).replace(/[1-5]\s*호(?:\s*맨\s*홀)?/g, ' ');
+  var sz = (rest.match(/\d+/g) || []).map(Number);
+  var hv = hM ? parseFloat(hM[1]) || 0 : 0; if (hv > 0 && hv < 50) hv = Math.round(hv * 1000); else hv = Math.round(hv);
+  var out = null;
+  if (/^부\s*관/.test(val) && sz.length >= 1) {
+    var d = Math.max(150, sz[0]), h = hv || 1500, re = dRe(d);
+    var pipe = findP(function (n) { return n.indexOf('유리섬유복합관') >= 0 && re.test(n) && n.indexOf('하수1-4') >= 0; });
+    var br = findP(function (n) { return n.indexOf('지관') >= 0 && re.test(n); });
+    var bend = findP(function (n) { return n.indexOf('유리섬유곡관') >= 0 && re.test(n) && n.indexOf('90') >= 0 && n.indexOf('하수1-4') >= 0; });
+    var pc = Math.round((pipe ? pipe[2] : 0) * h / 1000), raw = pc + (br ? br[2] : 0) + (bend ? bend[2] : 0);
+    out = { base: ceil100(raw), calc: '[부관 D' + d + ', H=' + (h / 1000).toFixed(2) + 'm]\n• 직관 ' + won(pipe ? pipe[2] : 0) + '원/m × ' + (h / 1000).toFixed(2) + 'm = ' + won(pc) + '원\n• 1지관추가 ' + won(br ? br[2] : 0) + '원\n• 90도 곡관 ' + won(bend ? bend[2] : 0) + '원\n▶ 합계 ' + won(raw) + '원 → 100원 올림 ' + won(ceil100(raw)) + '원\n' };
+  } else if ((hM || /맨\s*홀/.test(val)) && sz.length >= 2) {
+    var dia = sz[0], bd = Math.max(150, sz[1]);
+    var std = (dia === 600 || dia === 900) ? 1350 : (dia === 1200 || dia === 1500) ? 2100 : dia === 1800 ? 2600 : dia >= 2100 ? 3100 : 1350;
+    var brP = function (x) { var r2 = dRe(Math.max(150, x)), f = findP(function (n) { return n.indexOf('지관') >= 0 && r2.test(n); }); return f ? f[2] : 0; };
+    var body = findP(function (n) { return n.indexOf(dia + '*' + bd) >= 0 && /맨홀/.test(n); }), baseBr = bd, cnt = 1, extra = sz.slice(2).filter(function (n) { return n > 0 && n <= 2400; });
+    if (!body) {
+      body = findP(function (n) { return n.indexOf('(' + dia + '*') >= 0 && /맨홀/.test(n); });
+      if (body) { var bm = body[0].match(/\(\s*\d+\s*\*\s*(\d+)/); if (bm) baseBr = +bm[1]; cnt = 2; extra = [sz[1]].concat(extra); }
+    }
+    if (!body) return;
+    var ded = (brP(baseBr) || 235840) * cnt, ex = extra.reduce(function (a, x) { return a + brP(x); }, 0);
+    var cur = hv > 0 ? hv : std, units = Math.round((cur - std) / 10);
+    var dan = findP(function (n) { return n.indexOf('높이조절용단관') >= 0 && n.indexOf(dia + '*10mm') >= 0; });
+    var danP = dan ? dan[2] : (dia <= 900 ? 5200 : dia <= 1200 ? 7900 : 11200), raw2 = body[2] - ded + ex + danP * units;
+    out = { base: ceil100(raw2), calc: '[맨홀 D' + dia + ' × D' + bd + ', H=' + (cur / 1000).toFixed(2) + 'm (기준 ' + (std / 1000).toFixed(2) + 'm)]\n• 기준몸체 ' + body[0] + ': ' + won(body[2]) + '원\n• 기본지관 공제 D' + baseBr + ' × ' + cnt + ': −' + won(ded) + '원\n• 현장지관 ' + (extra.length ? extra.map(function (x) { return 'D' + x; }).join(', ') : '없음') + ': ' + won(ex) + '원\n• 높이조절단관 ' + units + '단위 × ' + won(danP) + '원 = ' + won(danP * units) + '원\n▶ 합계 ' + won(raw2) + '원 → 100원 올림 ' + won(ceil100(raw2)) + '원\n' };
+  }
+  if (!out) return;
+  it.base = out.base; it.price = withRate(out.base); it.calc = out.calc; if (!it.unit) it.unit = 'EA';
+  if (it.qty === '' || it.qty == null) it.qty = 1;
+  reRate();
+}
 
 /* ===== 시작: 로그인 → 승인 확인 → (처음이면) 기본설정 → 홈 ===== */
 function gate() {
