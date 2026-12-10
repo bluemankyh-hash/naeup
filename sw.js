@@ -27,7 +27,8 @@ self.addEventListener('fetch', function(e) {
   var url = new URL(req.url);
 
   // 1) 앱 화면 열기
-  if (req.mode === 'navigate' && url.origin === location.origin) {
+  // 나의 업무 첫 화면(./ 또는 index.html)만 보관본으로 열기 — naraj.html 같은 다른 화면은 그대로 인터넷에서
+  if (req.mode === 'navigate' && url.origin === location.origin && /\/(index\.html)?$/.test(url.pathname)) {
     if (url.search) {   // 새 버전 적용(?v=)·로그인(?code=) → 인터넷 먼저
       e.respondWith(fetch(req).then(function(res) { putShell(res); return res; }).catch(function() {
         return caches.match('./').then(function(r) { return r || Response.error(); });
