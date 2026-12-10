@@ -42,6 +42,16 @@ h1{margin:0;font-size:24px;font-weight:800;letter-spacing:-.4px}
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .tile{height:96px;border:0;border-radius:18px;background:#fff;box-shadow:0 1px 4px rgba(20,22,26,.05);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:16px;font-weight:800;cursor:pointer}
 .foot .btn{font-size:15px;padding:0 4px}
+.dp{background:#fff;border-radius:16px;padding:12px 14px;margin-bottom:10px;box-shadow:0 1px 4px rgba(20,22,26,.05)}
+.dp .t{display:flex;align-items:flex-start;gap:8px}
+.dp .t b{flex:1;font-size:16px;font-weight:900;word-break:keep-all}
+.dp .amt{font-size:17px;font-weight:900;color:#B54708;white-space:nowrap}
+.dp.paid .amt{color:#067647}
+.dp small{display:block;color:var(--sub);font-size:13px;margin-top:3px}
+.dp .pg{font-size:13px;color:#1D4ED8;font-weight:700;margin-top:6px;word-break:keep-all}
+.dp .act{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.dp .act button,.dp .act a{height:40px;padding:0 12px;border:1px solid #D5D8DD;border-radius:10px;background:#fff;font-size:14px;font-weight:800;display:inline-flex;align-items:center;text-decoration:none;color:var(--ink)}
+.dp .act .go{background:var(--c);border-color:var(--c);color:#fff;margin-left:auto}
 .tile i{font-style:normal;font-size:28px}
 .tile:active{background:#F1F3F5}
 .sec{margin:0 0 12px}
@@ -296,7 +306,8 @@ h1{margin:0;font-size:24px;font-weight:800;letter-spacing:-.4px}
     <div id="edItems"></div>
     <button type="button" class="add" id="edAdd">＋ 품목 추가</button>
     <div class="tot"><div><span>공급가</span><b id="tSup">0</b></div><div><span>부가세</span><b id="tVat">0</b></div><div><span>합계</span><b id="tTot">0</b></div></div>
-    <button type="button" class="btn del" id="edDel" style="margin-top:16px;display:none">이 서류 삭제</button>
+    <button type="button" class="btn gray" id="edDep" style="margin-top:16px;display:none">💰 입금관리로</button>
+    <button type="button" class="btn del" id="edDel" style="margin-top:10px;display:none">이 서류 삭제</button>
   </div>
   <div class="foot"><button type="button" class="btn" id="edSave">저장</button></div>
 </div>
@@ -328,6 +339,27 @@ h1{margin:0;font-size:24px;font-weight:800;letter-spacing:-.4px}
   </div>
   <div class="foot"><div style="max-width:592px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr);gap:6px"><button type="button" class="btn gray" id="odSave">저장</button><button type="button" class="btn gray" id="odPdf">PDF</button><button type="button" class="btn gray" id="odMail">메일</button><button type="button" class="btn" id="odPortal">전산등록</button></div></div>
 </div>
+
+<!-- 입금관리 -->
+<div class="v" id="vMoney">
+  <div class="top"><button type="button" class="ib" data-home aria-label="뒤로">←</button><h2>입금관리</h2></div>
+  <div class="wrap">
+    <div class="seg"><button type="button" data-mt="due">미입금 <span id="nDue"></span></button><button type="button" data-mt="paid">입금완료</button></div>
+    <div class="sumbar" id="mSum" style="position:static;background:#FFFAEB;color:#B54708"></div>
+    <input class="search" id="mQ" type="search" placeholder="검색">
+    <div id="mList"></div>
+  </div>
+</div>
+<div class="sheet" id="pgSheet"><div class="in">
+  <div class="hd"><b id="pgTitle"></b><button type="button" id="pgX">닫기</button></div>
+  <div id="pgList"></div>
+  <div style="margin-top:12px;padding:12px;border:1px solid #BFDBFE;background:#F8FAFF;border-radius:12px">
+    <input type="date" id="pgDate" style="width:100%;height:44px;padding:0 10px;border:1px solid #CBD5E1;border-radius:10px;font-size:16px;margin-bottom:8px">
+    <textarea id="pgText" rows="2" placeholder="진행 내용" style="width:100%;padding:10px;border:1px solid #CBD5E1;border-radius:10px;font:inherit;font-size:16px;margin-bottom:8px"></textarea>
+    <input id="pgNext" placeholder="다음 할 일" style="width:100%;height:44px;padding:0 10px;border:1px solid #CBD5E1;border-radius:10px;font-size:16px">
+    <button type="button" class="btn" id="pgAdd" style="margin-top:10px">저장</button>
+  </div>
+</div></div>
 
 <div class="busy" id="busy"><div class="spin"></div></div>
 <div class="toast" id="toast"></div>
@@ -526,7 +558,7 @@ function saveSetup() {
 }
 
 /* ===== 홈 ===== */
-function goHome() { $('homeName').textContent = ME.profile['상호'] || '스페이스프로'; show('vHome'); }
+function goHome() { $('homeName').textContent = ME.profile['상호'] || '스페이스프로'; show('vHome'); try { homeSum(); loadDeps(); } catch (e) {} }
 
 /* ===== 거래명부: 거래처(사업자등록증) · 담당자(명함) — 찍으면 바로 저장 ===== */
 var BK = { tab: 'biz', biz: [], people: [], cur: null, curTab: 'biz' };
@@ -654,7 +686,7 @@ function openDoc(type, id) {
   if (!DC.cur.items || !DC.cur.items.length) DC.cur.items = [newItem()];
   $('edType').innerHTML = TYPES.map(function (t) { return '<option' + (t === DC.cur.type ? ' selected' : '') + '>' + t + '</option>'; }).join('');
   $('edComp').value = DC.cur.company; $('edPerson').value = DC.cur.person; $('edSite').value = DC.cur.site; $('edDate').value = DC.cur.date || today();
-  $('edDel').style.display = DC.cur.id ? '' : 'none';
+  $('edDel').style.display = DC.cur.id ? '' : 'none'; edDepShow();
   $('edRate').value = (DC.cur.meta && DC.cur.meta.rate) || rateOf(DC.cur.company) || 100;
   renderPeople(); renderItems(); show('vDoc'); loadPrices();
 }
@@ -717,7 +749,7 @@ function saveDoc() {
     if (!r || !r.success) { toast('⚠️ ' + ((r && r.error) || '저장하지 못했어요')); return; }
     var d = r.doc, i = DC.docs.findIndex(function (x) { return x.id === d.id; });
     if (i >= 0) DC.docs.splice(i, 1); DC.docs.unshift(d); ls('sp_docs_v1', JSON.stringify(DC.docs));
-    DC.cur = JSON.parse(JSON.stringify(d)); $('edDel').style.display = '';
+    DC.cur = JSON.parse(JSON.stringify(d)); $('edDel').style.display = ''; edDepShow();
     toast('✅ ' + d.type + ' 저장했어요');
   }).catch(fail);
 }
@@ -774,6 +806,102 @@ $('edItems').onclick = function (e) {
 $('edAdd').onclick = function () { DC.cur.items.push(newItem()); renderItems(); var l = $('edItems').lastElementChild; if (l) l.querySelector('input').focus(); };
 $('edSave').onclick = saveDoc; $('edDel').onclick = delDoc;
 $('edRate').oninput = reRate;
+function edDepShow() { $('edDep').style.display = (DC.cur && DC.cur.id && DC.cur.type === '거래명세서') ? '' : 'none'; }
+$('edType').addEventListener('change', function () { DC.cur.type = this.value; edDepShow(); });
+$('edDep').onclick = function () {
+  if ($('edType').value !== DC.cur.type) { toast('먼저 저장해 주세요'); return; }
+  busy(true);
+  run('spDocToDeposit', DC.cur.id).then(function (r) {
+    busy(false);
+    if (!r || !r.success) { toast('⚠️ ' + ((r && r.error) || '넘기지 못했어요')); return; }
+    var k = MN.deps.findIndex(function (x) { return x.id === r.deposit.id; }); if (k >= 0) MN.deps[k] = r.deposit; else MN.deps.unshift(r.deposit);
+    ls('sp_deps_v1', JSON.stringify({ deps: MN.deps, progress: MN.progress })); homeSum();
+    if (confirm((r.updated ? '입금관리의 같은 건을 새로 고쳤어요.' : '입금관리에 올렸어요.') + '\n입금관리로 갈까요?')) openMoney();
+  }).catch(fail);
+};
+
+/* ===== 입금관리: 미입금 / 입금완료 · 담당자 바로 전화·문자 · 업체별 진행기록 ===== */
+var MN = { deps: [], progress: {}, tab: 'due', pgComp: '', pgList: [] };
+try { var mn0 = JSON.parse(ls('sp_deps_v1') || 'null'); if (mn0) { MN.deps = mn0.deps || []; MN.progress = mn0.progress || {}; } } catch (e) {}
+function loadDeps(cb) {
+  return run('spDepositList').then(function (r) { if (r && r.success) { MN.deps = r.deposits || []; MN.progress = r.progress || {}; ls('sp_deps_v1', JSON.stringify({ deps: MN.deps, progress: MN.progress })); homeSum(); cb && cb(); } }).catch(function () {});
+}
+function homeSum() {
+  var due = MN.deps.filter(function (d) { return d.status !== '입금완료'; });
+  $('sMoney').textContent = won(due.reduce(function (a, d) { return a + d.amount; }, 0)) + '원';
+}
+function openMoney() { show('vMoney'); renderMoney(); loadDeps(renderMoney); if (!BK.people.length) loadBookQuiet().then(renderMoney); }
+function personOf(d) {
+  var k = nk(d.company), nm = String(d.person || '').trim();
+  var l = BK.people.filter(function (p) { return nk(p['거래처']) === k; });
+  return (nm && l.find(function (p) { return p['이름'] === nm; })) || (nm && BK.people.find(function (p) { return p['이름'] === nm; })) || l[0] || null;
+}
+function renderMoney() {
+  [].forEach.call(document.querySelectorAll('[data-mt]'), function (b) { b.classList.toggle('on', b.dataset.mt === MN.tab); });
+  var due = MN.deps.filter(function (d) { return d.status !== '입금완료'; });
+  $('nDue').textContent = due.length || '';
+  var q = nk($('mQ').value);
+  var l = MN.deps.filter(function (d) { return (MN.tab === 'due') === (d.status !== '입금완료'); })
+    .filter(function (d) { return !q || nk([d.company, d.site, d.person, d.memo].join(' ')).indexOf(q) >= 0; })
+    .sort(function (a, b) { return String(MN.tab === 'due' ? a.date : b.paidDate).localeCompare(String(MN.tab === 'due' ? b.date : a.paidDate)); });
+  $('mSum').style.display = MN.tab === 'due' ? '' : 'none';
+  $('mSum').textContent = '미입금 ' + due.length + '건 · ' + won(due.reduce(function (a, d) { return a + d.amount; }, 0)) + '원';
+  $('mList').innerHTML = l.length ? l.map(function (d) {
+    var p = personOf(d), ph = p && (p['휴대폰'] || p['전화']), pg = MN.progress[nk(d.company)] || [], x = pg[pg.length - 1];
+    return '<div class="dp' + (d.status === '입금완료' ? ' paid' : '') + '" data-dep="' + esc(d.id) + '"><div class="t"><b>' + esc(d.company) + '</b><span class="amt">' + won(d.amount) + '원</span></div>' +
+      '<small>' + esc([d.date, d.site].filter(Boolean).join(' · ')) + (d.status === '입금완료' ? ' · 입금 ' + esc(d.paidDate) : '') + '</small>' +
+      (d.memo ? '<small>' + esc(d.memo) + '</small>' : '') +
+      (p ? '<small>👤 ' + esc(p['이름'] + (p['직책'] ? ' ' + p['직책'] : '')) + (ph ? ' · ' + esc(ph) : '') + '</small>' : (d.person ? '<small>👤 ' + esc(d.person) + '</small>' : '')) +
+      (x ? '<div class="pg">📈 ' + esc(String(x.d).slice(5).replace('-', '/')) + ' ' + esc(x.t) + (x.n ? ' → ' + esc(x.n) : '') + '</div>' : '') +
+      '<div class="act">' + (ph ? '<a href="' + esc(telHref(ph)) + '">📞</a><a href="sms:' + esc(String(ph).replace(/[^0-9+]/g, '')) + '">💬</a>' : '') +
+      '<button type="button" data-pg>📈 진행' + (pg.length ? ' ' + pg.length : '') + '</button>' +
+      (d.status === '입금완료' ? '<button type="button" data-undo>되돌리기</button>' : '<button type="button" data-part>부분</button><button type="button" class="go" data-done>입금완료</button>') + '</div></div>';
+  }).join('') : '<div class="empty">' + (MN.tab === 'due' ? '미입금이 없어요' : '입금완료가 없어요') + '</div>';
+}
+function depUpdate(id, kind, amount) {
+  busy(true);
+  run('spDepositUpdate', id, kind, amount || 0, today()).then(function (r) {
+    busy(false);
+    if (!r || !r.success) { toast('⚠️ ' + ((r && r.error) || '처리하지 못했어요')); return; }
+    var k = MN.deps.findIndex(function (x) { return x.id === id; }); if (k >= 0) MN.deps[k] = r.deposit;
+    ls('sp_deps_v1', JSON.stringify({ deps: MN.deps, progress: MN.progress })); homeSum(); renderMoney();
+    toast(kind === 'done' ? '✅ 입금완료' : kind === 'undo' ? '미입금으로 되돌렸어요' : (r.deposit.status === '입금완료' ? '✅ 입금완료' : '남은 돈 ' + won(r.deposit.amount) + '원'));
+  }).catch(fail);
+}
+$('mList').onclick = function (e) {
+  var card = e.target.closest('[data-dep]'); if (!card) return;
+  var d = MN.deps.find(function (x) { return x.id === card.dataset.dep; }); if (!d) return;
+  if (e.target.closest('[data-done]')) { if (confirm(d.company + ' ' + won(d.amount) + '원\n입금완료로 할까요?')) depUpdate(d.id, 'done'); }
+  else if (e.target.closest('[data-undo]')) depUpdate(d.id, 'undo');
+  else if (e.target.closest('[data-part]')) { var a = num(prompt('받은 금액 (원)', '') || ''); if (a > 0) depUpdate(d.id, 'part', a); }
+  else if (e.target.closest('[data-pg]')) openPg(d.company);
+};
+$('mQ').oninput = renderMoney;
+[].forEach.call(document.querySelectorAll('[data-mt]'), function (b) { b.onclick = function () { MN.tab = b.dataset.mt; renderMoney(); }; });
+function openPg(comp) {
+  MN.pgComp = comp; MN.pgList = (MN.progress[nk(comp)] || []).slice();
+  $('pgTitle').textContent = '📈 ' + comp; $('pgDate').value = today(); $('pgText').value = ''; $('pgNext').value = '';
+  renderPg(); $('pgSheet').classList.add('on');
+}
+function renderPg() {
+  $('pgList').innerHTML = MN.pgList.map(function (x, i) {
+    return '<div style="display:flex;gap:10px;padding:10px 0;border-bottom:1px solid #EEF2F7"><div style="flex:0 0 46px;font-size:12px;font-weight:900;color:#1D4ED8">' + esc(String(x.d).slice(5).replace('-', '/')) + '</div>' +
+      '<div style="flex:1;font-size:14px;line-height:1.5;word-break:keep-all">' + esc(x.t) + (x.n ? '<div style="font-size:13px;color:#B54708;font-weight:700">→ ' + esc(x.n) + '</div>' : '') + '</div>' +
+      '<button type="button" data-pi="' + i + '" style="flex:0 0 auto;border:0;background:none;color:#94A3B8;min-width:36px;min-height:36px" aria-label="지우기">✕</button></div>';
+  }).join('');
+}
+function savePg() {
+  var comp = MN.pgComp, list = MN.pgList.slice();
+  MN.progress[nk(comp)] = list; renderPg(); renderMoney();
+  run('spSaveDepProgress', comp, list).then(function (r) { toast(r && r.success ? '📈 저장했어요' : '⚠️ ' + ((r && r.error) || '저장하지 못했어요')); ls('sp_deps_v1', JSON.stringify({ deps: MN.deps, progress: MN.progress })); }).catch(fail);
+}
+$('pgAdd').onclick = function () {
+  var t = $('pgText').value.trim(), n = $('pgNext').value.trim(); if (!t && !n) { toast('진행 내용을 적어 주세요'); return; }
+  MN.pgList.push({ d: $('pgDate').value || today(), t: t, n: n }); MN.pgList.sort(function (a, b) { return String(a.d).localeCompare(String(b.d)); });
+  $('pgText').value = ''; $('pgNext').value = ''; savePg();
+};
+$('pgList').onclick = function (e) { var b = e.target.closest('[data-pi]'); if (b && confirm('이 기록을 지울까요?')) { MN.pgList.splice(+b.dataset.pi, 1); savePg(); } };
+$('pgX').onclick = function () { $('pgSheet').classList.remove('on'); };
 
 /* ===== 파일에서 품목 읽기: 사진 · PDF · 엑셀 · 워드 · 한글 · 복사한 글 / 맨홀 주문서는 맨홀마다 한 줄 ===== */
 var EX = { data: null, mode: 'mix' };
@@ -1311,7 +1439,7 @@ $('setBack').onclick = goHome;
 $('homeSet').onclick = function () { fillSetup(); show('vSetup'); };
 $('sealDel').onclick = function () { sealNew = ''; sealRemove = true; $('sealBox').classList.remove('on'); };
 [].forEach.call(document.querySelectorAll('[data-logout]'), function (a) { a.onclick = function (e) { e.preventDefault(); logout(); }; });
-[].forEach.call(document.querySelectorAll('[data-go]'), function (b) { b.onclick = function () { if (b.dataset.go === 'biz') openBook(); else if (b.dataset.go === 'doc') openDocs(); else if (b.dataset.go === 'order') openOrders(); else toast('다음 단계에서 만들어요'); }; });
+[].forEach.call(document.querySelectorAll('[data-go]'), function (b) { b.onclick = function () { if (b.dataset.go === 'money') openMoney(); else if (b.dataset.go === 'biz') openBook(); else if (b.dataset.go === 'doc') openDocs(); else if (b.dataset.go === 'order') openOrders(); else toast('다음 단계에서 만들어요'); }; });
 photoButtons();
 if (!ls(CFG.RT) && !(tok && Date.now() < tokExp)) show('vLogin'); else gate();
 </script>
