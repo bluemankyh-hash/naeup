@@ -4,9 +4,9 @@
  나의 업무 - index.html 목차 (Ctrl+F로 [§번호] 검색하면 바로 이동)
 --------------------------------------------------------------------------
  [§1] <head> 스타일: 기본 스타일 → [§1-D] 디자인 레이어 v2 (맨 마지막, 색·글꼴·여백은 여기만 수정)
- [§2] 상단 헤더 · 홈 타일 · 단발업무 · 문서/일정 달력 · 메일 · 지역별 사업 · 입금관리
+ [§2] 상단 헤더 · 홈 타일 · 나의수첩 · 문서/일정 달력 · 메일 · 지역별 사업 · 입금관리
  [§3] 전체화면 모달: 사업 등록/수정 · 외근업무 · 담당자 관리 · 문서 작성 · 각종 모달
- [§4] 스크립트 1: 초기 로딩 · 사업 · 단발업무 · 담당자 · 거래처 · 달력 · 문서 · 단가 계산 · PDF · OCR
+ [§4] 스크립트 1: 초기 로딩 · 사업 · 나의수첩 · 담당자 · 거래처 · 달력 · 문서 · 단가 계산 · PDF · OCR
  [§5] 스크립트 2: 메일함
  [§6] 전자세금계산서
  [§7] 주문서 등록 (맨홀 주문서 · 일반 발주서 · 스페이스프로)
@@ -289,7 +289,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261210-2024';
+var APP_BUILD = '20261210-2125';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -1960,7 +1960,7 @@ try { fetchInitialData(false); } catch (e) { ov.style.display = 'none'; }
 
 <!-- ==================== [방식 A 모듈 0: 통합 홈 포털 & 시안 3 빅타일 런처] ==================== -->
 <div id="subAppHeaderBanner" class="subapp-top-banner">
-<span class="subapp-banner-title" id="subAppBannerTitle">📅 일정 · 단발업무 관리</span>
+<span class="subapp-banner-title" id="subAppBannerTitle">📅 일정 · 나의수첩 관리</span>
 <button type="button" class="btn-back-portal" onclick="switchWorkspaceApp('hub')">🏠 통합 홈</button>
 </div>
 
@@ -1971,7 +1971,7 @@ try { fetchInitialData(false); } catch (e) { ov.style.display = 'none'; }
 <div class="v3-stats">
 <button type="button" class="v3-stat" onclick="v3JumpGroup('ex')"><b id="v3sEx">-</b><span>추출 대기</span></button>
 <button type="button" class="v3-stat" onclick="v3JumpGroup('sched')"><b id="v3sSched">-</b><span>오늘 일정</span></button>
-<button type="button" class="v3-stat" onclick="v3JumpGroup('todo')"><b id="v3sTodo">-</b><span>단발업무</span></button>
+<button type="button" class="v3-stat" onclick="v3JumpGroup('todo')"><b id="v3sTodo">-</b><span>나의수첩</span></button>
 <button type="button" class="v3-stat" onclick="v3JumpGroup('quote')"><b id="v3sQuote">-</b><span>견적 대기</span></button>
 <button type="button" class="v3-stat" onclick="v3JumpGroup('money')"><b id="v3sUnpaid" class="red">-</b><span>미입금</span></button>
 </div>
@@ -2104,7 +2104,7 @@ try { fetchInitialData(false); } catch (e) { ov.style.display = 'none'; }
 <!-- 1. 단발성 업무 (To-Do) -->
 <div class="card" id="todoSection">
 <div class="section-title" style="display: flex; justify-content: space-between; align-items: center;">
-<span id="todoTitleText">🚨 단발업무</span>
+<span id="todoTitleText">🚨 나의수첩</span>
 <button type="button" id="btnCancelEditTodo" onclick="resetTodoForm()" style="display:none; background:none; border:none; font-size:13px; color:#ef4444; font-weight:bold; cursor:pointer;">취소</button>
 </div>
 <div class="todo-inputs">
@@ -2136,7 +2136,7 @@ try { fetchInitialData(false); } catch (e) { ov.style.display = 'none'; }
 <button class="btn-header" style="background:#cbd5e0; color:#1e293b;" onclick="nextMonth()">▶</button>
 </div>
 <div style="display:flex; flex-wrap:wrap; gap:6px; justify-content:center; align-items:center; margin-bottom:8px; font-size:11px; color:#475569;">
-<span style="display:inline-flex; align-items:center; gap:3px;"><span style="width:9px; height:9px; border-radius:2px; background:#2563eb; display:inline-block;"></span>단발업무</span>
+<span style="display:inline-flex; align-items:center; gap:3px;"><span style="width:9px; height:9px; border-radius:2px; background:#2563eb; display:inline-block;"></span>나의수첩</span>
 <span style="display:inline-flex; align-items:center; gap:3px;"><span style="width:9px; height:9px; border-radius:2px; background:#10b981; display:inline-block;"></span>미팅</span>
 <span style="display:inline-flex; align-items:center; gap:3px;"><span style="width:9px; height:9px; border-radius:2px; background:#ea580c; display:inline-block;"></span>현장</span>
 <span style="display:inline-flex; align-items:center; gap:3px;"><span style="width:9px; height:9px; border-radius:2px; background:#7c3aed; display:inline-block;"></span>출장</span>
@@ -4018,7 +4018,7 @@ function renderTodos() {
     return true;
   });
   if (activeTodos.length === 0) {
-    list.innerHTML = '<li style="text-align:center; padding:10px; color:#94a3b8; font-size:12px;">등록된 단발성 업무가 없습니다.</li>';
+    list.innerHTML = '<li style="text-align:center; padding:10px; color:#94a3b8; font-size:12px;">나의수첩에 적은 일이 없어요.</li>';
     if (typeof updateWorkspaceTileBadges === 'function') updateWorkspaceTileBadges();
     return;
   }
@@ -4139,7 +4139,7 @@ function saveOrUpdateTodo() {
       }
       renderTodos();
       renderCalendar();
-      showToast(editRow ? "✅ 업무 수정 완료 (달력 및 구글 시트 반영)" : "✅ 단발성 업무가 달력과 구글 시트에 등록되었습니다");
+      showToast(editRow ? "✅ 업무 수정 완료 (달력 및 구글 시트 반영)" : "✅ 나의수첩에 적었어요");
     },
     (err) => {
       saveCachedTodosSnapshotV1(allTodos);
@@ -4170,7 +4170,7 @@ function resetTodoForm() {
     const el = document.getElementById(id);
     if (el) el.value = "";
   });
-  document.getElementById('todoTitleText').innerText = "🚨 단발업무";
+  document.getElementById('todoTitleText').innerText = "🚨 나의수첩";
   document.getElementById('btnAddTodo').innerText = "추가";
   document.getElementById('btnCancelEditTodo').style.display = "none";
 }
@@ -4183,7 +4183,7 @@ function deleteTodo(rowIndex) {
   const confirmHtml = `
 <div id="cleanConfirmBox" style="position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:99999; display:flex; align-items:center; justify-content:center;">
 <div style="background:white; border-radius:14px; width:300px; padding:20px; text-align:center; box-shadow:0 10px 25px rgba(0,0,0,0.2);">
-<div style="font-size:16px; font-weight:bold; color:#1e293b; margin-bottom:10px;">단발성 업무 완료</div>
+<div style="font-size:16px; font-weight:bold; color:#1e293b; margin-bottom:10px;">나의수첩 완료</div>
 <div style="font-size:13.5px; color:#64748b; margin-bottom:20px; line-height:1.5;">상단 목록에서 삭제하시겠습니까?<br><span style="font-size:12px; color:#0F766E; font-weight:800;">(달력과 구글 시트에는 그대로 유지됩니다)</span></div>
 <div style="display:flex; gap:8px;">
 <button type="button" id="cleanCancelBtn" style="flex:1; padding:10px 0; border:none; background:#f1f5f9; color:#475569; border-radius:8px; font-weight:bold; font-size:14px; cursor:pointer;">취소</button>
@@ -5022,7 +5022,7 @@ let badgeHtml = '';
 if (todos.length > 0) {
 todos.slice(0, 2).forEach(td => {
 const todoText = td.task ? td.task : `할일 ${todos.length}건`;
-badgeHtml += `<div class="cal-badge" style="background:#2563eb; color:white; margin-bottom:1px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:100%;" title="[단발성업무] ${td.task}">${todoText}</div>`;
+badgeHtml += `<div class="cal-badge" style="background:#2563eb; color:white; margin-bottom:1px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:100%;" title="[나의수첩] ${td.task}">${todoText}</div>`;
 });
 if (todos.length > 2) {
 badgeHtml += `<div class="cal-badge" style="background:#1d4ed8; color:white; margin-bottom:1px;">+업무 ${todos.length - 2}건</div>`;
@@ -5194,7 +5194,7 @@ return isDateMatched || isTextMatched;
 if (dayTodos.length > 0) {
 var todoBox = document.createElement('div');
 todoBox.style.cssText = 'background:#eff6ff; border:1.5px solid #3b82f6; border-radius:8px; padding:10px; margin-bottom:12px;';
-var todoListHtml = '<div style="font-weight:bold; color:#1d4ed8; font-size:13px; margin-bottom:6px; display:flex; align-items:center; gap:5px;">📌 단발업무 (' + dayTodos.length + '건)</div>';
+var todoListHtml = '<div style="font-weight:bold; color:#1d4ed8; font-size:13px; margin-bottom:6px; display:flex; align-items:center; gap:5px;">📌 나의수첩 (' + dayTodos.length + '건)</div>';
 dayTodos.forEach(function(t) {
 var subText = '';
 if (t.name || t.phone) {
@@ -10236,7 +10236,7 @@ function hometaxWorkbook_(list) {
   return { wb: wb2, template: false };
 }
 
-/* 세금계산서를 PC에서 발행(엑셀 생성)하면 단발업무에 '출력' 할 일 자동 등록 (같은 건은 한 번만) */
+/* 세금계산서를 PC에서 발행(엑셀 생성)하면 나의수첩에 '출력' 할 일 자동 등록 (같은 건은 한 번만) */
 function addTaxPrintTodo_(inv) {
   try {
     if (!inv) return;
@@ -10255,7 +10255,7 @@ function addTaxPrintTodo_(inv) {
     callTodoBackendSafeV1(pl, { action: 'saveTodo', rowIndex: null, origTask: '', rowData: row }, function(res) {
       if (res && Array.isArray(res.todos) && res.todos.length) { allTodos = mergePermanentTodosWithServer(res.todos); try { renderTodos(); } catch (e2) {} }
     }, function() {});
-    showToast('🖨 단발업무에 「세금계산서 출력」을 등록했어요');
+    showToast('🖨 나의수첩에 「세금계산서 출력」을 등록했어요');
   } catch (e) { console.warn('출력 할 일 등록 실패', e); }
 }
 
@@ -13463,7 +13463,7 @@ chip('warn', '🧾 계산서 미발행', d.noInvoice.length, 'noInvoice');
 chip('alert', '💰 미입금 ' + 30 + '일↑', d.unpaidOld.length, 'unpaidOld');
 chip('', '📨 견적 대기', d.staleQuotes.length, 'staleQuotes');
 chip('', '📅 일정', d.schedules.length, 'schedules');
-chip(d.todos.some(function(t) { return t.overdue; }) ? 'warn' : '', '✅ 단발업무', d.todos.length, 'todos');
+chip(d.todos.some(function(t) { return t.overdue; }) ? 'warn' : '', '✅ 나의수첩', d.todos.length, 'todos');
 if (d.unpaidAll && d.unpaidAll.count) chips.push('<span class="brief-chip" onclick="switchWorkspaceApp(\'deposit\')">미입금 합계 ' + briefWon_(d.unpaidAll.sum) + '</span>');
 document.getElementById('briefChips').innerHTML = chips.join('');
 var sec = function(key, title, rows, empty) {
@@ -13477,7 +13477,7 @@ html += sec('noInvoice', '🧾 계산서 미발행 (출고 후) · 누르면 계
 html += sec('unpaidOld', '💰 미입금 30일 경과', d.unpaidOld.map(function(x) { return briefLink_(row(briefEsc_(x.title) + '<small>' + briefEsc_(x.supplier) + ' · ' + x.days + '일 · 입금관리 ›</small>', briefWon_(x.amount)), "switchWorkspaceApp('deposit')"); }), '오래된 미입금이 없어요.');
 html += sec('staleQuotes', '📨 견적 대기 (완료 누를 때까지)', d.staleQuotes.map(function(x) { return briefLink_(row(briefEsc_(x.title) + '<small>견적 ' + briefEsc_(x.date) + ' · ' + x.days + '일 경과 · 대장 ›</small>', briefWon_(x.amount)), "filterFlowAndOpenModal('견적')"); }), '답을 기다리는 견적이 없어요.');
 html += sec('schedules', '📅 오늘 일정', d.schedules.map(function(x) { return row(briefEsc_(x.title) + (x.location ? '<small>@' + briefEsc_(x.location) + '</small>' : ''), briefEsc_(x.category)); }), '등록된 일정이 없어요.');
-html += sec('todos', '✅ 단발업무', d.todos.map(function(x) { return row(briefEsc_(x.title), x.overdue ? '<span style="color:#DC2626;">' + briefEsc_(String(x.date).slice(5)) + ' 밀림</span>' : '오늘'); }), '남은 단발업무가 없어요.');
+html += sec('todos', '✅ 나의수첩', d.todos.map(function(x) { return row(briefEsc_(x.title), x.overdue ? '<span style="color:#DC2626;">' + briefEsc_(String(x.date).slice(5)) + ' 밀림</span>' : '오늘'); }), '남은 나의수첩가 없어요.');
 document.getElementById('briefBody').innerHTML = html;
 }
 function toggleHubBriefing(forceOpen) {
@@ -15460,7 +15460,7 @@ var activeTodoCount = (allTodos || []).filter(function(t) { return t && t.status
 var schedCount = (allSchedules || []).length;
 var schedBadge = document.getElementById('tileBadgeSchedule');
 if (schedBadge) {
-schedBadge.innerText = '단발 ' + activeTodoCount + ' · 일정 ' + schedCount;
+schedBadge.innerText = '수첩 ' + activeTodoCount + ' · 일정 ' + schedCount;
 }
 
 var docCount = (allDocRecords || []).filter(function(r) { return !isDocDone_(r); }).length;
@@ -15739,7 +15739,7 @@ function v3AfterVisibility(){
 
 <script>
 /* ===== [§1-E-2] 화면 = 페이지 (☰ 머리줄 아래), 메뉴 재구성 ===== */
-V3_TITLES = { hub: '나의 업무', schedule: '일정', todo: '단발업무', crm: '현장 관리', near: '내 주변 거래처', deposit: '입금관리', mail: '메일관리', doc: '문서 작성' };
+V3_TITLES = { hub: '나의 업무', schedule: '일정', todo: '나의수첩', crm: '현장 관리', near: '내 주변 거래처', deposit: '입금관리', mail: '메일관리', doc: '문서 작성' };
 var V3_ORDER_TABS = { manhole: '맨홀발주', po: '일반발주', extract: '파일추출', pump: '펌프장맨홀' };
 var V3_PAGE_TITLES = [ ['bizModal', '거래처'], ['docHistoryModal', '대장관리'], ['contactBookSection', '담당자'], ['generalLogSection', '외근 일지'], ['extractInboxSection', '추출함'], ['deliverySection', '납품현황'], ['manualAddSection', '신규 사업 등록'], ['updateSection', '사업 수정'], ['manholeOrderSection', 'ORDER'], ['docWriterSection', '문서 작성'] ];
 var v3OrderTab = 'manhole', v3OrderOpen = false, v3DocOpened = false;
@@ -15804,7 +15804,7 @@ function v3RenderMenu(){
   var it = function(key, label, badge, red, cls){ return '<button type="button" class="v3-mi' + (cls ? ' ' + cls : '') + (cur === key ? ' on' : '') + '" onclick="v3Go(\'' + key + '\')"><span>' + label + '</span><em' + (red ? ' class="red"' : '') + '>' + (badge || '') + '</em></button>'; };
   var oo = v3OrderOpen || /^order_/.test(cur);
   var html = it('hub', '오늘 할 일', d.attentionCount || '');
-  html += '<div class="v3-gt">영업</div>' + it('schedule', '일정', (d.schedules || []).length ? '오늘 ' + d.schedules.length : '') + it('todo', '단발업무', todoN || '') + it('crm', '현장 관리', (window.allProjects || []).length || '') + it('contacts', '담당자', (window.allContacts || []).length || '') + it('biz', '거래처', (window.allBizPartners || []).length || '') + it('fieldlog', '외근 일지') + it('near', '내 주변 거래처');
+  html += '<div class="v3-gt">영업</div>' + it('schedule', '일정', (d.schedules || []).length ? '오늘 ' + d.schedules.length : '') + it('todo', '나의수첩', todoN || '') + it('crm', '현장 관리', (window.allProjects || []).length || '') + it('contacts', '담당자', (window.allContacts || []).length || '') + it('biz', '거래처', (window.allBizPartners || []).length || '') + it('fieldlog', '외근 일지') + it('near', '내 주변 거래처');
   html += '<div class="v3-gt">서류 · 발주</div>' + it('ledger', '대장관리') + it('extract', '추출함', ex || '', !!ex);
   html += '<button type="button" class="v3-mi' + (oo ? ' open' : '') + '" onclick="v3OrderOpen=!v3OrderOpen; v3RenderMenu();"><span>발주관리</span><svg class="v3-car" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>';
   if (oo) html += it('order_manhole', '맨홀발주', '', false, 'sub') + it('order_po', '일반발주', '', false, 'sub') + it('order_extract', '파일추출', '', false, 'sub') + it('order_pump', '펌프장맨홀', '', false, 'sub');
@@ -15827,13 +15827,13 @@ function v3AfterVisibility(){
   if (cur === 'mail') { var m = document.getElementById('mailSection'); if (m) m.style.marginTop = '0'; }
   v3SyncTitle();
 }
-/* 홈: 단발업무 목록 */
+/* 홈: 나의수첩 목록 */
 function v3ActiveTodos(){ return (window.allTodos || []).filter(function(t){ var st = String(t && t.status || '').trim(); return t && t.task && st !== '완료' && st !== '종결' && st !== '삭제'; }); }
 function v3RenderHomeTodos(){
   var box = document.getElementById('v3HomeTodos'); if (!box) return;
   var list = v3ActiveTodos();
   document.getElementById('v3TodoN').textContent = list.length ? list.length + '건' : '';
-  box.innerHTML = list.length ? list.map(function(t){ return v3Row('할 일', '', v3Esc(t.task), '', "v3Go('todo')"); }).join('') : '<div class="v3-empty">남은 단발업무가 없어요.</div>';
+  box.innerHTML = list.length ? list.map(function(t){ return v3Row('할 일', '', v3Esc(t.task), '', "v3Go('todo')"); }).join('') : '<div class="v3-empty">남은 나의수첩가 없어요.</div>';
 }
 /* 일정: 날짜별 목록 */
 function v3Today(){ var n = new Date(); return n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0'); }
@@ -15855,7 +15855,7 @@ function v3RenderDay(){
   sc.forEach(function(x){ rows.push(v3Row(v3Esc(x.category || '일정'), 'green', v3Esc(x.title || ''), v3Esc([x.location, x.memo].filter(Boolean).join(' · ')), "v3EditDay('" + ds + "')")); });
   td.forEach(function(x){ rows.push(v3Row('할 일', 'blue', v3Esc(x.task), '', "v3Go('todo')")); });
   dc.forEach(function(r){ rows.push(v3Row(v3Esc(r.docType || '문서'), 'orange', v3Esc(r.project || '(공사명 없음)'), r.totalAmount ? v3Won(r.totalAmount) : '', "openDocWriterFromSaved('" + v3Esc(r.id) + "')")); });
-  box.innerHTML = '<div class="v3-dlh"><b>' + label + '</b><button type="button" class="v3-pill" onclick="v3EditDay(\'' + ds + '\')">+ 일정 추가</button></div>' + (rows.length ? rows.join('') : '<div class="v3-empty">이 날은 일정·단발업무·문서가 없어요.</div>');
+  box.innerHTML = '<div class="v3-dlh"><b>' + label + '</b><button type="button" class="v3-pill" onclick="v3EditDay(\'' + ds + '\')">+ 일정 추가</button></div>' + (rows.length ? rows.join('') : '<div class="v3-empty">이 날은 일정·나의수첩·문서가 없어요.</div>');
 }
 function v3EditDay(ds){ window.selectedCalFilterDate = ds; window.currentFilterStep = null; openDocHistoryModal(ds + ' 일정', null); }
 /* 거래처: 담당자 검색해서 붙이기 */
@@ -15988,7 +15988,7 @@ v3RenderMenu = function(){
   var car = '<svg class="v3-car" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
   var oo = v3OrderOpen || /^order_/.test(cur), dd = v3DocOpen || /^doc_/.test(cur);
   var html = it('hub', '오늘 할 일', d.attentionCount || '');
-  html += '<div class="v3-gt">영업</div>' + it('schedule', '일정', (d.schedules || []).length ? '오늘 ' + d.schedules.length : '') + it('todo', '단발업무', todoN || '') + it('crm', '현장 관리', (window.allProjects || []).length || '') + it('contacts', '담당자', (window.allContacts || []).length || '') + it('biz', '거래처', (window.allBizPartners || []).length || '') + it('fieldlog', '외근 일지') + it('near', '내 주변 거래처');
+  html += '<div class="v3-gt">영업</div>' + it('schedule', '일정', (d.schedules || []).length ? '오늘 ' + d.schedules.length : '') + it('todo', '나의수첩', todoN || '') + it('crm', '현장 관리', (window.allProjects || []).length || '') + it('contacts', '담당자', (window.allContacts || []).length || '') + it('biz', '거래처', (window.allBizPartners || []).length || '') + it('fieldlog', '외근 일지') + it('near', '내 주변 거래처');
   html += '<div class="v3-gt">서류 · 발주</div>' + it('ledger', '대장관리');
   html += '<button type="button" class="v3-mi' + (oo ? ' open' : '') + '" onclick="v3OrderOpen=!v3OrderOpen; v3RenderMenu();"><span>발주관리</span>' + car + '</button>';
   if (oo) html += it('order_manhole', '맨홀발주', '', false, 'sub') + it('order_po', '일반발주', '', false, 'sub') + it('order_extract', '파일추출', '', false, 'sub') + it('order_pump', '펌프장맨홀', '', false, 'sub');
@@ -16128,7 +16128,7 @@ function v3DocFromExtract(id){
 </script>
 
 <script>
-/* ===== [§1-E-5] 오늘 할 일: 추출 대기 → 오늘 일정 → 단발업무 → 견적 대기 → 미입금 순서로 통일 ===== */
+/* ===== [§1-E-5] 오늘 할 일: 추출 대기 → 오늘 일정 → 나의수첩 → 견적 대기 → 미입금 순서로 통일 ===== */
 var v3GroupOpen = {};
 function v3JumpGroup(k){ var el = document.getElementById('v3g_' + k); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 v3RenderHomeTodos = function(){ try { v3RenderToday(); } catch (e) {} };
@@ -16152,7 +16152,7 @@ v3RenderToday = function(){
   if (!sc.length) sc = arr('schedules');
   var gSc = sc.map(function(x){ return v3Row(v3Esc(x.category || '일정'), 'green', v3Esc(x.title || ''), v3Esc([x.time, x.location, x.memo].filter(Boolean).join(' · ')), "v3Go('schedule')"); });
   arr('delivery').forEach(function(x){ gSc.push(v3Row('납품', 'green', v3Esc(x.title), v3Esc(x.when || '') + ' · ' + v3Won(x.amount), "v3Go('schedule')")); });
-  /* 3. 단발업무 */
+  /* 3. 나의수첩 */
   var td = v3ActiveTodos();
   var gTd = td.map(function(t){ var late = t.date && String(t.date) < today; var ri = v3Esc(String(t.rowIndex)); var gjf = (typeof gjTodoFileId === 'function') ? gjTodoFileId(t) : ''; if (gjf) { gjf = v3Esc(gjf); return v3Row('인쇄', 'red', v3Esc(t.task), 'PDF 저장됨 · 인쇄하고 [인쇄 완료]', "gjPrint('" + gjf + "')", [{ label: '🖨 인쇄', js: "gjPrint('" + gjf + "')" }, { label: '인쇄 완료', main: true, js: "gjMarkPrinted('" + gjf + "')" }]); } return v3Row('할 일', late ? 'red' : '', v3Esc(t.task), late ? v3Esc(String(t.date).slice(5)) + '부터 밀림' : '', "v3Go('todo')", [{ label: '진행', js: "openTodoProgress('" + ri + "')" }, { label: '완료', main: true, js: "deleteTodo('" + ri + "')" }]); });
   /* 4. 견적 대기 — 대장에서 이미 완료·다음 단계로 넘긴 건은 바로 뺌 */
@@ -16182,7 +16182,7 @@ v3RenderToday = function(){
   };
   box.innerHTML = group('ex', '추출 대기', gEx, '새로 받은 서류가 없어요.', '', '') +
     group('sched', '오늘 일정', gSc, '오늘 일정이 없어요.', '일정', 'schedule') +
-    group('todo', '단발업무', gTd, '남은 단발업무가 없어요.', '추가 · 관리', 'todo') +
+    group('todo', '나의수첩', gTd, '남은 나의수첩가 없어요.', '추가 · 관리', 'todo') +
     group('quote', '견적 대기', gQt, '답을 기다리는 견적이 없어요.', '', '') +
     group('money', '미입금 · 계산서', gMo, '오래된 미입금이 없어요.', '입금관리', 'deposit');
 };
@@ -16205,7 +16205,7 @@ renderTodos = function(){
     var pg = Array.isArray(t.progress) ? t.progress : [], lastP = pg[pg.length - 1];
     var pgLine = lastP ? '<small class="todo-pg-line">📈 ' + v3Esc(String(lastP.d || '').slice(5)) + ' ' + v3Esc(lastP.t || '') + (lastP.n ? ' → 다음: ' + v3Esc(lastP.n) : '') + (pg.length > 1 ? ' (' + pg.length + '건)' : '') + '</small>' : '';
     return '<li class="v3li"><span class="v3li-main" onclick="editTodo(\'' + id + '\')"><b>' + v3Esc(t.task) + '</b>' + (t.date ? '<small' + (late ? ' class="red"' : '') + '>' + v3Esc(String(t.date).slice(5)) + (late ? ' 부터 밀림' : '') + '</small>' : '') + pgLine + '</span><span class="v3li-act"><button type="button" class="txt" style="color:#1D4ED8;border-color:#BFDBFE;background:#EFF6FF;" onclick="openTodoProgress(\'' + id + '\')">진행' + (pg.length ? ' ' + pg.length : '') + '</button><button type="button" class="txt" onclick="editTodo(\'' + id + '\')">수정</button><button type="button" class="txt del" onclick="deleteTodo(\'' + id + '\')">삭제</button></span></li>';
-  }).join('') : '<li class="v3-empty" style="list-style:none">남은 단발업무가 없어요.</li>';
+  }).join('') : '<li class="v3-empty" style="list-style:none">남은 나의수첩가 없어요.</li>';
   if (typeof updateWorkspaceTileBadges === 'function') updateWorkspaceTileBadges();
   try { v3RenderHomeTodos(); } catch (e) {}
 };
@@ -16293,7 +16293,7 @@ function v3RenderBizList(kw){
 
 <script>
 /* ===== [§1-E-8] 메뉴 이름 4글자로 통일 ===== */
-V3_TITLES = { hub: '오늘업무', schedule: '일정관리', todo: '단발업무', crm: '사업관리', near: '주변업체', deposit: '입금관리', mail: '메일관리', doc: '문서관리' };
+V3_TITLES = { hub: '오늘업무', schedule: '일정관리', todo: '나의수첩', crm: '사업관리', near: '주변업체', deposit: '입금관리', mail: '메일관리', doc: '문서관리' };
 V3_ORDER_TABS = { manhole: '맨홀발주', po: '일반발주', extract: '파일추출', pump: '펌프맨홀' };
 V3_PAGE_TITLES = [ ['bizModal', '업체관리'], ['docHistoryModal', '대장관리'], ['taxInvoiceSection', '세금계산서'], ['contactBookSection', '명함관리'], ['generalLogSection', '외근일지'], ['extractInboxSection', '추출함'], ['deliverySection', '납품현황'], ['manualAddSection', '사업등록'], ['updateSection', '사업수정'], ['manholeOrderSection', 'ORDER'], ['docWriterSection', 'DOC'] ];
 v3RenderMenu = function(){
@@ -16305,7 +16305,7 @@ v3RenderMenu = function(){
   var oo = v3OrderOpen || /^order_/.test(cur), dd = v3DocOpen || /^doc_/.test(cur);
   var schedN = (function(){ try { var t = v3Today(); return (window.allSchedules || []).filter(function(x){ return isScheduleOnDate(x, t); }).length; } catch (e) { return 0; } })();
   var html = it('hub', '오늘업무', document.getElementById('v3Count') ? document.getElementById('v3Count').textContent.replace('건', '') : '');
-  html += '<div class="v3-gt">영업</div>' + it('schedule', '일정관리', schedN ? '오늘 ' + schedN : '') + it('todo', '단발업무', todoN || '') + it('crm', '사업관리', (window.allProjects || []).length || '') + it('contacts', '명함관리', (window.allContacts || []).length || '') + it('biz', '업체관리', (window.allBizPartners || []).length || '') + it('fieldlog', '외근일지') + it('near', '주변업체', '', false, 'sub');
+  html += '<div class="v3-gt">영업</div>' + it('schedule', '일정관리', schedN ? '오늘 ' + schedN : '') + it('todo', '나의수첩', todoN || '') + it('crm', '사업관리', (window.allProjects || []).length || '') + it('contacts', '명함관리', (window.allContacts || []).length || '') + it('biz', '업체관리', (window.allBizPartners || []).length || '') + it('fieldlog', '외근일지') + it('near', '주변업체', '', false, 'sub');
   html += it('naraj', '조달사업');
   html += '<div class="v3-gt">서류 · 발주</div>' + it('ledger', '대장관리');
   html += '<button type="button" class="v3-mi' + (oo ? ' open' : '') + '" onclick="v3OrderOpen=!v3OrderOpen; v3RenderMenu();"><span>발주관리</span>' + car + '</button>';
@@ -16352,7 +16352,7 @@ v3RenderDay = function(){
   var label = (+p[1]) + '월 ' + (+p[2]) + '일 (' + '일월화수목금토'.charAt(dt.getDay()) + ')' + (ds === v3Today() ? ' · 오늘' : '');
   var on = function(x){ try { return isScheduleOnDate(x, ds); } catch (e) { return false; } };
   var sc = (window.allSchedules || []).filter(on);
-  // 달력 칸에는 끝난 단발업무도 보이므로, 아래 목록에도 똑같이 보여 줌 (예전엔 '완료'면 빠져서 눌러도 내용이 안 나왔음)
+  // 달력 칸에는 끝난 나의수첩도 보이므로, 아래 목록에도 똑같이 보여 줌 (예전엔 '완료'면 빠져서 눌러도 내용이 안 나왔음)
   var td = (window.allTodos || []).filter(function(t){ var st = String(t && t.status || '').trim(); return t && t.task && st !== '삭제' && on(t); });
   var dc = (window.allDocRecords || []).filter(function(r){ return on({ date: r.date }); });
   var keep = box.querySelector('#v3SchedForm'), wasOpen = keep && keep.classList.contains('open');
@@ -16371,7 +16371,7 @@ v3RenderDay = function(){
     '<div id="v3SchedForm"><div class="v3sf-row" style="grid-template-columns:96px minmax(0,1fr)"><select id="v3sfCat"><option>미팅</option><option>현장</option><option>출장</option><option>개인</option><option>기타</option></select><input id="v3sfTitle" placeholder="내용" onkeydown="if(event.key===\'Enter\'){event.preventDefault();v3SchedSave();}"></div>' +
     '<div class="v3sf-row" style="grid-template-columns:1fr 1fr"><input id="v3sfLoc" placeholder="장소"><input id="v3sfMemo" placeholder="메모"></div>' +
     '<div class="v3sf-btns"><button type="button" id="v3sfSave" style="flex:1;background:#1F5FD6;color:#fff;border:none" onclick="v3SchedSave()">등록</button><button type="button" style="width:84px;background:#fff;border:1px solid #D5D8DD;color:#1A1C20" onclick="v3SchedClose()">취소</button></div></div>' +
-    (rows.length ? rows.join('') : '<div class="v3-empty">이 날은 일정·단발업무·문서가 없어요.</div>');
+    (rows.length ? rows.join('') : '<div class="v3-empty">이 날은 일정·나의수첩·문서가 없어요.</div>');
   if (wasOpen && v3SchedEdit !== null) v3SchedFill(v3SchedEdit);
   else if (wasOpen) v3SchedOpenNew();
 };
@@ -16933,7 +16933,7 @@ function v3ChooseDocType(cb){
 })();
 </script>
 <script>
-/* ===== [§34] 단발업무 진행기록 — 언제·어떻게 진행됐고, 다음 진행은 무엇인지 (방글라데시처럼 오래 걸리는 일) ===== */
+/* ===== [§34] 나의수첩 진행기록 — 언제·어떻게 진행됐고, 다음 진행은 무엇인지 (방글라데시처럼 오래 걸리는 일) ===== */
 (function(){
   function $(id){ return document.getElementById(id); }
   function esc(x){ return String(x == null ? '' : x).replace(/[&<>"]/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -17314,7 +17314,7 @@ function v3ChooseDocType(cb){
     go('todo');
     setTimeout(function(){
       var inp = $('todoTask'); setVal(inp, text);
-      ask('단발업무에 "' + text + '" 를 적었어요.', function(){
+      ask('나의수첩에 "' + text + '" 를 적었어요.', function(){
         if (typeof saveOrUpdateTodo === 'function' && $('todoTask') && $('todoTask').value.trim()) { saveOrUpdateTodo(); return '저장했어요.'; }
         return '저장하지 못했어요. 화면에서 추가 버튼을 눌러 주세요.';
       });
@@ -17356,7 +17356,7 @@ function v3ChooseDocType(cb){
 
   /* ---------- 메뉴 이동 (앱의 모든 화면) ---------- */
   var NAV = [
-    [/(오늘\s*업무|홈|첫\s*화면)/, 'hub', '오늘업무'], [/일정/, 'schedule', '일정관리'], [/(할\s*일|단발)/, 'todo', '단발업무'],
+    [/(오늘\s*업무|홈|첫\s*화면)/, 'hub', '오늘업무'], [/일정/, 'schedule', '일정관리'], [/(할\s*일|단발|수첩)/, 'todo', '나의수첩'],
     [/(현장\s*관리|사업\s*관리|사업)/, 'crm', '사업관리'], [/(담당자|명함)/, 'contacts', '담당자'], [/(거래처|사업자)/, 'biz', '거래처'],
     [/외근/, 'fieldlog', '외근 일지'], [/(주변|근처)/, 'near', '내 주변 거래처'], [/대장/, 'ledger', '대장관리'],
     [/맨홀\s*발주/, 'order_manhole', '맨홀발주'], [/일반\s*발주/, 'order_po', '일반발주'], [/(파일\s*추출|추출)/, 'order_extract', '파일추출'], [/펌프/, 'order_pump', '펌프맨홀'],
@@ -17392,7 +17392,7 @@ function v3ChooseDocType(cb){
     if (/(삭제|지워|지우|없애)/.test(t)) {   // AI가 안 될 때도 지우기는 되게
       var w0 = parseWhen(t), mt = w0.rest.replace(/(일정|할\s*일|외근\s*일지|외근|문서|삭제|지워|지우기|지우|없애|해\s*줘|해줘|해|줘|주세요|좀|을|를|은|는|그거|그)(?=\s|$)/g, ' ').replace(/(일정|삭제|지워)/g, ' ').replace(/\s+/g, ' ').trim();
       if (/외근/.test(t)) return planDelLog({ match: mt, date: w0.date });
-      if (/할\s*일|단발/.test(t)) return planCompleteTodo(mt);
+      if (/할\s*일|단발|수첩/.test(t)) return planCompleteTodo(mt);
       if (/(견적서|발주서|명세서|문서)/.test(t)) return planDelDoc({ match: mt, date: w0.date });
       return planDelSched({ match: mt, date: w0.date || '' });
     }
@@ -17403,7 +17403,7 @@ function v3ChooseDocType(cb){
       if (!u.length) return say('미입금 건이 없어요.', listenAgain);
       return say('미입금 ' + u.length + '건이에요. ' + u.slice(0, 4).map(function(x){ return (x.company || '') + ' ' + won(x.amount); }).join(', ') + (u.length > 4 ? ' 외 ' + (u.length - 4) + '건' : '') + '.', listenAgain);
     }
-    if (/(할\s*일|할일|단발).*(뭐|목록|알려|있어|남은)/.test(t) && !/추가|등록/.test(t)) {
+    if (/(할\s*일|할일|단발|수첩).*(뭐|목록|알려|있어|남은)/.test(t) && !/추가|등록/.test(t)) {
       go('todo'); var a = activeTodos(); if (!a.length) return say('남은 할 일이 없어요.', listenAgain);
       return say('남은 할 일 ' + a.length + '건이에요. ' + a.slice(0, 5).map(function(x, i){ return (i + 1) + '번 ' + x.task; }).join(', ') + '.', listenAgain);
     }
@@ -17413,7 +17413,7 @@ function v3ChooseDocType(cb){
       if (!hits.length) return say(m[1] + ' 연락처를 찾지 못했어요.', listenAgain);
       return say(hits.slice(0, 2).map(function(h){ return h.who + ', ' + String(h.phone).replace(/-/g, ' '); }).join('. ') + '.', listenAgain);
     }
-    if ((m = t.match(/^(?:할\s*일|할일|단발\s*업무|단발)\s*(?:추가|등록|메모|넣어\s*줘?|적어\s*줘?)?\s*(.*)$/))) { var tx = m[1].replace(/^(해\s*줘|좀)\s*/, '').trim(); if (!tx) { V.pending = { kind: 'todoText' }; go('todo'); return say('어떤 할 일을 추가할까요?', listenAgain); } return planTodo(tx); }
+    if ((m = t.match(/^(?:할\s*일|할일|나의\s*수첩|수첩|단발\s*업무|단발)\s*(?:추가|등록|메모|넣어\s*줘?|적어\s*줘?)?\s*(.*)$/))) { var tx = m[1].replace(/^(해\s*줘|좀)\s*/, '').trim(); if (!tx) { V.pending = { kind: 'todoText' }; go('todo'); return say('어떤 할 일을 추가할까요?', listenAgain); } return planTodo(tx); }
     if ((m = t.match(/^일정\s*(?:추가|등록|잡아\s*줘?|넣어\s*줘?)?\s*(.*)$/)) || (m = t.match(/^(.*?)\s*일정\s*(?:추가|등록|잡아\s*줘?|넣어\s*줘?)?$/))) { var sx = (m[1] || '').trim(); if (!sx) { V.pending = { kind: 'schedText' }; go('schedule'); return say('언제, 무슨 일정인가요?', listenAgain); } return planSched(sx); }
     if ((m = t.match(/^(?:외근|현장)\s*(?:메모|일지|기록)\s*(.*)$/)) || (m = t.match(/^메모\s*(.*)$/))) { var mx = m[1].trim(); if (!mx) { V.pending = { kind: 'memoText' }; go('fieldlog'); return say('외근 메모 내용을 말해 주세요.', listenAgain); } return planMemo(mx); }
     if (/(열어|보여|가자|가\s*줘|화면|띄워)/.test(t)) {
@@ -17641,7 +17641,7 @@ function v3ChooseDocType(cb){
 </script>
 
 <script>
-/* 경조사는 PC 프로그램으로 옮김. 오늘업무의 '🖨 경조사 인쇄' 단발업무 처리만 남김: [🖨 인쇄] [인쇄 완료] */
+/* 경조사는 PC 프로그램으로 옮김. 오늘업무의 '🖨 경조사 인쇄' 나의수첩 처리만 남김: [🖨 인쇄] [인쇄 완료] */
 function gjTodoFileId(t){ var p = t && t.progress; if (!Array.isArray(p)) return ''; for (var i = 0; i < p.length; i++) if (p[i] && p[i].gj) return p[i].gj; return ''; }
 function gjOpenPdf(fileId){ var u = 'https://drive.google.com/file/d/' + fileId + '/view'; var w = window.open(u, '_blank'); if (!w) location.href = u; }
 function gjPrint(fileId){
@@ -17779,7 +17779,7 @@ body:has(.custom-modal:not(#docHistoryModal):not(#bizModal)[style*="display: fle
 /* ===== [§1-E-9] 새 홈 v4 ===== */
 (function(){
   var CHECK = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1F8A4C" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"></path></svg>';
-  var DONE = { ex: '추출 대기 없음', sched: '오늘 일정 없음', todo: '단발업무 없음', quote: '견적 대기 없음', money: '미입금 없음' };
+  var DONE = { ex: '추출 대기 없음', sched: '오늘 일정 없음', todo: '나의수첩 없음', quote: '견적 대기 없음', money: '미입금 없음' };
   /* 먼저 챙길 일: 오래된 미입금(30일↑), 답 없는 견적(3일↑) 중 가장 급한 2건 */
   function v4First(){
     var d = window.hubBriefingData || {}, out = [];
