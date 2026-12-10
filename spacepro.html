@@ -231,8 +231,8 @@ h1{margin:0;font-size:24px;font-weight:800;letter-spacing:-.4px}
   <div class="top"><h2 id="homeName">스페이스프로</h2><button type="button" class="ib" id="homeSet" aria-label="기본설정">⚙️</button></div>
   <div class="wrap">
     <div class="sum">
-      <div class="card"><small>오늘 할 일</small><b id="sTodo">0건</b></div>
-      <div class="card"><small>미입금</small><b id="sMoney">0원</b></div>
+      <div class="card" data-go="note" style="cursor:pointer"><small>오늘 할 일</small><b id="sTodo">0건</b></div>
+      <div class="card" data-go="money" style="cursor:pointer"><small>미입금</small><b id="sMoney">0원</b></div>
     </div>
     <div class="tiles">
       <button type="button" class="tile" data-go="doc"><i>📄</i>서류작성</button>
@@ -240,6 +240,7 @@ h1{margin:0;font-size:24px;font-weight:800;letter-spacing:-.4px}
       <button type="button" class="tile" data-go="biz"><i>🏢</i>거래명부</button>
       <button type="button" class="tile" data-go="money"><i>💰</i>입금관리</button>
       <button type="button" class="tile" data-go="note"><i>📒</i>나의수첩</button>
+      <button type="button" class="tile" data-go="dlv"><i>📦</i>납품현황</button>
     </div>
   </div>
 </div>
@@ -360,6 +361,27 @@ h1{margin:0;font-size:24px;font-weight:800;letter-spacing:-.4px}
     <button type="button" class="btn" id="pgAdd" style="margin-top:10px">저장</button>
   </div>
 </div></div>
+
+<!-- 나의수첩 -->
+<div class="v" id="vNote">
+  <div class="top"><button type="button" class="ib" data-home aria-label="뒤로">←</button><h2>나의수첩</h2></div>
+  <div class="wrap">
+    <div class="card sec" style="padding:12px">
+      <textarea id="ntText" rows="2" placeholder="할 일" style="width:100%;padding:10px 12px;border:1px solid #D5D8DD;border-radius:10px;font:inherit;font-size:16px"></textarea>
+      <div style="display:flex;gap:8px;margin-top:8px"><input id="ntDate" type="date" style="flex:1;height:46px;padding:0 10px;border:1px solid #D5D8DD;border-radius:10px;font-size:16px"><button type="button" class="btn" id="ntAdd" style="width:110px">추가</button></div>
+    </div>
+    <div class="seg"><button type="button" data-nt="on">할 일 <span id="nNote"></span></button><button type="button" data-nt="done">완료</button></div>
+    <div id="ntList"></div>
+  </div>
+</div>
+<!-- 납품현황 (거래명세서 모아 보기) -->
+<div class="v" id="vDlv">
+  <div class="top"><button type="button" class="ib" data-home aria-label="뒤로">←</button><h2>납품현황</h2></div>
+  <div class="wrap">
+    <input class="search" id="dvQ" type="search" placeholder="거래처·현장 검색" style="margin-top:0">
+    <div id="dvList"></div>
+  </div>
+</div>
 
 <div class="busy" id="busy"><div class="spin"></div></div>
 <div class="toast" id="toast"></div>
@@ -558,7 +580,7 @@ function saveSetup() {
 }
 
 /* ===== 홈 ===== */
-function goHome() { $('homeName').textContent = ME.profile['상호'] || '스페이스프로'; show('vHome'); try { homeSum(); loadDeps(); } catch (e) {} }
+function goHome() { $('homeName').textContent = ME.profile['상호'] || '스페이스프로'; show('vHome'); try { homeSum(); loadDeps(); noteSum(); loadNotes(); } catch (e) {} }
 
 /* ===== 거래명부: 거래처(사업자등록증) · 담당자(명함) — 찍으면 바로 저장 ===== */
 var BK = { tab: 'biz', biz: [], people: [], cur: null, curTab: 'biz' };
@@ -902,6 +924,101 @@ $('pgAdd').onclick = function () {
 };
 $('pgList').onclick = function (e) { var b = e.target.closest('[data-pi]'); if (b && confirm('이 기록을 지울까요?')) { MN.pgList.splice(+b.dataset.pi, 1); savePg(); } };
 $('pgX').onclick = function () { $('pgSheet').classList.remove('on'); };
+
+/* ===== 나의수첩: 할 일 · 진행기록 (진행기록 창은 입금관리와 같은 창을 씀) ===== */
+var NT = { list: [], tab: 'on' };
+try { NT.list = JSON.parse(ls('sp_notes_v1') || '[]') || []; } catch (e) {}
+function noteCache() { ls('sp_notes_v1', JSON.stringify(NT.list)); }
+function noteSum() { var t = today(); $('sTodo').textContent = NT.list.filter(function (n) { return n.status !== '완료' && (!n.date || n.date <= t); }).length + '건'; }
+function loadNotes(cb) { return run('spNoteList').then(function (r) { if (r && r.success) { NT.list = r.notes || []; noteCache(); noteSum(); cb && cb(); } }).catch(function () {}); }
+function openNotes() { show('vNote'); $('ntDate').value = today(); renderNotes(); loadNotes(renderNotes); }
+function renderNotes() {
+  [].forEach.call(document.querySelectorAll('[data-nt]'), function (b) { b.classList.toggle('on', b.dataset.nt === NT.tab); });
+  var t = today(), act = NT.list.filter(function (n) { return n.status !== '완료'; });
+  $('nNote').textContent = act.length || '';
+  var l = NT.list.filter(function (n) { return (NT.tab === 'on') === (n.status !== '완료'); }).sort(function (a, b) { return String(a.date || '9').localeCompare(String(b.date || '9')) * (NT.tab === 'on' ? 1 : -1); });
+  $('ntList').innerHTML = l.length ? l.map(function (n) {
+    var late = n.status !== '완료' && n.date && n.date < t, x = n.progress[n.progress.length - 1];
+    return '<div class="dp" data-nid="' + esc(n.id) + '"><div class="t"><b style="font-weight:800' + (n.status === '완료' ? ';color:#9AA0A8;text-decoration:line-through' : '') + '">' + esc(n.text) + '</b></div>' +
+      (n.date ? '<small' + (late ? ' style="color:#B42318;font-weight:800"' : '') + '>' + esc(n.date.slice(5).replace('-', '/')) + (late ? ' 부터 밀림' : '') + '</small>' : '') +
+      (x ? '<div class="pg">📈 ' + esc(String(x.d).slice(5).replace('-', '/')) + ' ' + esc(x.t) + (x.n ? ' → ' + esc(x.n) : '') + '</div>' : '') +
+      '<div class="act"><button type="button" data-npg>📈 진행' + (n.progress.length ? ' ' + n.progress.length : '') + '</button><button type="button" data-nedit>수정</button><button type="button" data-ndel>삭제</button>' +
+      (n.status === '완료' ? '<button type="button" class="go" data-nundo>되돌리기</button>' : '<button type="button" class="go" data-ndone>완료</button>') + '</div></div>';
+  }).join('') : '<div class="empty">' + (NT.tab === 'on' ? '남은 할 일이 없어요' : '완료한 일이 없어요') + '</div>';
+}
+function saveNote(n, msg) {
+  var k = NT.list.findIndex(function (x) { return x.id === n.id; }); if (k >= 0) NT.list[k] = n; else if (n.id) NT.list.unshift(n);
+  noteCache(); renderNotes(); noteSum();
+  return run('spSaveNote', n).then(function (r) {
+    if (!r || !r.success) { toast('⚠️ ' + ((r && r.error) || '저장하지 못했어요')); return; }
+    var j = NT.list.findIndex(function (x) { return x === n || x.id === n.id; }); if (j >= 0) NT.list[j] = r.note; else NT.list.unshift(r.note);
+    noteCache(); renderNotes(); noteSum(); if (msg) toast(msg);
+    return r.note;
+  }).catch(fail);
+}
+$('ntAdd').onclick = function () {
+  var t = $('ntText').value.trim(); if (!t) { toast('할 일을 적어 주세요'); return; }
+  var n = { id: '', date: $('ntDate').value || today(), text: t, status: '진행', progress: [] };
+  NT.list.unshift(n); $('ntText').value = ''; NT.tab = 'on'; saveNote(n, '✅ 적었어요');
+};
+[].forEach.call(document.querySelectorAll('[data-nt]'), function (b) { b.onclick = function () { NT.tab = b.dataset.nt; renderNotes(); }; });
+$('ntList').onclick = function (e) {
+  var card = e.target.closest('[data-nid]'); if (!card) return;
+  var n = NT.list.find(function (x) { return x.id === card.dataset.nid; }); if (!n) return;
+  if (e.target.closest('[data-ndone]')) { n.status = '완료'; saveNote(n, '✅ 완료'); }
+  else if (e.target.closest('[data-nundo]')) { n.status = '진행'; saveNote(n); }
+  else if (e.target.closest('[data-ndel]')) {
+    if (!confirm('이 할 일을 지울까요?')) return;
+    NT.list = NT.list.filter(function (x) { return x !== n; }); noteCache(); renderNotes(); noteSum();
+    run('spDeleteNote', n.id).then(function (r) { toast(r && r.success ? '🗑 지웠어요' : '⚠️ 지우지 못했어요'); }).catch(fail);
+  }
+  else if (e.target.closest('[data-nedit]')) {
+    var t = prompt('할 일', n.text); if (t === null || !t.trim()) return;
+    var d = prompt('날짜 (예: ' + today() + ')', n.date || today()); if (d === null) return;
+    n.text = t.trim(); n.date = /^\d{4}-\d{2}-\d{2}$/.test(d.trim()) ? d.trim() : n.date; saveNote(n, '✅ 고쳤어요');
+  }
+  else if (e.target.closest('[data-npg]')) openNotePg(n);
+};
+/* 진행기록 창을 나의수첩에도 사용 */
+var PGT = null;
+function openNotePg(n) {
+  PGT = n; MN.pgComp = ''; MN.pgList = (n.progress || []).slice();
+  $('pgTitle').textContent = '📈 ' + n.text.slice(0, 30); $('pgDate').value = today(); $('pgText').value = ''; $('pgNext').value = '';
+  renderPg(); $('pgSheet').classList.add('on');
+}
+var _savePg = savePg;
+savePg = function () {
+  if (!PGT) return _savePg();
+  PGT.progress = MN.pgList.slice(); renderPg(); saveNote(PGT, '📈 저장했어요');
+};
+$('pgX').addEventListener('click', function () { PGT = null; });
+var _openPg = openPg; openPg = function (c) { PGT = null; _openPg(c); };
+
+/* ===== 납품현황: 거래명세서를 거래처·현장별로 모아 보기 ===== */
+function openDlv() {
+  show('vDlv'); renderDlv();
+  run('spDocList').then(function (r) { if (r && r.success) { DC.docs = r.docs || []; ls('sp_docs_v1', JSON.stringify(DC.docs)); renderDlv(); } }).catch(fail);
+}
+function renderDlv() {
+  var q = nk($('dvQ').value), g = {};
+  DC.docs.filter(function (d) { return d.type === '거래명세서'; }).forEach(function (d) {
+    if (q && nk([d.company, d.site].join(' ')).indexOf(q) < 0) return;
+    var k = nk(d.company) + '|' + nk(d.site);
+    (g[k] = g[k] || { company: d.company, site: d.site, docs: [], total: 0, last: '' }).docs.push(d);
+    g[k].total += d.total || 0; if (String(d.date) > g[k].last) g[k].last = String(d.date);
+  });
+  var l = Object.keys(g).map(function (k) { return g[k]; }).sort(function (a, b) { return b.last.localeCompare(a.last); });
+  $('dvList').innerHTML = l.length ? l.map(function (x) {
+    x.docs.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
+    return '<div class="dp"><div class="t"><b>' + esc(x.company) + '</b><span class="amt" style="color:var(--ink)">' + won(x.total) + '원</span></div><small>' + esc(x.site || '(현장명 없음)') + ' · 명세서 ' + x.docs.length + '건</small>' +
+      x.docs.map(function (d) {
+        var items = (d.items || []).map(function (it) { return it.name + ' ' + qtyText(it.qty) + (it.unit || ''); }).join(', ');
+        return '<div class="li" data-doc="' + esc(d.id) + '" style="padding:10px 0;border-bottom:1px solid #F0F1F3"><div class="m"><b style="font-size:14px">' + esc(d.date) + ' · ' + won(d.total) + '원</b><small>' + esc(items) + '</small></div></div>';
+      }).join('') + '</div>';
+  }).join('') : '<div class="empty">' + (q ? '찾는 납품이 없어요' : '거래명세서를 쓰면 여기에 모여요') + '</div>';
+}
+$('dvQ').oninput = renderDlv;
+$('dvList').onclick = function (e) { var li = e.target.closest('[data-doc]'); if (li) { openDoc('', li.dataset.doc); $('edBack').onclick = function () { $('edBack').onclick = openDocs; openDlv(); }; } };
 
 /* ===== 파일에서 품목 읽기: 사진 · PDF · 엑셀 · 워드 · 한글 · 복사한 글 / 맨홀 주문서는 맨홀마다 한 줄 ===== */
 var EX = { data: null, mode: 'mix' };
@@ -1439,7 +1556,7 @@ $('setBack').onclick = goHome;
 $('homeSet').onclick = function () { fillSetup(); show('vSetup'); };
 $('sealDel').onclick = function () { sealNew = ''; sealRemove = true; $('sealBox').classList.remove('on'); };
 [].forEach.call(document.querySelectorAll('[data-logout]'), function (a) { a.onclick = function (e) { e.preventDefault(); logout(); }; });
-[].forEach.call(document.querySelectorAll('[data-go]'), function (b) { b.onclick = function () { if (b.dataset.go === 'money') openMoney(); else if (b.dataset.go === 'biz') openBook(); else if (b.dataset.go === 'doc') openDocs(); else if (b.dataset.go === 'order') openOrders(); else toast('다음 단계에서 만들어요'); }; });
+[].forEach.call(document.querySelectorAll('[data-go]'), function (b) { b.onclick = function () { if (b.dataset.go === 'note') openNotes(); else if (b.dataset.go === 'dlv') openDlv(); else if (b.dataset.go === 'money') openMoney(); else if (b.dataset.go === 'biz') openBook(); else if (b.dataset.go === 'doc') openDocs(); else if (b.dataset.go === 'order') openOrders(); else toast('다음 단계에서 만들어요'); }; });
 photoButtons();
 if (!ls(CFG.RT) && !(tok && Date.now() < tokExp)) show('vLogin'); else gate();
 </script>
