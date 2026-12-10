@@ -26,6 +26,12 @@ a{color:inherit}
 .lead b{color:#1A1C20}
 .bar{position:sticky;top:0;z-index:5;background:#F4F5F7;padding:6px 0;display:flex;flex-direction:column;gap:6px}
 .search{display:flex;gap:6px}
+.sels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.sels .sel{width:100%;min-width:0;border-radius:12px;height:44px}
+.hs{font-size:13px;font-weight:500;color:#6B7079;margin-left:6px}
+.btn.ic{width:44px;padding:0;font-size:20px}
+.meta{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;margin-top:4px}
+.meta details{display:inline}
 .search input{flex:1;min-width:0;font:inherit;font-size:16px;height:44px;padding:0 12px;border:1px solid #D5D8DD;border-radius:12px;background:#fff}
 .row{display:flex;gap:6px;align-items:center;overflow-x:auto;padding-bottom:2px;-webkit-overflow-scrolling:touch}
 .lab{flex:none;color:#6B7079;font-size:12px;min-width:28px}
@@ -37,7 +43,8 @@ select.sel{font:inherit;font-size:16px;height:38px;border:1px solid #D5D8DD;bord
 .btn.primary{background:#1D4ED8;color:#fff}
 .btn.armed{background:#C0392B;color:#fff}
 .btn:disabled{opacity:.5}
-.funnel{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px}
+.funnel{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;-webkit-overflow-scrolling:touch}
+.funnel .stage{flex:1 0 92px}
 .stage{appearance:none;text-align:left;font:inherit;background:#fff;border:2px solid transparent;border-radius:16px;padding:10px 12px;min-height:76px;cursor:pointer;display:flex;flex-direction:column;gap:2px;box-shadow:0 1px 4px rgba(20,22,26,.05)}
 .stage[aria-pressed="true"]{border-color:#1D4ED8}
 .stage .s{font-size:12px;color:#6B7079}
@@ -60,7 +67,6 @@ table.t td{padding:10px 6px;border-bottom:1px solid #EEF0F3;vertical-align:top;l
 .sub{display:block;color:#6B7079;font-size:13px;margin-top:2px}
 .flow{display:block;font-size:13px;margin-top:4px}
 .todo{display:block;margin-top:4px;font-weight:700}
-.todo::before{content:"할 일 · ";color:#6B7079;font-weight:400}
 .tel{display:block;margin-top:4px;font-size:13px}
 .tel a{font-weight:700}
 .amt{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:14px}
@@ -68,7 +74,7 @@ table.t td{padding:10px 6px;border-bottom:1px solid #EEF0F3;vertical-align:top;l
 .badge.hot{background:#C0392B;color:#fff}.badge.soon{background:#F2B233;color:#1a1a1a}
 .badge.done{color:#8A8F98}.badge.chk{background:#FFF4D6;color:#7A5A00}.badge.our{background:#0F766E;color:#fff}
 details.more summary,details.proc summary{cursor:pointer;color:#6B7079;font-size:13px;margin-top:6px;list-style:none;display:inline-block}
-details.proc summary{margin-left:12px}
+
 details summary::-webkit-details-marker{display:none}
 details.more ul{margin:6px 0 0;padding-left:16px;font-size:13px;line-height:1.6}
 .act{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
@@ -88,7 +94,7 @@ details.more ul{margin:6px 0 0;padding-left:16px;font-size:13px;line-height:1.6}
 <div class="wrap">
   <div class="top">
     <div class="tt"><h1>영업 지역 조달청 프로젝트</h1><small id="updated"></small></div>
-    <button type="button" class="btn" id="reload" aria-label="새로 고침">새로고침</button>
+    <button type="button" class="btn ic" id="reload" aria-label="새로 고침">↻</button>
     <a class="btn" href="./" style="text-decoration:none;display:flex;align-items:center">나의 업무</a>
   </div>
 
@@ -103,46 +109,29 @@ details.more ul{margin:6px 0 0;padding-left:16px;font-size:13px;line-height:1.6}
   <div class="err" id="err"></div>
 
   <div id="app" hidden>
-    <div class="card"><p class="lead" id="lead">불러오는 중이에요… <span class="spin"></span></p></div>
-
     <div class="bar" id="filters">
-      <div class="search">
-        <input type="search" id="q" placeholder="사업명·수요기관·업체·공고번호 검색" aria-label="사업 검색" autocomplete="off">
-        <button type="button" class="btn" id="resetAll">모두 지우기</button>
-      </div>
-      <div class="row"><span class="lab">지역</span><select class="sel" id="region" aria-label="지역"><option value="all">전체 지역</option></select>
-        <span class="lab" style="margin-left:6px">종류</span>
-        <button class="chip" data-p="kind" data-v="all" aria-pressed="true">전체</button>
-        <button class="chip" data-p="kind" data-v="용역" aria-pressed="false">용역</button>
-        <button class="chip" data-p="kind" data-v="공사" aria-pressed="false">공사</button>
-        <button class="chip" data-p="kind" data-v="자재" aria-pressed="false">자재</button>
-      </div>
-      <div class="row"><span class="lab">분야</span>
-        <button class="chip" data-p="bunya" data-v="all" aria-pressed="true">전체</button>
-        <button class="chip" data-p="bunya" data-v="상수" aria-pressed="false">상수</button>
-        <button class="chip" data-p="bunya" data-v="하수" aria-pressed="false">하수</button>
-        <button class="chip" data-p="bunya" data-v="추진관" aria-pressed="false">추진관</button>
-        <button class="chip" data-p="bunya" data-v="환경공단" aria-pressed="false">환경공단</button>
+      <div class="search"><input type="search" id="q" placeholder="검색" aria-label="사업 검색" autocomplete="off"></div>
+      <div class="sels">
+        <select class="sel" id="region" aria-label="지역"><option value="all">전체 지역</option></select>
+        <select class="sel" id="kind" aria-label="종류"><option value="all">전체 종류</option><option>용역</option><option>공사</option><option>자재</option></select>
+        <select class="sel" id="bunya" aria-label="분야"><option value="all">전체 분야</option><option>상수</option><option>하수</option><option>추진관</option><option>환경공단</option></select>
       </div>
     </div>
 
     <div class="card" id="todo">
       <h2 class="h">오늘 할 영업</h2>
-      <p class="note">공고들을 사업 하나로 묶어, 지금 단계에서 해야 할 일을 보여 줘요. 위의 검색·지역·종류·분야가 함께 걸려요.</p>
       <div class="row" id="todoChips"></div>
       <div class="list" id="todoList"></div>
       <p class="empty" id="todoEmpty"></p>
-      <details class="more" style="margin-top:10px">
-        <summary>연락처가 없는 업체 <b id="needN">0</b>곳 · 제미니에게 보낼 목록 보기</summary>
-        <p class="note" style="margin-top:6px">할 일(설계사·시공사·종료 검토)에 나온 업체 중 「업체연락처」 탭에 없는 곳이에요. [목록 복사]를 눌러 제미니에게 붙여 넣으면 돼요.</p>
-        <div class="act"><button type="button" class="btn" id="needCopy">목록 복사</button><span class="msg" id="needMsg"></span></div>
+      <details class="more" id="needBox">
+        <summary>연락처 없는 업체 <b id="needN">0</b></summary>
+        <div class="act"><button type="button" class="btn" id="needCopy">제미니용 목록 복사</button><span class="msg" id="needMsg"></span></div>
         <ol class="need" id="needList"></ol>
       </details>
     </div>
 
     <div class="card" id="ours">
-      <h2 class="h">당사 계약 사업</h2>
-      <p class="note" id="oursNote"></p>
+      <h2 class="h">당사 계약 <small class="hs" id="oursNote"></small></h2>
       <div class="list" id="oursList"></div>
       <p class="empty" id="oursEmpty"></p>
     </div>
@@ -151,20 +140,17 @@ details.more ul{margin:6px 0 0;padding-left:16px;font-size:13px;line-height:1.6}
 
     <div class="card">
       <h2 class="h">분야 × 단계</h2>
-      <p class="note">사업 수예요. 숫자를 누르면 바로 아래에 그 사업들이 나와요.</p>
       <div class="tw"><table class="t mx"><thead><tr id="mxHead"></tr></thead><tbody id="mxBody"></tbody></table></div>
     </div>
 
     <div class="card" id="listCard">
       <h2 class="h" id="listTitle"></h2>
-      <p class="note">사업명을 누르면 가장 최근 공고가 나라장터에서 열리고, "공고 n건"을 누르면 묶인 공고가 모두 보여요.</p>
       <div class="list" id="stageList"></div>
       <p class="empty" id="stageEmpty"></p>
     </div>
 
     <details class="card" id="excluded">
-      <summary class="h" style="cursor:pointer;font-size:15px">분류에서 뺀 것 <span id="exN">0</span>건 · 옮기기·삭제</summary>
-      <p class="note" style="margin-top:8px">관리지역(부산·울산·경남) 밖 상수·하수, 마감일을 읽을 수 없는 것, 삭제한 것이에요. [옮기기]·[삭제]를 두 번 누르면 시트 「분류수정」 탭에 한 줄 적히고 원래 탭은 그대로 둬요. [원래대로]로 되돌릴 수 있어요.</p>
+      <summary class="h" style="cursor:pointer;font-size:15px;margin:0">분류에서 뺀 것 <span id="exN">0</span></summary>
       <div class="list" id="exList"></div>
     </details>
   </div>
@@ -323,7 +309,7 @@ function calcItems(R) {
     if (!n || out.has(n)) return;
     var region = N.region(o.수요기관, o.사업명), home = HOME.indexOf(region) >= 0, 분야, 제외사유 = '';
     if (envSet.has(n) || /한국환경공단/.test(o.수요기관)) 분야 = '환경공단';
-    else if (chuSet.has(n)) 분야 = '추진관';
+    else if (chuSet.has(n) || /추진관/.test(o.사업명)) 분야 = '추진관';
     else {
       분야 = o.분야 === '상수' || o.분야 === '하수' ? o.분야 : (o.기본 || fieldOf(o.사업명 + ' ' + o.수요기관) || '상수·하수');
       if (!home) 제외사유 = '관리지역 밖(' + region + ')';
@@ -498,9 +484,7 @@ function telLine(p) {
     if (c.직통) { var a2 = N.el('a', null, ' · ' + c.직통); a2.href = 'tel:' + c.직통.replace(/[^\d+]/g, ''); line.append(a2); }
     if (c.담당) line.append(document.createTextNode(' · ' + c.담당));
     if (/^https?:\/\//i.test(c.출처)) { line.append(document.createTextNode(' · ')); line.append(N.link(c.출처, '출처')); }
-    else { line.append(document.createTextNode(' ')); line.append(N.el('span', 'badge chk', '출처 없음')); }
-    if (c.확인일) line.append(document.createTextNode(' · ' + c.확인일 + ' 확인'));
-  } else line.append(N.el('span', 'badge chk', '연락처 없음 · 제미니 요청'));
+  } else line.append(N.el('span', 'sub', '연락처 없음'));
   return line;
 }
 function projRow(p, withActions) {
@@ -508,7 +492,7 @@ function projRow(p, withActions) {
   var a = N.el('div'); a.append(badge(p));
   var b = N.el('div');
   b.append(N.link(p.링크, p.사업명, 'ttl'));
-  b.append(N.el('span', 'sub', [p.분야, p.지역, p.수요기관, p.단계 + (p.자재상태 ? ' · ' + p.자재상태 : '')].filter(Boolean).join(' · ')));
+  b.append(N.el('span', 'sub', [p.분야, p.수요기관, p.종료사유].filter(Boolean).join(' · ')));
   var flow = [];
   if (p.설계사) flow.push('설계 ' + p.설계사);
   if (p.시공사) flow.push('시공 ' + p.시공사);
@@ -516,24 +500,22 @@ function projRow(p, withActions) {
   if (flow.length >= 2) b.append(N.el('span', 'flow', flow.join(' → ')));
   if (p.할일 && !p.제외사유) b.append(N.el('span', 'todo', p.할일));
   if (p.연락대상 && !p.제외사유) b.append(telLine(p));
-  if (p.공고.length === 1) {
-    var g0 = p.공고[0];
-    b.append(N.el('span', 'sub', [g0.날짜, g0.낙찰률 != null ? '낙찰률 ' + g0.낙찰률 + '%' : '', g0.공고번호].filter(Boolean).join(' · ')));
-  } else if (p.공고.length >= 2) {
+  var meta = N.el('div', 'meta');
+  if (p.공고.length >= 2) {
     var det = N.el('details', 'more');
-    det.append(N.el('summary', null, '공고 ' + p.공고.length + '건 보기'));
+    det.append(N.el('summary', null, '공고 ' + p.공고.length));
     var ul = N.el('ul');
     p.공고.forEach(function (g) {
       var li = N.el('li');
-      li.append(document.createTextNode('[' + g.종류 + '·' + g.단계 + '] '));
+      li.append(document.createTextNode(g.단계 + ' · '));
       li.append(N.link(g.링크, g.공고명));
-      li.append(N.el('span', 'sub', [g.날짜, g.업체 ? '낙찰 ' + g.업체 : '', g.낙찰률 != null ? g.낙찰률 + '%' : '', g.금액억 != null ? N.fmt(g.금액억, 'eok') + '억' : '', g.공고번호].filter(Boolean).join(' · ')));
+      li.append(N.el('span', 'sub', [g.날짜, g.업체, g.낙찰률 != null ? g.낙찰률 + '%' : '', g.금액억 != null ? N.fmt(g.금액억, 'eok') + '억' : ''].filter(Boolean).join(' · ')));
       ul.append(li);
     });
-    det.append(ul); b.append(det);
+    det.append(ul); meta.append(det);
   }
-  if (p.종료사유) b.append(N.el('span', 'sub', '종료 사유: ' + p.종료사유));
-  if (withActions !== false) b.append(actions(p));
+  if (withActions !== false) meta.append(actions(p));
+  b.append(meta);
   var c = N.el('div', 'amt', N.fmt(p.금액억, 'eok'));
   row.append(a, b, c);
   return row;
@@ -567,7 +549,7 @@ function write(box, calls) {
 function fixRowOf(p, 처리, 값) { return ['분류수정!A1', [p.대표공고번호, 처리, 값 || '', N.ymd(new Date()), p.사업명]]; }
 function actions(p) {
   var det = N.el('details', 'proc');
-  det.append(N.el('summary', null, '처리 ▾'));
+  det.append(N.el('summary', null, '처리'));
   var box = N.el('div', 'act');
   if (p.단계 === '종료사업') box.append(twoTap('종료 취소', function () { write(box, [fixRowOf(p, '종료취소')]); }));
   else {
@@ -602,14 +584,6 @@ function exActions(p) {
 function render() {
   var V = view();
   var cnt = function (f) { return V.filter(f).length; };
-  // 요약
-  var lead = $('lead'); lead.replaceChildren();
-  var bits = [['지금 할 일이 있는 사업은 ', cnt(function (x) { return x.할일 && x.할일유형 !== '당사 관리'; }), '건이에요. 설계사 '],
-    ['', cnt(function (x) { return x.할일유형 === '설계사 연락'; }), '건, 최근 60일 시공 낙찰 '],
-    ['', cnt(function (x) { return x.단계 === '자재확인' && x.시공사 && x.경과일 != null && x.경과일 <= 60; }), '건, 7일 안에 마감되는 입찰 '],
-    ['', cnt(function (x) { return x.열림 && x.남은일 != null && x.남은일 <= 7; }), '건이 있어요.']];
-  bits.forEach(function (t) { if (t[0]) lead.append(document.createTextNode(t[0])); lead.append(N.el('b', null, N.fmt(t[1]))); lead.append(document.createTextNode(t[2])); });
-
   // 지역 고르기
   var reg = new Map(); DATA.projects.filter(function (x) { return !x.제외사유; }).forEach(function (x) { reg.set(x.지역, (reg.get(x.지역) || 0) + 1); });
   var home = ['부산', '울산', '경남'];
@@ -618,7 +592,7 @@ function render() {
   regs.forEach(function (r) { sel.append(new Option(r[0] + ' (' + r[1] + ')', r[0])); });
   if (S.region !== 'all' && !reg.has(S.region)) sel.append(new Option(S.region, S.region));
   sel.value = S.region;
-  document.querySelectorAll('.chip[data-p]').forEach(function (c) { c.setAttribute('aria-pressed', String(S[c.dataset.p] === c.dataset.v)); });
+  $('kind').value = S.kind; $('bunya').value = S.bunya;
 
   // 할 일
   var tc = $('todoChips'); tc.replaceChildren();
@@ -643,7 +617,7 @@ function render() {
   });
   var tl = $('todoList'); tl.replaceChildren();
   tr.slice(0, 60).forEach(function (p) { tl.append(projRow(p)); });
-  $('todoEmpty').textContent = !tr.length ? '조건에 맞는 할 일이 없어요.' : (tr.length > 60 ? '가까운 순서로 60건만 보여요. 할 일 종류나 위의 거르기로 좁혀 보세요.' : '');
+  $('todoEmpty').textContent = !tr.length ? '없음' : (tr.length > 60 ? '60건까지 보여요' : '');
 
   // 연락처 없는 업체
   var need = new Map(), ord = { 설계사: 0, 시공사: 1, 자재업체: 2 };
@@ -660,18 +634,18 @@ function render() {
   // 당사 계약
   var ours = V.filter(function (x) { return x.우리수주 === 'Y'; });
   var live = ours.filter(function (x) { return x.단계 !== '종료사업'; });
-  $('oursNote').textContent = '진행 중 ' + live.length + '건 (합계 ' + N.fmt(Math.round(live.reduce(function (s, x) { return s + (x.금액억 || 0); }, 0) * 10) / 10, 'eok') + '억) · 종료 ' + (ours.length - live.length) + '건. 사업 줄의 [처리]에서 [당사 계약]을 누르면 여기로 와요. 관급자재 계약업체가 스페이스프로인 건도 자동으로 와요. 대금을 받으면 [종료 승인]을 눌러 주세요.';
+  $('oursNote').textContent = live.length ? '진행 ' + live.length + '건 · ' + N.fmt(Math.round(live.reduce(function (s, x) { return s + (x.금액억 || 0); }, 0) * 10) / 10, 'eok') + '억' + (ours.length > live.length ? ' · 종료 ' + (ours.length - live.length) + '건' : '') : '';
   var ol = $('oursList'); ol.replaceChildren();
   ours.sort(function (a, b) { return (a.단계 === '종료사업' ? 1 : 0) - (b.단계 === '종료사업' ? 1 : 0) || (a.경과일 == null ? 9999 : a.경과일) - (b.경과일 == null ? 9999 : b.경과일); })
     .forEach(function (p) { ol.append(projRow(p)); });
-  $('oursEmpty').textContent = ours.length ? '' : '아직 당사 계약으로 표시한 사업이 없어요.';
+  $('oursEmpty').textContent = ours.length ? '' : '없음';
 
   // 단계 칸
   var fn = $('funnel'); fn.replaceChildren();
   N.STAGES.forEach(function (s, i) {
     var b = N.el('button', 'stage'); b.type = 'button';
     b.setAttribute('aria-pressed', String(S.stage === s && !S.stageBunya));
-    b.append(N.el('span', 's', (i + 1) + ' · ' + s), N.el('span', 'n', N.fmt(cnt(function (x) { return x.단계 === s; }))), N.el('span', 's', N.STAGE_SUB[s]));
+    b.append(N.el('span', 's', s), N.el('span', 'n', N.fmt(cnt(function (x) { return x.단계 === s; }))));
     b.onclick = function () { S.stage = s; S.stageBunya = ''; render(); };
     fn.append(b);
   });
@@ -695,13 +669,13 @@ function render() {
 
   // 단계별 목록
   var LABEL = { 사전규격: '사전규격 (발주 예고)', 용역입찰: '용역입찰 (설계·감리 마감 전)', 시공입찰: '시공입찰 (공사 마감 전)', 개찰대기: '개찰대기 (마감 후 결과 전)', 개찰결과: '개찰결과 (설계사 확정)', 자재확인: '자재확인 (시공 낙찰 후 자재 계약 전)', 종료사업: '종료사업 (종료 승인됨)' };
-  $('listTitle').textContent = (S.stageBunya ? S.stageBunya + ' · ' : '') + LABEL[S.stage];
+  $('listTitle').textContent = (S.stageBunya ? S.stageBunya + ' · ' : '') + S.stage;
   var sr = V.filter(function (x) { return x.단계 === S.stage && (!S.stageBunya || x.분야 === S.stageBunya); });
   if (S.stage === '용역입찰' || S.stage === '시공입찰') sr.sort(function (a, b) { return (a.남은일 == null ? 9999 : a.남은일) - (b.남은일 == null ? 9999 : b.남은일); });
   else sr.sort(function (a, b) { return (a.경과일 == null ? 9999 : a.경과일) - (b.경과일 == null ? 9999 : b.경과일); });
   var sl = $('stageList'); sl.replaceChildren();
   sr.slice(0, 200).forEach(function (p) { sl.append(projRow(p)); });
-  $('stageEmpty').textContent = sr.length ? (sr.length > 200 ? '200건만 보여요. 위의 거르기로 좁혀 보세요.' : '') : '이 조건에 맞는 사업이 없어요.';
+  $('stageEmpty').textContent = sr.length ? (sr.length > 200 ? '200건까지 보여요' : '') : '없음';
 
   // 뺀 것
   var ex = DATA.projects.filter(function (p) { return p.제외사유 || p.수정; });
@@ -711,7 +685,7 @@ function render() {
     var row = N.el('div', 'item');
     var a = N.el('div'); a.append(N.el('span', 'badge chk', p.수정 === '옮김' ? '옮김 → ' + p.분야 : p.제외사유));
     var b = N.el('div'); b.append(N.link(p.링크, p.사업명, 'ttl'));
-    b.append(N.el('span', 'sub', [p.분야, p.지역, p.수요기관, p.단계, '공고 ' + p.공고.length + '건'].join(' · ')));
+    b.append(N.el('span', 'sub', [p.분야, p.수요기관, p.단계].join(' · ')));
     b.append(exActions(p));
     row.append(a, b, N.el('div', 'amt', N.fmt(p.금액억, 'eok')));
     el.append(row);
@@ -729,7 +703,7 @@ function apply(raw, when) {
 }
 function showErr(m) { var e = $('err'); e.textContent = m; e.style.display = m ? 'block' : 'none'; }
 function refresh() {
-  $('reload').disabled = true; $('reload').textContent = '불러오는 중…';
+  $('reload').disabled = true; $('reload').textContent = '…';
   return loadAll().then(function (raw) {
     var now = Date.now();
     try { localStorage.setItem(CACHE, JSON.stringify({ t: now, raw: raw })); } catch (e) {}
@@ -737,16 +711,16 @@ function refresh() {
   }, function (e) {
     if (e.login) { $('login').style.display = 'flex'; $('app').hidden = true; }
     else showErr('불러오지 못했어요: ' + (e.message || e));
-  }).then(function () { $('reload').disabled = false; $('reload').textContent = '새로고침'; });
+  }).then(function () { $('reload').disabled = false; $('reload').textContent = '↻'; });
 }
 
 /* 거르기 단추 */
-document.querySelectorAll('.chip[data-p]').forEach(function (c) { c.onclick = function () { S[c.dataset.p] = c.dataset.v; saveState(); render(); }; });
+$('kind').onchange = function () { S.kind = this.value; saveState(); render(); };
+$('bunya').onchange = function () { S.bunya = this.value; saveState(); render(); };
 $('region').onchange = function () { S.region = this.value; saveState(); render(); };
 var qT = null;
 $('q').addEventListener('input', function () { var v = this.value; clearTimeout(qT); qT = setTimeout(function () { S.q = v.trim(); render(); }, 250); });
 $('q').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(qT); S.q = this.value.trim(); render(); this.blur(); } });
-$('resetAll').onclick = function () { $('q').value = ''; S.q = ''; S.region = 'all'; S.bunya = 'all'; S.kind = 'all'; S.todo = 'all'; saveState(); render(); };
 $('reload').onclick = refresh;
 $('loginBtn').onclick = startLogin;
 if (/KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|; wv\)/i.test(navigator.userAgent)) { $('inapp').hidden = false; $('loginBtn').disabled = true; }
@@ -754,7 +728,7 @@ $('needCopy').onclick = function () {
   if (!DATA.need || !DATA.need.length) return;
   var text = '아래 업체들의 대표번호, 담당부서·담당자, 직통번호를 찾아서 「나라장터_상하수도_수집」 시트 「업체연락처」 탭에 한 줄씩 넣어 줘. 출처링크와 확인일은 꼭 적고, 못 찾은 칸은 비워 둬. 지어내지 마.\n' +
     DATA.need.map(function (r, k) { return (k + 1) + '. ' + r.업체 + ' (' + r.구분 + ', 관련 사업: ' + r.예 + ')'; }).join('\n');
-  var done = function (ok) { $('needMsg').textContent = ok ? '복사했어요. 제미니에게 붙여 넣으세요.' : '복사가 막혔어요. 목록을 길게 눌러 복사해 주세요.'; };
+  var done = function (ok) { $('needMsg').textContent = ok ? '복사했어요' : '복사가 막혔어요. 목록을 길게 눌러 복사해 주세요.'; };
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); });
   else done(false);
 };

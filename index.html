@@ -289,7 +289,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261209-1810';
+var APP_BUILD = '20261210-1256';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -16301,6 +16301,7 @@ v3RenderMenu = function(){
   var schedN = (function(){ try { var t = v3Today(); return (window.allSchedules || []).filter(function(x){ return isScheduleOnDate(x, t); }).length; } catch (e) { return 0; } })();
   var html = it('hub', '오늘업무', document.getElementById('v3Count') ? document.getElementById('v3Count').textContent.replace('건', '') : '');
   html += '<div class="v3-gt">영업</div>' + it('schedule', '일정관리', schedN ? '오늘 ' + schedN : '') + it('todo', '단발업무', todoN || '') + it('crm', '사업관리', (window.allProjects || []).length || '') + it('contacts', '명함관리', (window.allContacts || []).length || '') + it('biz', '업체관리', (window.allBizPartners || []).length || '') + it('fieldlog', '외근일지') + it('near', '주변업체', '', false, 'sub');
+  html += it('naraj', '조달사업');
   html += '<div class="v3-gt">서류 · 발주</div>' + it('ledger', '대장관리');
   html += '<button type="button" class="v3-mi' + (oo ? ' open' : '') + '" onclick="v3OrderOpen=!v3OrderOpen; v3RenderMenu();"><span>발주관리</span>' + car + '</button>';
   if (oo) html += it('order_manhole', '맨홀발주', '', false, 'sub') + it('order_po', '일반발주', '', false, 'sub') + it('order_extract', '파일추출', '', false, 'sub') + it('order_pump', '펌프맨홀', '', false, 'sub');
@@ -16311,6 +16312,9 @@ v3RenderMenu = function(){
   document.getElementById('v3MenuList').innerHTML = html;
   document.getElementById('v3Logout').style.display = typeof window.naeupLogout === 'function' ? '' : 'none';
 };
+/* 조달사업(영업 지역 조달청 프로젝트) 화면 열기 — 같은 로그인으로 naraj.html */
+var _v3GoNaraj = v3Go;
+v3Go = function(key){ if (key === 'naraj') { try { v3CloseMenu(); } catch (e) {} location.href = 'naraj.html'; return; } return _v3GoNaraj.apply(this, arguments); };
 setTimeout(function(){ try { v3SyncTitle(); } catch (e) {} }, 0);
 </script>
 
