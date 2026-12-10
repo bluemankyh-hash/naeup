@@ -268,7 +268,9 @@
         refreshing = null;
         if (!r || !r.ok) { showLogin('로그인하지 못했어요: ' + ((r && (r.desc || r.error)) || '')); throw loginError(); }
         if (r.refresh_token) ls(RT, r.refresh_token);
-        saveAt(r); loginDone(); return at;
+        saveAt(r);
+        try { var ret = sessionStorage.getItem('naeup_return'); if (ret) { sessionStorage.removeItem('naeup_return'); if (/^[a-z0-9_-]+\.html$/.test(ret)) { location.replace(ret); return at; } } } catch (e2) {}
+        loginDone(); return at;
       }, function (e) { refreshing = null; showLogin('로그인 서버에 연결하지 못했어요.'); throw loginError(); });
     }
   } else if (!ls(RT) && !(at && Date.now() < atExp)) {

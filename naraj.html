@@ -95,8 +95,10 @@ details.more ul{margin:6px 0 0;padding-left:16px;font-size:13px;line-height:1.6}
   <div class="card login" id="login">
     <div class="logo">입찰</div>
     <div class="h">로그인이 필요해요</div>
-    <p class="note">「나의 업무」 앱과 같은 구글 로그인을 써요. 나의 업무에서 한 번 로그인한 뒤 다시 열어 주세요.</p>
-    <a class="btn primary" href="./" style="text-decoration:none;display:flex;align-items:center">나의 업무에서 로그인하기</a>
+    <p class="note">「나의 업무」와 같은 구글 계정으로 한 번만 로그인하면 이 기기에서는 계속 열려요.</p>
+    <button type="button" class="btn primary" id="loginBtn">구글 계정으로 로그인</button>
+    <p class="note" id="inapp" hidden>카카오톡 안에서는 구글 로그인이 막혀 있어요. 오른쪽 아래 ⋯ 메뉴에서 <b>다른 브라우저로 열기</b>(사파리)를 눌러 주세요.</p>
+    <p class="note" style="font-size:12px">"확인하지 않은 앱" 창이 나오면 [고급] → [나의 업무(으)로 이동]을 눌러 주세요.</p>
   </div>
   <div class="err" id="err"></div>
 
@@ -175,6 +177,22 @@ var AUTH = {
   RT: 'naeup_rt_v1', AT: 'naeup_at_v1'
 };
 var SHEET = '1waV09AeEr_TyJkECRHUQJBpL1mV1iwieqhvC74O53o0';
+/* 로그인 시작: 나의 업무와 똑같은 설정으로 구글에 보내고, 돌아오면 나의 업무 첫 화면이 열쇠를 받아 이 화면으로 다시 보내 줌 */
+var LOGIN = {
+  clientId: '588715502910-nbqlug8csahlotdorc4pidqgk7fkitpu.apps.googleusercontent.com',
+  redirectUri: 'https://bluemankyh-hash.github.io/naeup/',
+  scopes: ['https://www.googleapis.com/auth/spreadsheets', 'https://www.googleapis.com/auth/drive', 'https://mail.google.com/',
+    'https://www.googleapis.com/auth/script.send_mail', 'https://www.googleapis.com/auth/script.external_request',
+    'https://www.googleapis.com/auth/script.scriptapp', 'https://www.googleapis.com/auth/contacts',
+    'https://www.googleapis.com/auth/userinfo.email', 'openid'].join(' ')
+};
+function startLogin() {
+  var state = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  try { sessionStorage.setItem('naeup_state', state); sessionStorage.setItem('naeup_return', 'naraj.html'); } catch (e) {}
+  var q = { client_id: LOGIN.clientId, redirect_uri: LOGIN.redirectUri, response_type: 'code', scope: LOGIN.scopes,
+    access_type: 'offline', prompt: 'consent', include_granted_scopes: 'true', state: state };
+  location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + Object.keys(q).map(function (k) { return k + '=' + encodeURIComponent(q[k]); }).join('&');
+}
 function ls(k, v) {
   try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {}
   return null;
@@ -730,6 +748,8 @@ $('q').addEventListener('input', function () { var v = this.value; clearTimeout(
 $('q').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(qT); S.q = this.value.trim(); render(); this.blur(); } });
 $('resetAll').onclick = function () { $('q').value = ''; S.q = ''; S.region = 'all'; S.bunya = 'all'; S.kind = 'all'; S.todo = 'all'; saveState(); render(); };
 $('reload').onclick = refresh;
+$('loginBtn').onclick = startLogin;
+if (/KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|; wv\)/i.test(navigator.userAgent)) { $('inapp').hidden = false; $('loginBtn').disabled = true; }
 $('needCopy').onclick = function () {
   if (!DATA.need || !DATA.need.length) return;
   var text = '아래 업체들의 대표번호, 담당부서·담당자, 직통번호를 찾아서 「나라장터_상하수도_수집」 시트 「업체연락처」 탭에 한 줄씩 넣어 줘. 출처링크와 확인일은 꼭 적고, 못 찾은 칸은 비워 둬. 지어내지 마.\n' +
