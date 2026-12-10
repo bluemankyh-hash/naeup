@@ -89,6 +89,32 @@ h1{margin:0;font-size:24px;font-weight:800;letter-spacing:-.4px}
 .sheet .hd button{height:40px;padding:0 14px;border:0;border-radius:10px;background:#F1F5F9;font-weight:800}
 .btns{display:grid;grid-template-columns:1fr 2fr;gap:8px;margin-top:6px}
 .btn.del{background:#FDECEA;color:#B42318}
+.types{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+.types button{height:64px;border:0;border-radius:16px;background:#fff;box-shadow:0 1px 4px rgba(20,22,26,.05);font-size:16px;font-weight:800;cursor:pointer}
+.types button:active{background:#F1F3F5}
+.lbl{margin:16px 2px 8px;font-size:13px;font-weight:800;color:var(--sub)}
+.tsel{flex:0 1 auto;height:40px;border:1px solid #D5D8DD;border-radius:10px;font-size:18px;font-weight:800;padding:0 30px 0 12px;-webkit-appearance:none;appearance:none;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23555' stroke-width='2' fill='none'/%3E%3C/svg%3E") no-repeat right 10px center}
+.pick{position:relative}
+.pick input{width:100%;height:48px;padding:0 12px;border:1px solid #D5D8DD;border-radius:12px;background:#fff;font-size:16px;font-weight:700}
+.sug{position:absolute;left:0;right:0;top:52px;z-index:8;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.1);max-height:260px;overflow:auto;display:none}
+.sug.on{display:block}
+.sug div{padding:12px 14px;border-bottom:1px solid #F0F1F3;cursor:pointer}
+.sug div small{display:block;color:var(--sub);font-size:12.5px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.chips button{min-height:40px;padding:0 14px;border:1px solid #D5D8DD;border-radius:999px;background:#fff;font-size:14px;font-weight:700}
+.chips button.on{background:var(--c);border-color:var(--c);color:#fff}
+.it{background:#fff;border-radius:16px;padding:12px;margin-bottom:10px;box-shadow:0 1px 4px rgba(20,22,26,.05)}
+.it input{width:100%;height:44px;padding:0 10px;border:1px solid #D5D8DD;border-radius:10px;background:#fff;font-size:16px}
+.it .r3{display:grid;grid-template-columns:1.1fr .8fr 1.4fr;gap:8px;margin-top:8px}
+.it .bt{display:flex;align-items:center;gap:8px;margin-top:8px}
+.it .bt input{flex:1}
+.it .amt{font-weight:800;white-space:nowrap}
+.it .x{width:40px;height:40px;border:0;background:#F1F5F9;border-radius:10px;color:#94A3B8;font-size:16px}
+.add{width:100%;height:48px;border:1.5px dashed #B8BEC6;border-radius:14px;background:transparent;font-size:15px;font-weight:800;color:var(--sub)}
+.tot{background:#fff;border-radius:16px;padding:12px 14px;margin-top:12px}
+.tot div{display:flex;justify-content:space-between;padding:4px 0;font-size:15px}
+.tot div:last-child{font-size:18px;font-weight:900;border-top:1px solid var(--line);margin-top:4px;padding-top:8px}
+.tag{display:inline-block;padding:2px 8px;border-radius:6px;background:var(--c2);color:var(--c);font-size:12px;font-weight:800;margin-right:6px}
 .orig{display:inline-block;margin:0 0 10px;font-size:13px;color:var(--c);font-weight:700}
 </style>
 </head>
@@ -184,6 +210,34 @@ h1{margin:0;font-size:24px;font-weight:800;letter-spacing:-.4px}
   <div class="btns"><button type="button" class="btn del" id="shDel">삭제</button><button type="button" class="btn" id="shSave">저장</button></div>
 </div></div>
 <datalist id="bizNames"></datalist>
+
+<!-- 서류작성: 목록 -->
+<div class="v" id="vDocs">
+  <div class="top"><button type="button" class="ib" data-home aria-label="뒤로">←</button><h2>서류작성</h2></div>
+  <div class="wrap">
+    <div class="types" id="dTypes"></div>
+    <input class="search" id="dQ" type="search" placeholder="검색">
+    <div class="list" id="dList"></div>
+  </div>
+</div>
+<!-- 서류작성: 쓰기 -->
+<div class="v" id="vDoc">
+  <div class="top"><button type="button" class="ib" id="edBack" aria-label="뒤로">←</button><select class="tsel" id="edType" aria-label="서류 종류"></select></div>
+  <div class="wrap">
+    <div class="lbl">거래처</div>
+    <div class="pick"><input id="edComp" placeholder="거래처 검색" autocomplete="off"><div class="sug" id="edCompSug"></div></div>
+    <div class="lbl">담당자</div>
+    <div class="pick"><input id="edPerson" placeholder="담당자" autocomplete="off"><div class="sug" id="edPersonSug"></div></div>
+    <div class="chips" id="edPeople"></div>
+    <div class="row2" style="margin-top:12px"><label class="f"><span>현장명</span><input id="edSite"></label><label class="f"><span>작성일</span><input id="edDate" type="date"></label></div>
+    <div class="lbl">품목</div>
+    <div id="edItems"></div>
+    <button type="button" class="add" id="edAdd">＋ 품목 추가</button>
+    <div class="tot"><div><span>공급가</span><b id="tSup">0</b></div><div><span>부가세</span><b id="tVat">0</b></div><div><span>합계</span><b id="tTot">0</b></div></div>
+    <button type="button" class="btn del" id="edDel" style="margin-top:16px;display:none">이 서류 삭제</button>
+  </div>
+  <div class="foot"><button type="button" class="btn" id="edSave">저장</button></div>
+</div>
 
 <div class="busy" id="busy"><div class="spin"></div></div>
 <div class="toast" id="toast"></div>
@@ -477,6 +531,144 @@ $('shX').onclick = closeItem; $('shSave').onclick = saveItem; $('shDel').onclick
 $('bkSheet').onclick = function (e) { if (e.target === $('bkSheet')) closeItem(); };
 [].forEach.call(document.querySelectorAll('[data-home]'), function (b) { b.onclick = goHome; });
 
+/* ===== 서류작성: 종류 먼저 → 거래처 → 담당자 → 품목 → 저장 ===== */
+var TYPES = ['견적서', '발주서', '거래명세서', '송장'];
+var DC = { docs: [], cur: null };
+try { var dc0 = JSON.parse(ls('sp_docs_v1') || 'null'); if (dc0) DC.docs = dc0; } catch (e) {}
+function won(n) { return (Math.round(Number(n) || 0)).toLocaleString('ko-KR'); }
+function num(v) { var n = Number(String(v == null ? '' : v).replace(/[^0-9.\-]/g, '')); return isFinite(n) ? n : 0; }
+function today() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function nk(s) { return String(s || '').replace(/\(주\)|㈜|주식회사|\s+|[().·,\-]/g, '').toLowerCase(); }
+function loadBookQuiet() { return run('spBookList').then(function (r) { if (r && r.success) { BK.biz = r.biz || []; BK.people = r.people || []; bookCache(); } }).catch(function () {}); }
+function openDocs() {
+  show('vDocs'); renderDocs();
+  run('spDocList').then(function (r) { if (r && r.success) { DC.docs = r.docs || []; ls('sp_docs_v1', JSON.stringify(DC.docs)); renderDocs(); } }).catch(fail);
+  loadBookQuiet();
+}
+function renderDocs() {
+  $('dTypes').innerHTML = TYPES.map(function (t) { return '<button type="button" data-new="' + t + '">＋ ' + t + '</button>'; }).join('');
+  var q = nk($('dQ').value);
+  var list = DC.docs.filter(function (d) { return !q || nk([d.type, d.company, d.person, d.site, d.date].join(' ')).indexOf(q) >= 0; });
+  $('dList').innerHTML = list.length ? list.map(function (d) {
+    return '<div class="li" data-doc="' + esc(d.id) + '"><div class="m"><b><span class="tag">' + esc(d.type) + '</span>' + esc(d.company) + '</b><small>' + esc([d.date, d.site, won(d.total) + '원'].filter(Boolean).join(' · ')) + '</small></div></div>';
+  }).join('') : '<div class="empty">' + (q ? '찾는 서류가 없어요' : '아직 쓴 서류가 없어요') + '</div>';
+}
+function newItem() { return { name: '', unit: 'EA', qty: '', price: '', note: '' }; }
+function openDoc(type, id) {
+  var d = id ? DC.docs.find(function (x) { return x.id === id; }) : null;
+  DC.cur = d ? JSON.parse(JSON.stringify(d)) : { id: '', type: type, date: today(), company: '', person: '', site: '', items: [newItem()] };
+  if (!DC.cur.items || !DC.cur.items.length) DC.cur.items = [newItem()];
+  $('edType').innerHTML = TYPES.map(function (t) { return '<option' + (t === DC.cur.type ? ' selected' : '') + '>' + t + '</option>'; }).join('');
+  $('edComp').value = DC.cur.company; $('edPerson').value = DC.cur.person; $('edSite').value = DC.cur.site; $('edDate').value = DC.cur.date || today();
+  $('edDel').style.display = DC.cur.id ? '' : 'none';
+  renderPeople(); renderItems(); show('vDoc');
+}
+/* 거래처 고르기 */
+function compSug() {
+  var q = nk($('edComp').value), box = $('edCompSug');
+  var l = BK.biz.filter(function (b) { return !q || nk(b['상호']).indexOf(q) >= 0 || String(b['사업자번호']).replace(/-/g, '').indexOf(q) >= 0; }).slice(0, 8);
+  box.innerHTML = l.map(function (b) { return '<div data-c="' + esc(b['상호']) + '">' + esc(b['상호']) + '<small>' + esc([b['대표자'], b['사업자번호']].filter(Boolean).join(' · ')) + '</small></div>'; }).join('');
+  box.classList.toggle('on', l.length > 0 && document.activeElement === $('edComp'));
+}
+function pickComp(name) {
+  $('edComp').value = name; $('edCompSug').classList.remove('on');
+  var ppl = peopleOf(name);
+  if (ppl.length === 1) $('edPerson').value = ppl[0]['이름'];
+  else if ($('edPerson').value && !ppl.some(function (p) { return p['이름'] === $('edPerson').value; })) $('edPerson').value = '';
+  renderPeople();
+}
+function peopleOf(comp) { var k = nk(comp); return k ? BK.people.filter(function (p) { return nk(p['거래처']) === k; }) : []; }
+function renderPeople() {
+  var ppl = peopleOf($('edComp').value), cur = $('edPerson').value;
+  $('edPeople').innerHTML = ppl.map(function (p) { return '<button type="button" data-p="' + esc(p['이름']) + '"' + (p['이름'] === cur ? ' class="on"' : '') + '>' + esc(p['이름'] + (p['직책'] ? ' ' + p['직책'] : '')) + '</button>'; }).join('');
+}
+function personSug() {
+  var q = nk($('edPerson').value), box = $('edPersonSug');
+  if (!q) { box.classList.remove('on'); return; }
+  var l = BK.people.filter(function (p) { return nk(p['이름']).indexOf(q) >= 0; }).slice(0, 8);
+  box.innerHTML = l.map(function (p) { return '<div data-pn="' + esc(p['이름']) + '" data-pc="' + esc(p['거래처']) + '">' + esc(p['이름'] + (p['직책'] ? ' ' + p['직책'] : '')) + '<small>' + esc(p['거래처'] || '') + '</small></div>'; }).join('');
+  box.classList.toggle('on', l.length > 0);
+}
+/* 품목 */
+function qtyText(v) { if (v === '' || v == null) return ''; var n = num(v); return n.toLocaleString('ko-KR', { maximumFractionDigits: 3 }); }
+function renderItems() {
+  $('edItems').innerHTML = DC.cur.items.map(function (it, i) {
+    return '<div class="it" data-i="' + i + '">' +
+      '<input data-ik="name" placeholder="품명" value="' + esc(it.name) + '">' +
+      '<div class="r3"><input data-ik="qty" inputmode="decimal" placeholder="수량" value="' + esc(qtyText(it.qty)) + '"><input data-ik="unit" placeholder="단위" value="' + esc(it.unit) + '"><input data-ik="price" inputmode="numeric" placeholder="단가" value="' + esc(it.price === '' ? '' : won(it.price)) + '"></div>' +
+      '<div class="bt"><input data-ik="note" placeholder="비고" value="' + esc(it.note) + '"><span class="amt" data-amt>' + won(num(it.qty) * num(it.price)) + '</span><button type="button" class="x" data-del aria-label="품목 지우기">✕</button></div></div>';
+  }).join('');
+  sumUp();
+}
+function sumUp() {
+  var sup = DC.cur.items.reduce(function (s, it) { return s + Math.round(num(it.qty) * num(it.price)); }, 0), vat = Math.round(sup * 0.1);
+  $('tSup').textContent = won(sup); $('tVat').textContent = won(vat); $('tTot').textContent = won(sup + vat);
+}
+function readForm() {
+  DC.cur.type = $('edType').value; DC.cur.company = $('edComp').value.trim(); DC.cur.person = $('edPerson').value.trim();
+  DC.cur.site = $('edSite').value.trim(); DC.cur.date = $('edDate').value || today();
+}
+function saveDoc() {
+  readForm();
+  if (!DC.cur.company) { toast('거래처를 골라 주세요'); $('edComp').focus(); return; }
+  var items = DC.cur.items.filter(function (it) { return String(it.name).trim(); }).map(function (it) { return { name: it.name, unit: it.unit, qty: num(it.qty), price: num(it.price), note: it.note }; });
+  if (!items.length) { toast('품목을 하나 이상 적어 주세요'); return; }
+  busy(true);
+  run('spSaveDoc', { id: DC.cur.id, type: DC.cur.type, date: DC.cur.date, company: DC.cur.company, person: DC.cur.person, site: DC.cur.site, items: items }).then(function (r) {
+    busy(false);
+    if (!r || !r.success) { toast('⚠️ ' + ((r && r.error) || '저장하지 못했어요')); return; }
+    var d = r.doc, i = DC.docs.findIndex(function (x) { return x.id === d.id; });
+    if (i >= 0) DC.docs.splice(i, 1); DC.docs.unshift(d); ls('sp_docs_v1', JSON.stringify(DC.docs));
+    DC.cur = JSON.parse(JSON.stringify(d)); $('edDel').style.display = '';
+    toast('✅ ' + d.type + ' 저장했어요');
+  }).catch(fail);
+}
+function delDoc() {
+  var d = DC.cur; if (!d || !d.id) return;
+  if (!confirm(d.type + ' (' + d.company + ') 을(를) 지울까요?')) return;
+  busy(true);
+  run('spDeleteDoc', d.id).then(function (r) {
+    busy(false);
+    DC.docs = DC.docs.filter(function (x) { return x.id !== d.id; }); ls('sp_docs_v1', JSON.stringify(DC.docs));
+    toast(r && r.success ? '🗑 지웠어요' : '⚠️ ' + ((r && r.error) || '지우지 못했어요')); openDocs();
+  }).catch(fail);
+}
+$('dTypes').onclick = function (e) { var b = e.target.closest('[data-new]'); if (b) openDoc(b.dataset.new, ''); };
+$('dList').onclick = function (e) { var li = e.target.closest('[data-doc]'); if (li) openDoc('', li.dataset.doc); };
+$('dQ').oninput = renderDocs;
+$('edBack').onclick = openDocs;
+$('edComp').oninput = function () { compSug(); renderPeople(); };
+$('edComp').onfocus = compSug;
+$('edComp').onblur = function () { setTimeout(function () { $('edCompSug').classList.remove('on'); }, 200); };
+$('edCompSug').onmousedown = function (e) { e.preventDefault(); };
+$('edCompSug').onclick = function (e) { var x = e.target.closest('[data-c]'); if (x) { pickComp(x.dataset.c); $('edComp').blur(); } };
+$('edPerson').oninput = function () { personSug(); renderPeople(); };
+$('edPerson').onblur = function () { setTimeout(function () { $('edPersonSug').classList.remove('on'); }, 200); };
+$('edPersonSug').onmousedown = function (e) { e.preventDefault(); };
+$('edPersonSug').onclick = function (e) {
+  var x = e.target.closest('[data-pn]'); if (!x) return;
+  $('edPerson').value = x.dataset.pn; if (!$('edComp').value.trim() && x.dataset.pc) $('edComp').value = x.dataset.pc;
+  $('edPersonSug').classList.remove('on'); $('edPerson').blur(); renderPeople();
+};
+$('edPeople').onclick = function (e) { var b = e.target.closest('[data-p]'); if (b) { $('edPerson').value = b.dataset.p; renderPeople(); } };
+$('edItems').oninput = function (e) {
+  var el = e.target, card = el.closest('[data-i]'); if (!card || !el.dataset.ik) return;
+  var it = DC.cur.items[+card.dataset.i]; it[el.dataset.ik] = el.value;
+  if (el.dataset.ik === 'qty' || el.dataset.ik === 'price') { card.querySelector('[data-amt]').textContent = won(num(it.qty) * num(it.price)); sumUp(); }
+};
+$('edItems').addEventListener('focusout', function (e) {   // 칸을 벗어나면 천 단위 쉼표
+  var el = e.target; if (el.dataset.ik === 'qty' && el.value) el.value = qtyText(el.value); if (el.dataset.ik === 'price' && el.value) el.value = won(num(el.value));
+});
+$('edItems').addEventListener('focusin', function (e) {
+  var el = e.target; if ((el.dataset.ik === 'qty' || el.dataset.ik === 'price') && el.value) el.value = String(num(el.value));
+});
+$('edItems').onclick = function (e) {
+  if (!e.target.closest('[data-del]')) return;
+  var i = +e.target.closest('[data-i]').dataset.i; DC.cur.items.splice(i, 1); if (!DC.cur.items.length) DC.cur.items.push(newItem()); renderItems();
+};
+$('edAdd').onclick = function () { DC.cur.items.push(newItem()); renderItems(); var l = $('edItems').lastElementChild; if (l) l.querySelector('input').focus(); };
+$('edSave').onclick = saveDoc; $('edDel').onclick = delDoc;
+
 /* ===== 시작: 로그인 → 승인 확인 → (처음이면) 기본설정 → 홈 ===== */
 function gate() {
   show('vLoad');
@@ -513,7 +705,7 @@ $('setBack').onclick = goHome;
 $('homeSet').onclick = function () { fillSetup(); show('vSetup'); };
 $('sealDel').onclick = function () { sealNew = ''; sealRemove = true; $('sealBox').classList.remove('on'); };
 [].forEach.call(document.querySelectorAll('[data-logout]'), function (a) { a.onclick = function (e) { e.preventDefault(); logout(); }; });
-[].forEach.call(document.querySelectorAll('[data-go]'), function (b) { b.onclick = function () { if (b.dataset.go === 'biz') openBook(); else toast('다음 단계에서 만들어요'); }; });
+[].forEach.call(document.querySelectorAll('[data-go]'), function (b) { b.onclick = function () { if (b.dataset.go === 'biz') openBook(); else if (b.dataset.go === 'doc') openDocs(); else toast('다음 단계에서 만들어요'); }; });
 photoButtons();
 if (!ls(CFG.RT) && !(tok && Date.now() < tokExp)) show('vLogin'); else gate();
 </script>
