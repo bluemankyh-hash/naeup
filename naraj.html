@@ -124,7 +124,7 @@ details.more ul{margin:6px 0 0;padding-left:16px;font-size:13px;line-height:1.6}
     </div>
 
     <div class="card" id="todo">
-      <div class="hrow"><h2 class="h">오늘 할 영업</h2><div class="seg" id="sortSeg"><button type="button" data-sort="date" aria-pressed="true">일정순</button><button type="button" data-sort="amt" aria-pressed="false">금액순</button></div></div>
+      <div class="hrow"><h2 class="h">오늘 할 영업</h2><div class="seg"><button type="button" data-sort="date" aria-pressed="true">일정순</button><button type="button" data-sort="amt" aria-pressed="false">금액순</button></div></div>
       <div class="row" id="todoChips"></div>
       <div class="list" id="todoList"></div>
       <p class="empty" id="todoEmpty"></p>
@@ -136,7 +136,7 @@ details.more ul{margin:6px 0 0;padding-left:16px;font-size:13px;line-height:1.6}
     </div>
 
     <div class="card" id="ours">
-      <h2 class="h">당사 계약 <small class="hs" id="oursNote"></small></h2>
+      <div class="hrow"><h2 class="h">당사 계약 <small class="hs" id="oursNote"></small></h2><div class="seg"><button type="button" data-sort="date" aria-pressed="true">일정순</button><button type="button" data-sort="amt" aria-pressed="false">금액순</button></div></div>
       <div class="list" id="oursList"></div>
       <p class="empty" id="oursEmpty"></p>
     </div>
@@ -149,7 +149,7 @@ details.more ul{margin:6px 0 0;padding-left:16px;font-size:13px;line-height:1.6}
     </div>
 
     <div class="card" id="listCard">
-      <h2 class="h" id="listTitle"></h2>
+      <div class="hrow"><h2 class="h" id="listTitle"></h2><div class="seg"><button type="button" data-sort="date" aria-pressed="true">일정순</button><button type="button" data-sort="amt" aria-pressed="false">금액순</button></div></div>
       <div class="list" id="stageList"></div>
       <p class="empty" id="stageEmpty"></p>
     </div>
@@ -503,7 +503,7 @@ function projRow(p, withActions) {
   if (p.설계사) flow.push('설계 ' + p.설계사);
   if (p.시공사) flow.push('시공 ' + p.시공사);
   if (p.자재상태) flow.push(p.자재업체 ? '자재 ' + p.자재업체 : p.자재상태);
-  if (flow.length >= 2) b.append(N.el('span', 'flow', flow.join(' → ')));
+  if ([p.설계사, p.시공사, p.자재업체].filter(Boolean).length >= 2) b.append(N.el('span', 'flow', flow.join(' → ')));
   if (p.할일 && !p.제외사유) b.append(N.el('span', 'todo', p.할일));
   if (p.연락대상 && !p.제외사유) b.append(telLine(p));
   var meta = N.el('div', 'meta');
@@ -622,7 +622,7 @@ function render() {
     if (a.열림 && b.열림) return a.남은일 - b.남은일;
     return (a.경과일 == null ? 9999 : a.경과일) - (b.경과일 == null ? 9999 : b.경과일);
   });
-  document.querySelectorAll('#sortSeg button').forEach(function (x) { x.setAttribute('aria-pressed', String(x.dataset.sort === S.sort)); });
+  document.querySelectorAll('.seg button').forEach(function (x) { x.setAttribute('aria-pressed', String(x.dataset.sort === S.sort)); });
   var tl = $('todoList'); tl.replaceChildren();
   tr.slice(0, 60).forEach(function (p) { tl.append(projRow(p)); });
   $('todoEmpty').textContent = !tr.length ? '없음' : (tr.length > 60 ? '60건까지 보여요' : '');
@@ -644,7 +644,7 @@ function render() {
   var live = ours.filter(function (x) { return x.단계 !== '종료사업'; });
   $('oursNote').textContent = live.length ? '진행 ' + live.length + '건 · ' + N.fmt(Math.round(live.reduce(function (s, x) { return s + (x.금액억 || 0); }, 0) * 10) / 10, 'eok') + '억' + (ours.length > live.length ? ' · 종료 ' + (ours.length - live.length) + '건' : '') : '';
   var ol = $('oursList'); ol.replaceChildren();
-  ours.sort(function (a, b) { return (a.단계 === '종료사업' ? 1 : 0) - (b.단계 === '종료사업' ? 1 : 0) || (a.경과일 == null ? 9999 : a.경과일) - (b.경과일 == null ? 9999 : b.경과일); })
+  ours.sort(function (a, b) { return (a.단계 === '종료사업' ? 1 : 0) - (b.단계 === '종료사업' ? 1 : 0) || (S.sort === 'amt' ? (b.금액억 || 0) - (a.금액억 || 0) : (a.경과일 == null ? 9999 : a.경과일) - (b.경과일 == null ? 9999 : b.경과일)); })
     .forEach(function (p) { ol.append(projRow(p)); });
   $('oursEmpty').textContent = ours.length ? '' : '없음';
 
@@ -679,7 +679,8 @@ function render() {
   var LABEL = { 사전규격: '사전규격 (발주 예고)', 용역입찰: '용역입찰 (설계·감리 마감 전)', 시공입찰: '시공입찰 (공사 마감 전)', 개찰대기: '개찰대기 (마감 후 결과 전)', 개찰결과: '개찰결과 (설계사 확정)', 자재확인: '자재확인 (시공 낙찰 후 자재 계약 전)', 종료사업: '종료사업 (종료 승인됨)' };
   $('listTitle').textContent = (S.stageBunya ? S.stageBunya + ' · ' : '') + S.stage;
   var sr = V.filter(function (x) { return x.단계 === S.stage && (!S.stageBunya || x.분야 === S.stageBunya); });
-  if (S.stage === '용역입찰' || S.stage === '시공입찰') sr.sort(function (a, b) { return (a.남은일 == null ? 9999 : a.남은일) - (b.남은일 == null ? 9999 : b.남은일); });
+  if (S.sort === 'amt') sr.sort(function (a, b) { return (b.금액억 || 0) - (a.금액억 || 0); });
+  else if (S.stage === '용역입찰' || S.stage === '시공입찰') sr.sort(function (a, b) { return (a.남은일 == null ? 9999 : a.남은일) - (b.남은일 == null ? 9999 : b.남은일); });
   else sr.sort(function (a, b) { return (a.경과일 == null ? 9999 : a.경과일) - (b.경과일 == null ? 9999 : b.경과일); });
   var sl = $('stageList'); sl.replaceChildren();
   sr.slice(0, 200).forEach(function (p) { sl.append(projRow(p)); });
@@ -687,6 +688,7 @@ function render() {
 
   // 뺀 것
   var ex = DATA.projects.filter(function (p) { return p.제외사유 || p.수정; });
+  if (S.sort === 'amt') ex.sort(function (a, b) { return (b.금액억 || 0) - (a.금액억 || 0); });
   $('exN').textContent = N.fmt(DATA.projects.filter(function (p) { return p.제외사유; }).length);
   var el = $('exList'); el.replaceChildren();
   ex.forEach(function (p) {
@@ -730,7 +732,7 @@ var qT = null;
 $('q').addEventListener('input', function () { var v = this.value; clearTimeout(qT); qT = setTimeout(function () { S.q = v.trim(); render(); }, 250); });
 $('q').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(qT); S.q = this.value.trim(); render(); this.blur(); } });
 $('reload').onclick = refresh;
-document.querySelectorAll('#sortSeg button').forEach(function (x) { x.onclick = function () { S.sort = x.dataset.sort; saveState(); render(); }; });
+document.querySelectorAll('.seg button').forEach(function (x) { x.onclick = function () { S.sort = x.dataset.sort; saveState(); render(); }; });
 $('loginBtn').onclick = startLogin;
 if (/KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|; wv\)/i.test(navigator.userAgent)) { $('inapp').hidden = false; $('loginBtn').disabled = true; }
 $('needCopy').onclick = function () {
