@@ -289,7 +289,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261210-1256';
+var APP_BUILD = '20261210-2024';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -14989,7 +14989,8 @@ status: st,
 memo: item.memo || item.remark || item.project || '',
 bizNo: item.bizNo || item.recvBizNo || '',
 email: item.email || item.recvEmail || '',
-sourceDocId: item.sourceDocId || ''
+sourceDocId: item.sourceDocId || '',
+progress: Array.isArray(item.progress) ? item.progress : []
 });
 }
 
@@ -15100,14 +15101,18 @@ card.innerHTML =
 '<div style="font-size:14.5px; font-weight:900; color:#0F172A;">🏢 ' + (d.company || '거래처') + '</div>' +
 (d.memo ? '<div style="font-size:11.5px; color:#475569; margin-top:2px;">📌 ' + d.memo + '</div>' : '') +
 '<div style="font-size:14.5px; font-weight:900; color:#B45309; margin-top:4px;">미입금: ₩ ' + amtNum.toLocaleString() + ' 원</div>' +
+(typeof depPgLine_ === 'function' ? depPgLine_(d) : '') +
 '</div>' +
-'<div style="display:flex; gap:6px; align-items:center; flex-shrink:0;">' +
+'<div style="display:flex; gap:6px; align-items:center; flex-shrink:0; flex-wrap:wrap;">' +
+'<button type="button" class="btn-dep-pg" style="background:#EFF6FF; color:#1D4ED8; border:1px solid #BFDBFE; border-radius:8px; padding:8px 10px; font-size:12px; font-weight:800; cursor:pointer;">📈 진행' + (typeof depPgCount_ === 'function' && depPgCount_(d) ? ' ' + depPgCount_(d) : '') + '</button>' +
 '<button type="button" class="btn-dep-mail" style="background:#EFF6FF; color:#1D4ED8; border:1px solid #93C5FD; border-radius:8px; padding:8px 10px; font-size:12px; font-weight:800; cursor:pointer;">✉️ 명세서 메일</button>' +
 '<button type="button" class="btn-dep-done" style="background:#16A34A; color:#FFFFFF; border:none; border-radius:8px; padding:8px 12px; font-size:12.5px; font-weight:900; cursor:pointer; box-shadow:0 2px 6px rgba(22,163,74,0.25);">✅ 입금완료</button>' +
 '</div>';
 
 var btnMail = card.querySelector('.btn-dep-mail');
 var btnDone = card.querySelector('.btn-dep-done');
+var btnPg = card.querySelector('.btn-dep-pg');
+if (btnPg) btnPg.onclick = function() { openDepositProgress(d.company); };
 if (btnMail) {
 btnMail.onclick = function() {
 openDepositStatementMailForCompany(d.company, d.email, d.memo);
@@ -16997,6 +17002,78 @@ function v3ChooseDocType(cb){
   };
   var st = document.createElement('style'); st.textContent = '.todo-pg-line{display:block;color:#1D4ED8 !important;font-weight:700;margin-top:2px;white-space:normal;word-break:keep-all}';
   document.head.appendChild(st);
+})();
+
+/* ===== [§34-B] 입금 진행기록 — 업체별로 언제·어떻게 연락했고 다음엔 무엇을 할지 ('입금진행' 탭) ===== */
+(function(){
+  function $(id){ return document.getElementById(id); }
+  function esc(x){ return String(x == null ? '' : x).replace(/[&<>"]/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function today(){ var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function key(n){ return String(n || '').replace(/\(주\)|㈜|주식회사|\(유\)|유한회사|\s+|[().·,\-]/g, '').toLowerCase(); }
+  var curComp = '', curList = [];
+  function findList(comp){
+    var k = key(comp), best = [];
+    (window.allDeposits || []).forEach(function(d){ if (d && key(d.company) === k && Array.isArray(d.progress) && d.progress.length > best.length) best = d.progress; });
+    return best.slice();
+  }
+  window.depPgCount_ = function(d){ return findList(d && d.company).length; };
+  window.depPgLine_ = function(d){
+    var pg = findList(d && d.company), x = pg[pg.length - 1]; if (!x) return '';
+    return '<div style="font-size:12px;color:#1D4ED8;font-weight:700;margin-top:3px;word-break:keep-all">📈 ' + esc(String(x.d || '').slice(5).replace('-', '/')) + ' ' + esc(x.t || '') + (x.n ? ' → ' + esc(x.n) : '') + '</div>';
+  };
+  function build(){
+    if ($('depPgModal')) return;
+    var m = document.createElement('div'); m.id = 'depPgModal';
+    m.style.cssText = 'position:fixed;inset:0;z-index:100050;background:rgba(15,23,42,.55);display:none;align-items:flex-end;justify-content:center';
+    m.innerHTML = '<div style="background:#fff;width:100%;max-width:620px;max-height:88vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));box-sizing:border-box">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b id="depPgTitle" style="font-size:16px;word-break:keep-all"></b><button type="button" id="depPgX" style="border:none;background:#F1F5F9;border-radius:10px;padding:8px 12px;font-weight:800;flex:0 0 auto">닫기</button></div>' +
+      '<div id="depPgList" style="margin-top:8px"></div>' +
+      '<div style="margin-top:12px;padding:12px;border:1px solid #BFDBFE;background:#F8FAFF;border-radius:12px">' +
+      '<input type="date" id="depPgDate" style="width:100%;box-sizing:border-box;padding:8px;border:1px solid #CBD5E1;border-radius:8px;font-size:16px;margin-bottom:8px">' +
+      '<textarea id="depPgText" rows="2" placeholder="진행 내용" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid #CBD5E1;border-radius:8px;font:inherit;font-size:16px;margin-bottom:8px"></textarea>' +
+      '<input id="depPgNext" placeholder="다음 할 일" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid #CBD5E1;border-radius:8px;font-size:16px">' +
+      '<button type="button" id="depPgAdd" style="margin-top:10px;width:100%;height:46px;border:none;border-radius:10px;background:#1D4ED8;color:#fff;font-size:16px;font-weight:900">저장</button></div></div>';
+    document.body.appendChild(m);
+    $('depPgX').onclick = close;
+    m.addEventListener('click', function(e){ if (e.target === m) close(); });
+    $('depPgAdd').onclick = add;
+  }
+  function close(){ var m = $('depPgModal'); if (m) m.style.display = 'none'; }
+  function render(){
+    $('depPgTitle').textContent = '📈 ' + curComp;
+    $('depPgList').innerHTML = curList.length ? curList.map(function(x, i){
+      return '<div style="display:flex;gap:10px;padding:10px 0;border-bottom:1px solid #EEF2F7">' +
+        '<div style="flex:0 0 auto;font-size:12px;font-weight:900;color:#1D4ED8;min-width:46px">' + esc(String(x.d || '').slice(5).replace('-', '/')) + '</div>' +
+        '<div style="flex:1;min-width:0;font-size:14px;line-height:1.5;word-break:keep-all">' + esc(x.t || '') + (x.n ? '<div style="margin-top:3px;font-size:13px;color:#B45309;font-weight:700">→ ' + esc(x.n) + '</div>' : '') + '</div>' +
+        '<button type="button" data-i="' + i + '" class="depPgDel" style="flex:0 0 auto;border:none;background:none;color:#94A3B8;font-size:16px;min-width:36px;min-height:36px" aria-label="지우기">✕</button></div>';
+    }).join('') : '';
+    [].forEach.call(document.querySelectorAll('.depPgDel'), function(b){ b.onclick = function(){ var i = +b.dataset.i; showCustomConfirm('이 기록을 지울까요?', function(){ var l = curList.slice(); l.splice(i, 1); save(l); }); }; });
+  }
+  function save(list){
+    var comp = curComp, k = key(comp);
+    curList = list.slice();
+    (window.allDeposits || []).forEach(function(d){ if (d && key(d.company) === k) d.progress = list.slice(); });
+    render(); try { renderDepositManagementView(); } catch (e) {}
+    google.script.run.withSuccessHandler(function(res){
+      if (res && res.success) showToast('📈 저장했어요');
+      else showToast('⚠️ ' + ((res && res.message) || '저장하지 못했어요'));
+    }).withFailureHandler(function(err){ showToast('⚠️ 저장 오류: ' + (err && err.message || err)); })
+      .handleAction({ action: 'saveDepositProgress', company: comp, progress: list });
+  }
+  function add(){
+    var tx = $('depPgText').value.trim(), nx = $('depPgNext').value.trim();
+    if (!tx && !nx) { showToast('진행 내용을 적어 주세요'); return; }
+    var l = curList.slice(); l.push({ d: $('depPgDate').value || today(), t: tx, n: nx });
+    l.sort(function(a, b){ return String(a.d).localeCompare(String(b.d)); });
+    $('depPgText').value = ''; $('depPgNext').value = '';
+    save(l);
+  }
+  window.openDepositProgress = function(comp){
+    build(); curComp = String(comp || '').trim(); if (!curComp) { showToast('거래처 이름이 없어요'); return; }
+    curList = findList(curComp);
+    $('depPgDate').value = today(); render();
+    $('depPgModal').style.display = 'flex';
+  };
 })();
 
 /* ===== [§35] 본사·공장용 문서 — 단가·금액을 빼고 품명·단위·수량·비고만 (거래처용 PDF는 그대로 두고 '_본사용'으로 따로 저장) ===== */
