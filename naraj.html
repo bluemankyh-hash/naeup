@@ -115,7 +115,7 @@ details.more ul{margin:6px 0 0;padding-left:16px;font-size:13px;line-height:1.6}
     <div class="h">로그인이 필요해요</div>
     <p class="note">「나의 업무」와 같은 구글 계정으로 한 번만 로그인하면 이 기기에서는 계속 열려요.</p>
     <button type="button" class="btn primary" id="loginBtn">구글 계정으로 로그인</button>
-    <p class="note" id="inapp" hidden>카카오톡 안에서는 구글 로그인이 막혀 있어요. 오른쪽 아래 ⋯ 메뉴에서 <b>다른 브라우저로 열기</b>(사파리)를 눌러 주세요.</p>
+    <p class="note" id="inapp" hidden>카톡 안에서는 구글 로그인이 안 돼요. 위 버튼을 누르거나 ⋮ 메뉴 → <b>다른 브라우저로 열기</b>를 눌러 주세요.</p>
     <p class="note" style="font-size:12px">"확인하지 않은 앱" 창이 나오면 [고급] → [나의 업무(으)로 이동]을 눌러 주세요.</p>
   </div>
   <div class="err" id="err"></div>
@@ -774,7 +774,19 @@ $('q').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.pre
 $('reload').onclick = refresh;
 document.querySelectorAll('.seg button').forEach(function (x) { x.onclick = function () { S.sort = x.dataset.sort; saveState(); render(); }; });
 $('loginBtn').onclick = startLogin;
-if (/KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|; wv\)/i.test(navigator.userAgent)) { $('inapp').hidden = false; $('loginBtn').disabled = true; }
+(function () {
+  var ua = navigator.userAgent;
+  if (!/KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|Line\/|; wv\)/i.test(ua)) return;
+  var url = location.href.split('#')[0];
+  var out = function () {
+    if (/KAKAOTALK/i.test(ua)) location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(url);
+    else if (/Android/i.test(ua)) location.href = 'intent://' + url.replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;end';
+  };
+  $('inapp').hidden = false;
+  $('loginBtn').textContent = '브라우저로 열기';
+  $('loginBtn').onclick = out;
+  if (/KAKAOTALK/i.test(ua) || /Android/i.test(ua)) out();
+})();
 $('needCopy').onclick = function () {
   if (!DATA.need || !DATA.need.length) return;
   var text = '아래 업체들의 대표번호, 담당부서·담당자, 직통번호를 찾아서 「나라장터_상하수도_수집」 시트 「업체연락처」 탭에 한 줄씩 넣어 줘. 출처링크와 확인일은 꼭 적고, 못 찾은 칸은 비워 둬. 지어내지 마.\n' +
