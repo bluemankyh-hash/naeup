@@ -38,6 +38,8 @@ a{color:inherit}
 .meta{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;margin-top:4px}
 .meta details{display:inline}
 .doc{display:inline-block;font-size:13px;font-weight:700;color:#1D4ED8;background:#EAF0FE;border-radius:8px;padding:3px 10px;text-decoration:none}
+.doc.alt{color:#374151;background:#EEF0F3}
+.docno{font-size:12px;color:#9CA3AF}
 .reasons{display:flex;flex-wrap:wrap;gap:6px;width:100%}
 .rchip{appearance:none;border:1px solid #D5D8DD;background:#fff;border-radius:999px;height:38px;padding:0 12px;font:inherit;font-size:13px;cursor:pointer}
 .rchip[aria-pressed="true"]{background:#1D4ED8;border-color:#1D4ED8;color:#fff}
@@ -231,7 +233,7 @@ function api(path, opt, retried) {
 var TABS = {
   sangsu: '상수_입찰공고!A1:Z', hasu: '하수_입찰공고!A1:Z', big50: '추진관_예상공사_50억이상!A1:Z', big10: '추진관_예상용역_10억이상!A1:Z',
   prespec: '사전규격!A1:Z', bidres: '개찰결과!A1:Z', envcorp: '환경공단_도시침수!A1:Z', material: '관급자재_계약!A1:Z',
-  ended: '사업종료!A1:K', fixes: '분류수정!A1:F', contacts: '업체연락처!A1:J'
+  ended: '사업종료!A1:K', fixes: '분류수정!A1:F', contacts: '업체연락처!A1:J', progress: '사업별_진행현황!A1:Z'
 };
 function toRows(values) {
   var v = Array.isArray(values) ? values : [];
@@ -314,9 +316,16 @@ function calcItems(R) {
   var chuSet = new Set(R.big50.concat(R.big10).map(no).filter(Boolean));
   R.prespec.forEach(function (r) { if (/억\+/.test(r['분야'] || '')) chuSet.add(no(r)); });
   var docMap = new Map();
-  ['sangsu', 'hasu', 'big50', 'prespec', 'bidres', 'material', 'envcorp'].forEach(function (k) { (R[k] || []).forEach(function (r) {
-    var n = no(r), u = String(r['내역서링크'] || '').trim(), t = String(r['내역서'] || '').trim();
-    if (n && /^https?:\/\//i.test(u) && !/내역서없음/.test(t) && !docMap.has(n)) docMap.set(n, { u: u, t: t });
+  var isUrl = function (v) { return /^https?:\/\//i.test(v); };
+  ['sangsu', 'hasu', 'big50', 'prespec', 'bidres', 'material', 'envcorp', 'progress'].forEach(function (k) { (R[k] || []).forEach(function (r) {
+    var n = no(r); if (!n) return;
+    var u = String(r['내역서링크'] || '').trim(), t = String(r['내역서'] || '').trim();
+    var f = [r['원문링크'], r['상세/규격링크'], r['상세링크']].map(function (v) { return String(v || '').trim(); }).filter(isUrl)[0] || '';
+    var d = docMap.get(n) || { u: '', t: '', f: '' };
+    if (!d.u && isUrl(u) && !/내역서없음/.test(t)) { d.u = u; d.t = t; }
+    if (!d.t && t) d.t = t;
+    if (!d.f && f) d.f = f;
+    docMap.set(n, d);
   }); });
   var out = new Map();
   var fieldOf = function (txt) { return /하수|오수|우수|분류식|차집|처리장|처리시설|저류/.test(txt) ? '하수' : (/상수|수도|배수|송수|급수|정수|가압/.test(txt) ? '상수' : ''); };
@@ -347,7 +356,8 @@ function calcItems(R) {
     } else if (o.낙찰) 개찰일 = N.ymd(dl);
     out.set(n, { 공고번호: n, 사업명: o.사업명, 수요기관: o.수요기관, 지역: region, 분야: 분야, 종류: o.종류 || '공사', 단계: 단계, 비고: 비고,
       마감: N.ymdhm(dl), 남은일: days, 금액억: o.금액억 != null ? o.금액억 : 낙찰금액억, 링크: o.링크 || '', 업체: 업체, 낙찰률: 낙찰률, 낙찰금액억: 낙찰금액억, 개찰일: 개찰일, 제외사유: 제외사유,
-      내역서: o.종류 === '용역' ? '' : (docMap.get(n) || {}).u || '', 내역서명: o.종류 === '용역' ? '' : (docMap.get(n) || {}).t || '' });
+      내역서: o.종류 === '용역' ? '' : (docMap.get(n) || {}).u || '', 내역서명: o.종류 === '용역' ? '' : (docMap.get(n) || {}).t || '',
+      원문: o.종류 === '용역' ? '' : (docMap.get(n) || {}).f || (/^https?:\/\//i.test(o.링크 || '') ? o.링크 : '') });
   }
   var kindOf = function (s) { return /용역/.test(s || '') ? '용역' : (/자재|구매/.test(s || '') ? '자재' : (/공사/.test(s || '') ? '공사' : '')); };
   var bidRow = function (r, extra) { return Object.assign({ 사업명: r['공고명'] || '', 수요기관: r['수요기관'] || '', 분야: String(r['분야'] || '').trim(), 종류: kindOf(r['구분']) || '공사', 마감: r['마감일시'], 금액억: N.amt(r['추정가격/예산(억원)']), 링크: r['상세/규격링크'] || '' }, extra); };
@@ -465,7 +475,8 @@ function calcProjects(items, fixes, contacts) {
       남은일: 남은일, 열림: 열림, 경과일: 경과일, 할일: 할일, 할일유형: 할일유형, 제외사유: 제외사유, 수정: 수정, 종료사유: 종료사유, 공고: 공고,
       연락대상: 연락대상, 연락처: contactOf(연락대상),
       내역서: (list.filter(function (i) { return i.종류 !== '용역' && i.내역서; })[0] || {}).내역서 || '',
-      내역서명: (list.filter(function (i) { return i.종류 !== '용역' && i.내역서; })[0] || {}).내역서명 || '',
+      내역서명: ((list.filter(function (i) { return i.종류 !== '용역' && i.내역서; })[0]) || (list.filter(function (i) { return i.종류 !== '용역' && i.내역서명; })[0]) || {}).내역서명 || '',
+      원문: (list.filter(function (i) { return i.종류 !== '용역' && i.원문; })[0] || {}).원문 || '',
       검색어: list.map(function (i) { return [i.사업명, i.수요기관, i.업체, i.공고번호].join(' '); }).join(' ').toLowerCase().replace(/\s+/g, '')
     });
   });
@@ -521,7 +532,12 @@ function projRow(p, withActions) {
   if (p.단계 === '종료사업' && p.종료사유) b.append(N.el('span', 'todo', p.종료사유));
   if (p.연락대상 && !p.제외사유) b.append(telLine(p));
   var meta = N.el('div', 'meta');
-  if (p.내역서) { var dl = N.link(p.내역서, '내역서', 'doc'); if (p.내역서명) dl.title = p.내역서명; meta.append(dl); }
+  var docA = function (url, text, cls, tip) { var a = N.el('a', cls, text); a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; if (tip) a.title = tip; return a; };
+  if (p.내역서) meta.append(docA(p.내역서, (p.내역서명.split('(')[0] || '내역서').trim() || '내역서', 'doc', p.내역서명));
+  else if (p.원문 || p.내역서명) {
+    if (p.내역서명) meta.append(N.el('span', 'docno', p.내역서명));
+    if (p.원문) meta.append(docA(p.원문, '원문', 'doc alt', '나라장터 공고 원문'));
+  }
   if (p.공고.length >= 2) {
     var det = N.el('details', 'more');
     det.append(N.el('summary', null, '공고 ' + p.공고.length));
