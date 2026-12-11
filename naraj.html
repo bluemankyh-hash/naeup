@@ -105,18 +105,18 @@ details.more ul{margin:6px 0 0;padding-left:16px;font-size:13px;line-height:1.6}
 <body>
 <div class="wrap">
   <div class="top">
-    <div class="tt"><h1>영업 지역 조달청 프로젝트</h1><small id="updated"></small></div>
+    <div class="tt"><h1>나의 입찰 · 조달청 프로젝트</h1><small id="updated"></small></div>
     <button type="button" class="btn ic" id="reload" aria-label="새로 고침">↻</button>
-    <a class="btn" href="./" style="text-decoration:none;display:flex;align-items:center">나의 업무</a>
+    <button type="button" class="btn" id="logoutBtn" hidden>로그아웃</button>
   </div>
 
   <div class="card login" id="login">
     <div class="logo">입찰</div>
-    <div class="h">로그인이 필요해요</div>
-    <p class="note">「나의 업무」와 같은 구글 계정으로 한 번만 로그인하면 이 기기에서는 계속 열려요.</p>
+    <div class="h">「나의 입찰」 로그인이 필요해요</div>
+    <p class="note">「나의 업무」와 완전히 분리된 전용 로그인입니다.<br>「나라장터_상하수도_수집」 시트가 공유된 구글 계정으로 로그인해 주세요.</p>
     <button type="button" class="btn primary" id="loginBtn">구글 계정으로 로그인</button>
     <p class="note" id="inapp" hidden>카톡 안에서는 구글 로그인이 안 돼요. 위 버튼을 누르거나 ⋮ 메뉴 → <b>다른 브라우저로 열기</b>를 눌러 주세요.</p>
-    <p class="note" style="font-size:12px">"확인하지 않은 앱" 창이 나오면 [고급] → [나의 업무(으)로 이동]을 눌러 주세요.</p>
+    <p class="note" style="font-size:12px">"확인하지 않은 앱" 창이 나오면 [고급] → [나의 입찰(으)로 이동] → 시트 권한 체크 후 [계속]을 눌러 주세요.</p>
   </div>
   <div class="err" id="err"></div>
 
@@ -169,49 +169,109 @@ details.more ul{margin:6px 0 0;padding-left:16px;font-size:13px;line-height:1.6}
 </div>
 
 <script>
-/* ===== 로그인: 「나의 업무」와 같은 구글 로그인 열쇠를 같이 씀 ===== */
-var AUTH = {
-  authUrl: 'https://script.google.com/macros/s/AKfycbztVP9tHDkRD_dEHRdzmbQTwazQIBs0PdwT0_YRj_O16R98jEys5WT2czqfbAmxKKzb/exec',
-  RT: 'naeup_rt_v1', AT: 'naeup_at_v1'
-};
+/* ===== 로그인: 「나의 입찰」 완전 독립 로그인 (「나의 업무」와 분리) ===== */
 var SHEET = '1waV09AeEr_TyJkECRHUQJBpL1mV1iwieqhvC74O53o0';
-/* 로그인 시작: 나의 업무와 똑같은 설정으로 구글에 보내고, 돌아오면 나의 업무 첫 화면이 열쇠를 받아 이 화면으로 다시 보내 줌 */
-var LOGIN = {
-  clientId: '588715502910-nbqlug8csahlotdorc4pidqgk7fkitpu.apps.googleusercontent.com',
-  redirectUri: 'https://bluemankyh-hash.github.io/naeup/',
-  scopes: ['https://www.googleapis.com/auth/spreadsheets', 'https://www.googleapis.com/auth/drive', 'https://mail.google.com/',
-    'https://www.googleapis.com/auth/script.send_mail', 'https://www.googleapis.com/auth/script.external_request',
-    'https://www.googleapis.com/auth/script.scriptapp', 'https://www.googleapis.com/auth/contacts',
-    'https://www.googleapis.com/auth/userinfo.email', 'openid'].join(' ')
+var NARAJ_AUTH = {
+  /* Google Cloud에서 새로 만든 「나의 입찰」 전용 웹 OAuth 클라이언트 ID */
+  clientId: '785267627021-atdvl9ldl8f1nhr541tejhl4h61k6obc.apps.googleusercontent.com',
+  /* 리다이렉트 주소: 이 페이지(naraj.html)로 바로 돌아옴 (「나의 업무」 화면을 거치지 않음) */
+  redirectUri: location.origin + location.pathname,
+  /* (선택) 장기 자동 로그인용 나라장터 전용 웹앱 URL — 비워 두면 별도 서버 없이 즉시 작동 */
+  authUrl: '',
+  /* 최소 권한 원칙: 오직 구글 시트 읽기·쓰기만 요청 (Gmail·드라이브·주소록 권한 제거) */
+  scopes: 'https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/userinfo.email openid',
+  /* 저장소 키 완전 분리 (「나의 업무」 naeup_* 키와 충돌 없음) */
+  RT: 'naraj_rt_v1',
+  AT: 'naraj_at_v1',
+  STATE: 'naraj_state_v1'
 };
-function startLogin() {
-  var state = Math.random().toString(36).slice(2) + Date.now().toString(36);
-  try { sessionStorage.setItem('naeup_state', state); sessionStorage.setItem('naeup_return', 'naraj.html'); } catch (e) {}
-  var q = { client_id: LOGIN.clientId, redirect_uri: LOGIN.redirectUri, response_type: 'code', scope: LOGIN.scopes,
-    access_type: 'offline', prompt: 'consent', include_granted_scopes: 'true', state: state };
-  location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + Object.keys(q).map(function (k) { return k + '=' + encodeURIComponent(q[k]); }).join('&');
-}
 function ls(k, v) {
   try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {}
   return null;
 }
 var tok = null, tokExp = 0, refreshing = null;
-try { var c0 = JSON.parse(ls(AUTH.AT) || 'null'); if (c0 && c0.exp > Date.now() + 60000) { tok = c0.t; tokExp = c0.exp; } } catch (e) {}
+try { var c0 = JSON.parse(ls(NARAJ_AUTH.AT) || 'null'); if (c0 && c0.exp > Date.now() + 60000) { tok = c0.t; tokExp = c0.exp; } } catch (e) {}
 function loginErr() { var e = new Error('LOGIN'); e.login = true; return e; }
+function startLogin() {
+  if (!NARAJ_AUTH.clientId || NARAJ_AUTH.clientId.indexOf('여기에_') === 0) {
+    showErr('「나의 입찰」 전용 구글 클라이언트 ID가 아직 설정되지 않았어요. 설치 안내서를 보고 clientId 1줄만 입력해 주세요.');
+    return;
+  }
+  var state = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  try { sessionStorage.setItem(NARAJ_AUTH.STATE, state); } catch (e) {}
+  var useCodeFlow = Boolean(NARAJ_AUTH.authUrl);
+  var q = {
+    client_id: NARAJ_AUTH.clientId,
+    redirect_uri: NARAJ_AUTH.redirectUri,
+    response_type: useCodeFlow ? 'code' : 'token',
+    scope: NARAJ_AUTH.scopes,
+    include_granted_scopes: 'true',
+    state: state
+  };
+  if (useCodeFlow) { q.access_type = 'offline'; q.prompt = 'consent'; }
+  else { q.prompt = 'select_account'; }
+  location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + Object.keys(q).map(function (k) { return k + '=' + encodeURIComponent(q[k]); }).join('&');
+}
+function handleAuthCallback() {
+  var hash = location.hash ? location.hash.slice(1) : '';
+  if (hash && hash.indexOf('access_token=') !== -1) {
+    var hp = new URLSearchParams(hash);
+    var at = hp.get('access_token');
+    var expIn = Number(hp.get('expires_in') || 3600);
+    var st = hp.get('state') || '';
+    var savedSt = '';
+    try { savedSt = sessionStorage.getItem(NARAJ_AUTH.STATE) || ''; sessionStorage.removeItem(NARAJ_AUTH.STATE); } catch (e) {}
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+    if (at && (!savedSt || !st || st === savedSt)) {
+      tok = at; tokExp = Date.now() + Math.max(60, expIn - 120) * 1000;
+      ls(NARAJ_AUTH.AT, JSON.stringify({ t: tok, exp: tokExp }));
+      return Promise.resolve(true);
+    }
+  }
+  var sp = new URLSearchParams(location.search);
+  var code = sp.get('code');
+  if (code && NARAJ_AUTH.authUrl) {
+    try { history.replaceState(null, '', location.pathname); } catch (e) {}
+    return fetch(NARAJ_AUTH.authUrl, {
+      method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'oauthExchange', code: code, redirect_uri: NARAJ_AUTH.redirectUri })
+    }).then(function (r) { return r.json(); }).then(function (r) {
+      if (!r || !r.ok) throw new Error((r && (r.desc || r.error)) || '로그인 교환 실패');
+      if (r.refresh_token) ls(NARAJ_AUTH.RT, r.refresh_token);
+      tok = r.access_token; tokExp = Date.now() + (Number(r.expires_in || 3600) - 120) * 1000;
+      ls(NARAJ_AUTH.AT, JSON.stringify({ t: tok, exp: tokExp }));
+      return true;
+    });
+  }
+  if (sp.get('error') || (hash && hash.indexOf('error=') !== -1)) {
+    var errCode = sp.get('error') || new URLSearchParams(hash).get('error');
+    try { history.replaceState(null, '', location.pathname); } catch (e) {}
+    showErr('구글 로그인이 취소되었거나 차단되었습니다: ' + errCode);
+  }
+  return Promise.resolve(false);
+}
+function logout() {
+  tok = null; tokExp = 0;
+  ls(NARAJ_AUTH.AT, null); ls(NARAJ_AUTH.RT, null);
+  try { localStorage.removeItem(CACHE); } catch (e) {}
+  $('app').hidden = true; $('logoutBtn').hidden = true;
+  $('login').style.display = 'flex';
+  showErr('');
+}
 function getToken(force) {
   if (!force && tok && Date.now() < tokExp) return Promise.resolve(tok);
-  var rt = ls(AUTH.RT);
-  if (!rt) return Promise.reject(loginErr());
+  var rt = ls(NARAJ_AUTH.RT);
+  if (!rt || !NARAJ_AUTH.authUrl) return Promise.reject(loginErr());
   if (!refreshing) {
-    refreshing = fetch(AUTH.authUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'oauthRefresh', refresh_token: rt }) })
+    refreshing = fetch(NARAJ_AUTH.authUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'oauthRefresh', refresh_token: rt }) })
       .then(function (r) { return r.json(); })
       .then(function (r) {
         refreshing = null;
-        if (!r || !r.ok) { if (r && (r.error === 'invalid_grant' || r.error === 'unauthorized_client')) { ls(AUTH.RT, null); throw loginErr(); } throw new Error('로그인 갱신 실패: ' + ((r && (r.desc || r.error)) || '')); }
+        if (!r || !r.ok) { if (r && (r.error === 'invalid_grant' || r.error === 'unauthorized_client')) { ls(NARAJ_AUTH.RT, null); throw loginErr(); } throw new Error('로그인 갱신 실패: ' + ((r && (r.desc || r.error)) || '')); }
         tok = r.access_token; tokExp = Date.now() + (Number(r.expires_in || 3600) - 120) * 1000;
-        ls(AUTH.AT, JSON.stringify({ t: tok, exp: tokExp }));
+        ls(NARAJ_AUTH.AT, JSON.stringify({ t: tok, exp: tokExp }));
         return tok;
-      }, function (e) { refreshing = null; throw new Error('로그인 서버에 연결하지 못했어요'); });
+      }, function () { refreshing = null; throw new Error('로그인 서버에 연결하지 못했어요'); });
   }
   return refreshing;
 }
@@ -221,9 +281,9 @@ function api(path, opt, retried) {
     opt.headers = Object.assign({ 'Authorization': 'Bearer ' + t }, opt.headers || {});
     return fetch('https://sheets.googleapis.com/v4/spreadsheets/' + SHEET + path, opt);
   }).then(function (r) {
-    if (r.status === 401 && !retried) { tok = null; ls(AUTH.AT, null); return api(path, opt, true); }
+    if (r.status === 401 && !retried) { tok = null; ls(NARAJ_AUTH.AT, null); return api(path, opt, true); }
     return r.json().catch(function () { return {}; }).then(function (j) {
-      if (!r.ok) { var m = (j.error && j.error.message) || ('오류 ' + r.status); if (r.status === 403) m = '이 구글 계정으로는 시트를 열 권한이 없어요. (' + m + ')'; throw new Error(m); }
+      if (!r.ok) { var m = (j.error && j.error.message) || ('오류 ' + r.status); if (r.status === 403) m = '이 구글 계정으로는 「나라장터_상하수도_수집」 시트를 열 권한이 없어요. 시트 공유(뷰어)를 확인해 주세요. (' + m + ')'; throw new Error(m); }
       return j;
     });
   });
@@ -748,7 +808,7 @@ function apply(raw, when) {
   var items = calcItems(raw);
   DATA.projects = calcProjects(items, raw.fixes, raw.contacts);
   $('updated').textContent = when ? new Date(when).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' 기준' : '';
-  $('app').hidden = false; $('login').style.display = 'none';
+  $('app').hidden = false; $('login').style.display = 'none'; $('logoutBtn').hidden = false;
   render();
 }
 function showErr(m) { var e = $('err'); e.textContent = m; e.style.display = m ? 'block' : 'none'; }
@@ -759,7 +819,7 @@ function refresh() {
     try { localStorage.setItem(CACHE, JSON.stringify({ t: now, raw: raw })); } catch (e) {}
     showErr(''); apply(raw, now);
   }, function (e) {
-    if (e.login) { $('login').style.display = 'flex'; $('app').hidden = true; }
+    if (e.login) { $('login').style.display = 'flex'; $('app').hidden = true; $('logoutBtn').hidden = true; }
     else showErr('불러오지 못했어요: ' + (e.message || e));
   }).then(function () { $('reload').disabled = false; $('reload').textContent = '↻'; });
 }
@@ -774,13 +834,14 @@ $('q').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.pre
 $('reload').onclick = refresh;
 document.querySelectorAll('.seg button').forEach(function (x) { x.onclick = function () { S.sort = x.dataset.sort; saveState(); render(); }; });
 $('loginBtn').onclick = startLogin;
+$('logoutBtn').onclick = logout;
 (function () {
   var ua = navigator.userAgent;
   if (!/KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|Line\/|; wv\)/i.test(ua)) return;
   var url = location.href.split('#')[0];
   var out = function () {
     if (/KAKAOTALK/i.test(ua)) location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(url);
-    else if (/Android/i.test(ua)) location.href = 'intent://' + url.replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;end';
+    else if (/Android/i.test(ua)) location.href = 'intent://' + url.replace(/^https?:\/\//, '') + '#Intent;scheme=https;action=android.intent.action.VIEW;end';
   };
   $('inapp').hidden = false;
   $('loginBtn').textContent = '브라우저로 열기';
@@ -796,11 +857,18 @@ $('needCopy').onclick = function () {
   else done(false);
 };
 
-/* 시작: 지난 자료를 먼저 보여 주고 최신 자료로 바꿈 */
+/* 시작: 독립 로그인 콜백 처리 후 지난 자료 표시 → 최신 자료 갱신 */
 (function () {
-  if (!ls(AUTH.RT) && !(tok && Date.now() < tokExp)) { $('login').style.display = 'flex'; return; }
-  try { var c = JSON.parse(localStorage.getItem(CACHE) || 'null'); if (c && c.raw) apply(c.raw, c.t); } catch (e) {}
-  refresh();
+  handleAuthCallback().then(function () {
+    if (!(tok && Date.now() < tokExp) && !(NARAJ_AUTH.authUrl && ls(NARAJ_AUTH.RT))) {
+      $('login').style.display = 'flex'; $('logoutBtn').hidden = true; return;
+    }
+    try { var c = JSON.parse(localStorage.getItem(CACHE) || 'null'); if (c && c.raw) apply(c.raw, c.t); } catch (e) {}
+    refresh();
+  }, function (e) {
+    $('login').style.display = 'flex'; $('logoutBtn').hidden = true;
+    showErr(e.message || '로그인 처리 중 오류가 발생했어요.');
+  });
 })();
 </script>
 </body>
