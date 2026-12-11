@@ -289,7 +289,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261210-2258';
+var APP_BUILD = '20261211-1005';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -16300,7 +16300,7 @@ v3RenderMenu = function(){
   var d = window.hubBriefingData || {};
   var cur = v3CurKey();
   var unpaid = (d.unpaidOld || []).length, noInv = (d.noInvoice || []).length, todoN = v3ActiveTodos().length;
-  var it = function(key, label, badge, red, cls){ return '<button type="button" class="v3-mi' + (cls ? ' ' + cls : '') + (cur === key ? ' on' : '') + '" onclick="' + (key === 'schedule' || key === 'mail' ? 'v3OpenExt' : 'v3Go') + '(\'' + key + '\')"><span>' + label + '</span><em' + (red ? ' class="red"' : '') + '>' + (badge || '') + '</em></button>'; };
+  var it = function(key, label, badge, red, cls){ return '<button type="button" class="v3-mi' + (cls ? ' ' + cls : '') + (cur === key ? ' on' : '') + '" onclick="v3Go(\'' + key + '\')"><span>' + label + '</span><em' + (red ? ' class="red"' : '') + '>' + (badge || '') + '</em></button>'; };
   var car = '<svg class="v3-car" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
   var oo = v3OrderOpen || /^order_/.test(cur), dd = v3DocOpen || /^doc_/.test(cur);
   var schedN = (function(){ try { var t = v3Today(); return (window.allSchedules || []).filter(function(x){ return isScheduleOnDate(x, t); }).length; } catch (e) { return 0; } })();
@@ -16316,13 +16316,6 @@ v3RenderMenu = function(){
   html += '<div class="v3-gt">돈 · 연락</div>' + it('deposit', '입금관리', unpaid ? '미입금 ' + unpaid : '', !!unpaid) + it('mail', '메일관리');
   document.getElementById('v3MenuList').innerHTML = html;
   document.getElementById('v3Logout').style.display = typeof window.naeupLogout === 'function' ? '' : 'none';
-};
-/* 일정관리 → 구글 캘린더, 메일관리 → G메일 (휴대폰에 앱이 있으면 앱으로 열림) */
-window.v3OpenExt = function(key){
-  try { v3CloseMenu(); } catch (e) {}
-  var url = key === 'mail' ? 'https://mail.google.com/mail/' : 'https://calendar.google.com/calendar/';
-  var w = null; try { w = window.open(url, '_blank'); } catch (e) {}
-  if (!w) location.href = url;
 };
 /* 조달사업(영업 지역 조달청 프로젝트) 화면 열기 — 같은 로그인으로 naraj.html */
 var _v3GoNaraj = v3Go;
