@@ -1570,7 +1570,21 @@ function gate() {
       var t = { '신청': ['승인을 기다리고 있어요', '승인되면 메일로 알려 드려요.'], '거절': ['사용 신청이 거절됐어요', ''], '정지': ['사용이 멈춰 있어요', ''] }[g.status] || ['연결하지 못했어요', g.error || ''];
       $('wTitle').textContent = t[0]; $('wText').textContent = t[1]; $('wEmail').textContent = ME.email; show('vWait');
     }
-  }).catch(fail);
+  }).catch(function (e) {
+    clearTimeout(slow);
+    if (e && e.login) { fail(e); return; }
+    gateErr(e && e.message || String(e));
+  });
+  var slow = setTimeout(function () { if ($('vLoad').classList.contains('on')) gateErr('서버 응답이 늦어요. 처음 여는 경우 드라이브에 폴더를 만드느라 시간이 걸릴 수 있어요.'); }, 40000);
+}
+/* 시작에 실패하면 빙글빙글만 돌지 않고 이유를 보여 줌 */
+function gateErr(msg) {
+  var m = String(msg || '');
+  var hint = /not found|찾을 수 없|Script function/i.test(m) ? 'Code.gs를 붙여넣은 뒤 [GitHub 연결]을 새 버전으로 배포해 주세요.'
+    : /permission|권한|PERMISSION_DENIED|403/i.test(m) ? '권한이 바뀌었어요. 아래 [다른 계정]으로 로그아웃 후 다시 로그인해 주세요.'
+    : /인터넷|Failed to fetch|NetworkError/i.test(m) ? '인터넷 연결을 확인해 주세요.' : '';
+  $('wTitle').textContent = '연결하지 못했어요'; $('wText').textContent = (hint ? hint + '\n' : '') + '(' + m.slice(0, 160) + ')';
+  $('wText').style.whiteSpace = 'pre-line'; $('wEmail').textContent = ME.email || ''; show('vWait');
 }
 function signup() {
   var f = { name: $('suName').value.trim(), company: $('suCompany').value.trim(), phone: $('suPhone').value.trim() };
