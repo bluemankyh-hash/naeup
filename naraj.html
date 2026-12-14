@@ -145,24 +145,6 @@ details.more ul{margin:6px 0 0;padding-left:16px;font-size:13px;line-height:1.6}
       </div>
     </div>
 
-    <div class="card" id="todo">
-      <div class="hrow"><h2 class="h">오늘 할 영업</h2><div class="seg"><button type="button" data-sort="date" aria-pressed="true">일정순</button><button type="button" data-sort="amt" aria-pressed="false">금액순</button></div></div>
-      <div class="row" id="todoChips"></div>
-      <div class="list" id="todoList"></div>
-      <p class="empty" id="todoEmpty"></p>
-      <details class="more" id="needBox">
-        <summary>연락처 없는 업체 <b id="needN">0</b></summary>
-        <div class="act"><button type="button" class="btn" id="needCopy">제미니용 목록 복사</button><span class="msg" id="needMsg"></span></div>
-        <ol class="need" id="needList"></ol>
-      </details>
-    </div>
-
-    <div class="card" id="ours">
-      <div class="hrow"><h2 class="h">당사 계약 <small class="hs" id="oursNote"></small></h2><div class="seg"><button type="button" data-sort="date" aria-pressed="true">일정순</button><button type="button" data-sort="amt" aria-pressed="false">금액순</button></div></div>
-      <div class="list" id="oursList"></div>
-      <p class="empty" id="oursEmpty"></p>
-    </div>
-
     <div class="funnel" id="funnel"></div>
 
     <div class="card">
@@ -338,7 +320,7 @@ function appendRow(range, row) {
 /* ===== 공용 도구 ===== */
 var N = {};
 N.STAGES = ['사전규격', '설계용역', '설계계약', '시공입찰', '시공계약', '자재입찰', '자재계약', '대금청구'];
-N.STAGE_SUB = { 사전규격: '발주 예고', 설계용역: '설계·감리 용역 입찰', 설계계약: '설계사 확정(스펙인)', 시공입찰: '공사 입찰 중', 시공계약: '시공사 확정(관종·사급 영업)', 자재입찰: '관급자재 입찰 중', 자재계약: '자재 계약 진행·완료', 대금청구: '대금청구·사업 종료' };
+N.STAGE_SUB = { 사전규격: '발주 예고', 설계용역: '설계·감리 용역 입찰', 설계계약: '설계사 확정', 시공입찰: '공사 입찰 중', 시공계약: '시공사 확정', 자재입찰: '관급자재 입찰 중', 자재계약: '자재 계약 진행·완료', 대금청구: '대금청구·사업 종료' };
 N.TODOS = ['사전규격', '설계용역', '설계계약', '시공입찰', '시공계약', '자재입찰', '자재계약'];
 N.TODO_SHOW = { 사전규격: '1.사전규격', 설계용역: '2.설계용역', 설계계약: '3.설계계약', 시공입찰: '4.시공입찰', 시공계약: '5.시공계약', 자재입찰: '6.자재입찰', 자재계약: '7.자재계약' };
 N.day = function (d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
@@ -701,20 +683,19 @@ function calcProjects(items, fixes, contacts) {
     var 우리수주 = (our ? our.t === '당사계약' : (/스페이스프로/.test(자재업체) || /당사/.test(종료사유))) ? 'Y' : '';
     if (우리수주 && 단계 !== '대금청구' && rankOf(top) < 7) 단계 = '자재계약';
 
-    var 자재상태 = 단계 === '자재계약' ? (우리수주 ? '당사 자재계약' : '자재계약 완료') : (단계 === '자재입찰' ? '관급자재 입찰 중' : (단계 === '시공계약' ? '자재 미발주' : ''));
+    var 자재상태 = 단계 === '자재계약' ? '자재계약 완료' : (단계 === '자재입찰' ? '관급자재 입찰 중' : (단계 === '시공계약' ? '자재 미발주' : ''));
     var openItem = pool.filter(function (i) { return (i.단계 === '설계용역' || i.단계 === '시공입찰' || i.단계 === '자재입찰') && i.남은일 != null && i.남은일 >= 0; }).sort(function (a, b) { return a.남은일 - b.남은일; })[0];
     var refDate = (gong && gong.개찰일) || (yong && yong.개찰일) || top.개찰일 || top.마감 || '';
     var 경과일 = refDate && N.date(refDate) ? -N.days(N.date(refDate)) : null;
 
     var 할일 = '', 할일유형 = '';
-    if (단계 === '사전규격') { 할일유형 = '사전규격'; 할일 = '사전규격 공개 · 사업 사전 파악'; }
+    if (단계 === '사전규격') { 할일유형 = '사전규격'; 할일 = '사전규격 공개'; }
     else if (단계 === '설계용역') { 할일유형 = '설계용역'; 할일 = /개찰대기/.test(top.비고) ? '설계용역 개찰 결과 대기' : '설계·감리 용역 입찰 중'; }
-    else if (단계 === '설계계약') { 할일유형 = '설계계약'; 할일 = '설계사 ' + ((yong && yong.업체) || '확인필요') + ' · 스펙인 영업'; }
+    else if (단계 === '설계계약') { 할일유형 = '설계계약'; 할일 = '설계사 ' + ((yong && yong.업체) || '확인필요'); }
     else if (단계 === '시공입찰') { 할일유형 = '시공입찰'; 할일 = /개찰대기/.test(top.비고) ? '시공입찰 개찰 결과 대기' : '시공 입찰 중'; }
-    else if (단계 === '시공계약') { 할일유형 = '시공계약'; 할일 = '시공사 ' + ((gong && gong.업체) || '확인필요') + ' · 관종/사급 영업'; }
+    else if (단계 === '시공계약') { 할일유형 = '시공계약'; 할일 = '시공사 ' + ((gong && gong.업체) || '확인필요'); }
     else if (단계 === '자재입찰') { 할일유형 = '자재입찰'; 할일 = /개찰대기/.test(top.비고) ? '자재입찰 개찰 결과 대기' : ('관급자재 입찰' + (jaOpen && jaOpen.남은일 != null && jaOpen.남은일 >= 0 ? ' D-' + jaOpen.남은일 : ' 중')); }
-    else if (단계 === '자재계약') { 할일유형 = '자재계약'; 할일 = (우리수주 ? '당사 계약 · ' : '') + '자재 ' + (자재업체 || '계약완료') + ' → 대금청구 확인'; }
-    if (우리수주 && 단계 !== '대금청구') { 할일유형 = '당사 관리'; 할일 = '당사 계약 진행 중 (대금청구 시 종료)'; }
+    else if (단계 === '자재계약') { 할일유형 = '자재계약'; 할일 = '자재 ' + (자재업체 || '계약완료'); }
 
     var 열림 = !!openItem;
     var 남은일 = openItem ? openItem.남은일 : null;
@@ -770,8 +751,7 @@ function view() {
 
 function badge(p) {
   if (p.제외사유) return N.el('span', 'badge chk', '뺀 것');
-  if (p.단계 === '대금청구') return N.el('span', 'badge done', /대금청구/.test(p.종료사유 || '') ? '대금청구' : (p.우리수주 ? '당사·종료' : '종료'));
-  if (p.우리수주) return N.el('span', 'badge our', '당사');
+  if (p.단계 === '대금청구') return N.el('span', 'badge done', /대금청구/.test(p.종료사유 || '') ? '대금청구' : '종료');
   if (p.남은일 != null && p.열림) { var d = p.남은일; return N.el('span', 'badge' + (d <= 3 ? ' hot' : d <= 7 ? ' soon' : ''), d === 0 ? '오늘' : 'D-' + d); }
   if (p.개찰대기) return N.el('span', 'badge chk', '개찰대기');
   if (p.경과일 != null) return N.el('span', 'badge', p.단계 + ' · ' + p.경과일 + '일 전');
@@ -869,8 +849,6 @@ function actions(p) {
         ['분류수정!A1', [p.대표공고번호, '대금청구', '', N.ymd(new Date()), p.사업명, '대금청구(공사종료)']]
       ]);
     }, 'claim'));
-    box.append(p.우리수주 ? twoTap('당사 계약 취소', function () { write(box, [fixRowOf(p, '당사취소')]); })
-      : twoTap('당사 계약', function () { write(box, [fixRowOf(p, '당사계약')]); }));
     box.append(p.추진관예상 ? twoTap('추진관 해제', function () { write(box, [fixRowOf(p, '추진관해제')]); })
       : twoTap('추진관 지정', function () { write(box, [fixRowOf(p, '추진관지정')]); }));
     var reasons = N.el('div', 'reasons'), picked = '';
@@ -927,53 +905,7 @@ function render() {
   sel.value = S.region;
   $('kind').value = S.kind; $('bunya').value = S.bunya;
 
-  // 할 일
-  var tc = $('todoChips'); tc.replaceChildren();
-  var todoAll = V.filter(function (x) { return x.할일 && x.할일유형 !== '당사 관리'; });
-  var mk = function (v, label, n) {
-    var b = N.el('button', 'chip', label); b.type = 'button'; b.append(N.el('span', 'n', N.fmt(n)));
-    b.setAttribute('aria-pressed', String(S.todo === v));
-    b.onclick = function () { S.todo = v; render(); };
-    return b;
-  };
-  tc.append(mk('all', '전체', todoAll.length));
-  N.TODOS.forEach(function (t) { var n = todoAll.filter(function (x) { return x.할일유형 === t; }).length; if (n) tc.append(mk(t, N.TODO_SHOW[t] || t, n)); });
-  var tr = todoAll.filter(function (x) { return S.todo === 'all' || x.할일유형 === S.todo; });
-  var tRank = function (x) { return N.TODOS.indexOf(x.할일유형); };
-  if (S.sort === 'amt') tr.sort(function (a, b) { return (b.금액억 || 0) - (a.금액억 || 0); });
-  else tr.sort(function (a, b) {
-    var ua = a.열림 && a.남은일 != null && a.남은일 <= 7 ? 0 : 1, ub = b.열림 && b.남은일 != null && b.남은일 <= 7 ? 0 : 1;
-    if (ua !== ub) return ua - ub;
-    if (!ua) return a.남은일 - b.남은일;
-    if (S.todo === 'all' && tRank(a) !== tRank(b)) return tRank(a) - tRank(b);
-    if (a.열림 && b.열림) return a.남은일 - b.남은일;
-    return (a.경과일 == null ? 9999 : a.경과일) - (b.경과일 == null ? 9999 : b.경과일);
-  });
   document.querySelectorAll('.seg button').forEach(function (x) { x.setAttribute('aria-pressed', String(x.dataset.sort === S.sort)); });
-  var tl = $('todoList'); tl.replaceChildren();
-  tr.slice(0, 60).forEach(function (p) { tl.append(projRow(p)); });
-  $('todoEmpty').textContent = !tr.length ? '없음' : (tr.length > 60 ? '60건까지 보여요' : '');
-
-  // 연락처 없는 업체
-  var need = new Map(), ord = { 설계사: 0, 시공사: 1, 자재업체: 2 };
-  V.filter(function (x) { return x.연락대상 && !(x.연락처 && x.연락처.전화); }).forEach(function (x) {
-    var 구분 = x.단계 === '설계계약' ? '설계사' : x.단계 === '시공계약' ? '시공사' : '자재업체';
-    var k = x.연락대상 + '|' + 구분, o = need.get(k) || { 업체: x.연락대상, 구분: 구분, n: 0, 예: x.사업명 };
-    o.n += 1; need.set(k, o);
-  });
-  DATA.need = Array.from(need.values()).sort(function (a, b) { return ord[a.구분] - ord[b.구분] || b.n - a.n; });
-  $('needN').textContent = N.fmt(DATA.need.length);
-  var nl = $('needList'); nl.replaceChildren();
-  DATA.need.forEach(function (r) { nl.append(N.el('li', null, r.업체 + ' (' + r.구분 + ', 사업 ' + r.n + '건 · 예: ' + r.예 + ')')); });
-
-  // 당사 계약
-  var ours = V.filter(function (x) { return x.우리수주 === 'Y'; });
-  var live = ours.filter(function (x) { return x.단계 !== '대금청구'; });
-  $('oursNote').textContent = live.length ? '진행 ' + live.length + '건 · ' + N.fmt(Math.round(live.reduce(function (s, x) { return s + (x.금액억 || 0); }, 0) * 10) / 10, 'eok') + '억' + (ours.length > live.length ? ' · 종료 ' + (ours.length - live.length) + '건' : '') : '';
-  var ol = $('oursList'); ol.replaceChildren();
-  ours.sort(function (a, b) { return (a.단계 === '대금청구' ? 1 : 0) - (b.단계 === '대금청구' ? 1 : 0) || (S.sort === 'amt' ? (b.금액억 || 0) - (a.금액억 || 0) : (a.경과일 == null ? 9999 : a.경과일) - (b.경과일 == null ? 9999 : b.경과일)); })
-    .forEach(function (p) { ol.append(projRow(p)); });
-  $('oursEmpty').textContent = ours.length ? '' : '없음';
 
   // 단계 칸 (1.사전규격 → 2.설계용역 → 3.설계계약 → 4.시공입찰 → 5.시공계약 → 6.자재입찰 → 7.자재계약 → 8.대금청구)
   if (N.STAGES.indexOf(S.stage) < 0) S.stage = '시공입찰';
@@ -1076,15 +1008,6 @@ $('logoutBtn').onclick = logout;
   $('loginBtn').onclick = out;
   if (/KAKAOTALK/i.test(ua) || /Android/i.test(ua)) out();
 })();
-$('needCopy').onclick = function () {
-  if (!DATA.need || !DATA.need.length) return;
-  var text = '아래 업체들의 대표번호, 담당부서·담당자, 직통번호를 찾아서 「나라장터_상하수도_수집」 시트 「업체연락처」 탭에 한 줄씩 넣어 줘. 출처링크와 확인일은 꼭 적고, 못 찾은 칸은 비워 둬. 지어내지 마.\n' +
-    DATA.need.map(function (r, k) { return (k + 1) + '. ' + r.업체 + ' (' + r.구분 + ', 관련 사업: ' + r.예 + ')'; }).join('\n');
-  var done = function (ok) { $('needMsg').textContent = ok ? '복사했어요' : '복사가 막혔어요. 목록을 길게 눌러 복사해 주세요.'; };
-  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); });
-  else done(false);
-};
-
 /* 시작: 독립 로그인 콜백 처리 후 지난 자료 표시 → 최신 자료 갱신 */
 (function () {
   handleAuthCallback().then(function () {
