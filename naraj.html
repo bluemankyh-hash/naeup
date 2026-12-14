@@ -412,12 +412,34 @@ function cleanWinner(raw) {
   if (/^(주계약업체|단독계약|공동수급|분담이행)$/i.test(s)) return { name: '', amt: null, rate: null };
   return { name: s.replace(/^\[\d*$/, '').trim(), amt: null, rate: null };
 }
+function excludeReason(title, org) {
+  var t = String(title || '').trim();
+  var o = String(org || '').trim();
+  if (!t) return '';
+  if (/취소\s*공고/.test(t)) return '취소공고';
+  if (/후두경|비디오\s*삽관|송년회|경관조명|전시행사|정책세미나|세미나|특허분석|강사양성|로블록스|취득과정|발족식|간담회|캠프|글로벌학습도시|재무자문|법무자문|차량\s*임대|렌트|셔틀버스|고체로켓|발사체|추진제|추진기관|유해성\s*실험|유해성시험|소음진동|대기환경측정|수질자동측정|폐비닐|하이덴비닐|소각시설|생활자원회수|수소배관|부잔교|신수도\s*선착장|보안울타리|청사\s*조성|본관\s*개보수|주차장\s*해체|체험관|기능개혁\s*추진|추진과제|추진방안|추진단|가입추진|건립\s*추진/i.test(t)) {
+    return '상하수도·관로 무관 공고';
+  }
+  if (/한국환경공단|환경관리공단/.test(o + ' ' + t) && !/하수|상수|오수|우수|관로|맨홀|침수|저류|차집|배수분구|압송|수도|처리시설|처리장/.test(t)) {
+    return '환경공단 상하수도 외 사업';
+  }
+  if (/운영\s*·?\s*관리\s*용역|위탁\s*운영|시공\s*및\s*준공\s*검사|준공\s*검사\s*용역|공공\s*측량|노선\s*측량|측량\s*용역|수압\s*시험\s*용역|침수\s*흔적도|계장\s*제어|추락\s*방지|맨홀\s*보조물/i.test(t)) {
+    return '운영·검사·측량·부대품 제외';
+  }
+  if (/철거\s*공사|해체\s*공사/.test(t) && !/신설|설치|교체|부설|확장|정비|개량/.test(t)) {
+    return '단순 철거·해체공사';
+  }
+  if (/(포장\s*공사|아스콘\s*포장)\s*$/.test(t) || (/포장\s*공사/.test(t) && !/관로\s*정비|관로\s*신설|관로\s*교체|관로\s*부설|관로\s*설치|수도\s*보수|수도\s*정비|하수\s*정비/.test(t))) {
+    return '도로 포장공사';
+  }
+  return '';
+}
 function isLikelyJacking(title, amtEok, asideText, inBigTabs) {
   var t = String(title || '');
   var a = String(asideText || '');
-  if (/추진|세미쉴드|비굴착|압입|차집관로|대구경/i.test(t)) return true;
-  if (/추진|GRP추진|유리섬유복합추진|비굴착/i.test(a)) return true;
-  if (amtEok != null && amtEok >= 50 && /관로|하수|상수|오수|우수|차집/.test(t) && !(/하수처리시설|정수장|배수지/.test(t) && !/관로|추진/.test(t))) return true;
+  if (/추진관|추진공|추진\s*공법|세미쉴드|비굴착|압입|차집관로|대구경/i.test(t)) return true;
+  if (!/추진\s*(구간\s*)?없음/.test(a) && /추진관|추진공|GRP추진|유리섬유복합추진|비굴착/i.test(a)) return true;
+  if (amtEok != null && amtEok >= 50 && /관로|하수|상수|오수|우수|차집/.test(t) && !(/하수처리시설|정수장|배수지/.test(t) && !/관로|추진관|추진공/.test(t))) return true;
   return false;
 }
 
@@ -490,15 +512,17 @@ function calcItems(R) {
       개찰일 = N.ymd(dl);
     }
     var finalAmt = amt != null ? amt : wInfo.amt;
-    var isChu = isLikelyJacking(o.사업명, finalAmt, asideInfo ? asideInfo.text : '', chuSet.has(bn));
+    var noiseReason = end ? '' : excludeReason(o.사업명, o.수요기관);
+    var isChu = noiseReason ? false : isLikelyJacking(o.사업명, finalAmt, asideInfo ? asideInfo.text : '', chuSet.has(bn));
+    if (noiseReason) isEnv = false;
 
     var 분야 = o.분야 === '상수' || o.분야 === '하수' ? o.분야 : (o.기본 || fieldOf(o.사업명 + ' ' + o.수요기관) || '상수·하수');
     if (isEnv) 분야 = '환경공단';
     else if (isChu && 분야 === '상수·하수') 분야 = '추진관';
 
-    // 전국 표시 규칙: 부울경 전수 + 환경공단 전수 + 추진관 전수 + 전국 용역 2억+ + 전국 공사 10억+ + 사전규격/자재
-    var 제외사유 = '';
-    if (!home && !isEnv && !isChu && o.종류 !== '자재' && !o.사전규격 && !end) {
+    // 전국 표시 규칙: 엉뚱한 공고 자동 제외 + 부울경 전수 + 환경공단 전수 + 추진관 전수 + 전국 용역 2억+ + 전국 공사 10억+ + 사전규격/자재
+    var 제외사유 = noiseReason;
+    if (!제외사유 && !home && !isEnv && !isChu && o.종류 !== '자재' && !o.사전규격 && !end) {
       if (o.종류 === '용역' && (finalAmt == null || finalAmt < 2)) 제외사유 = '타지역 소액·금액미상 용역(2억 미만)';
       else if (o.종류 === '공사' && (finalAmt == null || finalAmt < 10)) 제외사유 = '타지역 소액·금액미상 공사(10억 미만)';
     }
@@ -652,8 +676,10 @@ function calcProjects(items, fixes, contacts) {
   var out = [];
 
   groups.forEach(function (list, key) {
-    var top = list.slice().sort(function (a, b) { return rankOf(b) - rankOf(a) || dk(b).localeCompare(dk(a)); })[0];
-    var latestOf = function (pred) { return list.filter(pred).sort(function (a, b) { return dk(b).localeCompare(dk(a)); })[0]; };
+    var ok = list.filter(function (i) { return !i.제외사유; });
+    var pool = ok.length ? ok : list;
+    var top = pool.slice().sort(function (a, b) { return rankOf(b) - rankOf(a) || dk(b).localeCompare(dk(a)); })[0];
+    var latestOf = function (pred) { return pool.filter(pred).sort(function (a, b) { return dk(b).localeCompare(dk(a)); })[0]; };
     var yong = latestOf(function (i) { return i.종류 === '용역' && i.단계 === '설계확정'; });
     var gong = latestOf(function (i) { return i.종류 === '공사' && (i.단계 === '자재확인' || i.업체); });
     var jaWin = latestOf(function (i) { return i.종류 === '자재' && i.단계 === '자재계약'; });
@@ -665,7 +691,6 @@ function calcProjects(items, fixes, contacts) {
     var isChu = chuManual ? chuManual.t === '추진관지정' : list.some(function (i) { return i.추진관예상; });
     var 분야 = isEnv ? '환경공단' : (PRI.filter(function (f) { return list.some(function (i) { return i.분야 === f; }); })[0] || top.분야);
 
-    var ok = list.filter(function (i) { return !i.제외사유; });
     var 제외사유 = ok.length ? '' : (list[0].제외사유 || '');
     var fx = null; list.forEach(function (i) { var f = fixRow.get(i.기본번호); if (f && (!fx || f.k > fx.k)) fx = f; });
     var 수정 = '';
