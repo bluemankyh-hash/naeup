@@ -800,7 +800,7 @@ function projRow(p, withActions) {
   if (p.단계 === '대금청구') flow.push('대금청구');
   if (flow.length >= 2) b.append(N.el('span', 'flow', flow.join(' → ')));
   if (p.할일 && !p.제외사유) b.append(N.el('span', 'todo', p.할일));
-  if (p.어사이드) b.append(N.el('span', 'asideNote', '🔍 어사이드 확인' + (p.어사이드일 ? '(' + p.어사이드일 + ')' : '') + ': ' + p.어사이드));
+  if (p.어사이드) b.append(N.el('span', 'asideNote', (p.어사이드일 ? '[' + p.어사이드일 + '] ' : '') + p.어사이드.replace(/^🔍?\s*어사이드\s*(검색|확인)\s*(\([^)]*\))?\s*:?\s*/, '')));
   if (p.단계 === '대금청구' && p.종료사유) b.append(N.el('span', 'todo', p.종료사유));
   if (p.연락대상 && !p.제외사유) b.append(telLine(p));
   var meta = N.el('div', 'meta');
