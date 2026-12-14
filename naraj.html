@@ -192,7 +192,7 @@ var NARAJ_AUTH = {
   /* 리다이렉트 주소: 이 페이지(naraj.html)로 바로 돌아옴 (「나의 업무」 화면을 거치지 않음) */
   redirectUri: location.origin + location.pathname,
   /* (선택) 장기 자동 로그인용 나라장터 전용 웹앱 URL — 비워 두면 별도 서버 없이 즉시 작동 */
-  authUrl: '',
+  authUrl: 'https://script.google.com/macros/s/AKfycbwSNQvMsvZAETBC1thyrDvNJIdIpiviEv_eXxoPpBup0a-ZqixlUC1_WLPLeDU6oBN1Rg/exec',
   /* 최소 권한 원칙: 오직 구글 시트 읽기·쓰기만 요청 (Gmail·드라이브·주소록 권한 제거) */
   scopes: 'https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/userinfo.email openid',
   /* 저장소 키 완전 분리 (「나의 업무」 naeup_* 키와 충돌 없음) */
