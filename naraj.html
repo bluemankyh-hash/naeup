@@ -72,6 +72,9 @@ table.t td{padding:10px 6px;border-bottom:1px solid #EEF0F3;vertical-align:top;l
 .cell{appearance:none;font:inherit;font-variant-numeric:tabular-nums;background:transparent;border:0;border-radius:10px;min-width:40px;height:40px;padding:0 6px;cursor:pointer}
 .cell[aria-pressed="true"]{background:#1D4ED8;color:#fff}
 .cell.zero{color:#A0A5AD}
+.stageHdr{display:flex;align-items:center;justify-content:space-between;margin:12px 0 4px;padding:5px 10px;border-radius:8px;background:#F1F5F9;color:#334155;font-size:12.5px;font-weight:800}
+.stageHdr:first-child{margin-top:2px}
+.stageHdr small{font-weight:600;color:#64748B}
 .list{display:flex;flex-direction:column}
 .item{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;padding:12px 0;border-bottom:1px solid #EEF0F3}
 .item:last-child{border-bottom:0}
@@ -205,7 +208,7 @@ details.dossier[open]>summary .dosDone{background:#CCFBF1;color:#0F766E}
     </div>
 
     <div class="card" id="listCard">
-      <div class="hrow"><h2 class="h" id="listTitle"></h2><div class="seg"><button type="button" data-sort="date" aria-pressed="true">일정순</button><button type="button" data-sort="amt" aria-pressed="false">금액순</button></div></div>
+      <div class="hrow"><h2 class="h" id="listTitle"></h2><div class="seg"><button type="button" data-sort="flow" aria-pressed="true">흐름순</button><button type="button" data-sort="date" aria-pressed="false">일정순</button><button type="button" data-sort="amt" aria-pressed="false">금액순</button></div></div>
       <div class="list" id="stageList"></div>
       <p class="empty" id="stageEmpty"></p>
     </div>
@@ -1032,8 +1035,8 @@ function calcProjects(items, fixes, contacts) {
 
 <script>
 /* ===== 화면 ===== */
-var S = { scope: 'all', sort: 'amt', region: 'all', city: 'all', bunya: 'all', kind: 'all', q: '', stage: '시공입찰', stageBunya: '', todo: 'all' };
-try { var s0 = JSON.parse(ls('naraj_state_v1') || 'null'); if (s0) ['scope', 'region', 'city', 'bunya', 'kind', 'sort'].forEach(function (k) { if (s0[k]) S[k] = s0[k]; }); } catch (e) {}
+var S = { scope: 'all', sort: 'flow', region: 'all', city: 'all', bunya: 'all', kind: 'all', q: '', stage: 'all', stageBunya: '', todo: 'all' };
+try { var s0 = JSON.parse(ls('naraj_state_v1') || 'null'); if (s0) ['scope', 'region', 'city', 'bunya', 'kind'].forEach(function (k) { if (s0[k]) S[k] = s0[k]; }); } catch (e) {}
 var DATA = { projects: [] };
 function saveState() { ls('naraj_state_v1', JSON.stringify({ scope: S.scope, region: S.region, city: S.city, bunya: S.bunya, kind: S.kind, sort: S.sort })); }
 function $(id) { return document.getElementById(id); }
@@ -1057,9 +1060,10 @@ function view() {
 function badge(p) {
   if (p.제외사유) return N.el('span', 'badge chk', '뺀 것');
   if (p.단계 === '대금청구') return N.el('span', 'badge done', /대금청구/.test(p.종료사유 || '') ? '대금청구' : '종료');
-  if (p.남은일 != null && p.열림) { var d = p.남은일; return N.el('span', 'badge' + (d <= 3 ? ' hot' : d <= 7 ? ' soon' : ''), d === 0 ? '오늘' : 'D-' + d); }
-  if (p.개찰대기) return N.el('span', 'badge chk', '개찰대기');
-  if (p.경과일 != null) return N.el('span', 'badge', p.단계 + ' · ' + p.경과일 + '일 전');
+  var showStage = S.stage === 'all';
+  if (p.남은일 != null && p.열림) { var d = p.남은일; var dt = d === 0 ? '오늘' : 'D-' + d; return N.el('span', 'badge' + (d <= 3 ? ' hot' : d <= 7 ? ' soon' : ''), showStage ? (p.단계 + ' ' + dt) : dt); }
+  if (p.개찰대기) return N.el('span', 'badge chk', showStage ? (p.단계 + ' 대기') : '개찰대기');
+  if (p.경과일 != null) return N.el('span', 'badge', showStage ? p.단계 : (p.단계 + ' · ' + p.경과일 + '일 전'));
   return N.el('span', 'badge', p.단계);
 }
 function telLine(p) {
@@ -1410,14 +1414,19 @@ function render() {
 
   document.querySelectorAll('.seg button').forEach(function (x) { x.setAttribute('aria-pressed', String(x.dataset.sort === S.sort)); });
 
-  // 단계 칸 (1.사전규격 → 2.설계용역 → 3.설계계약 → 4.건설사업단입찰 → 5.건설사업단계약 → 6.시공입찰 → 7.시공계약 → 8.자재입찰 → 9.자재계약 → 10.대금청구)
-  if (N.STAGES.indexOf(S.stage) < 0) S.stage = '시공입찰';
+  // 단계 칸 (전체 + 1.사전규격 → 10.대금청구)
+  if (S.stage !== 'all' && N.STAGES.indexOf(S.stage) < 0) S.stage = 'all';
   var fn = $('funnel'); fn.replaceChildren();
+  var bAll = N.el('button', 'stage'); bAll.type = 'button';
+  bAll.setAttribute('aria-pressed', String(S.stage === 'all' && !S.stageBunya));
+  bAll.append(N.el('span', 's', '전체 (흐름순)'), N.el('span', 'n', N.fmt(V.length)));
+  bAll.onclick = function () { S.stage = 'all'; S.stageBunya = ''; render(); };
+  fn.append(bAll);
   N.STAGES.forEach(function (s, i) {
     var b = N.el('button', 'stage'); b.type = 'button';
     b.setAttribute('aria-pressed', String(S.stage === s && !S.stageBunya));
     b.append(N.el('span', 's', (i + 1) + '. ' + s), N.el('span', 'n', N.fmt(cnt(function (x) { return x.단계 === s; }))));
-    b.onclick = function () { S.stage = s; S.stageBunya = ''; render(); };
+    b.onclick = function () { S.stage = (S.stage === s && !S.stageBunya) ? 'all' : s; S.stageBunya = ''; render(); };
     fn.append(b);
   });
 
@@ -1438,15 +1447,47 @@ function render() {
     mb.append(trr);
   });
 
-  // 단계별 목록
-  $('listTitle').textContent = (S.stageBunya ? S.stageBunya + ' · ' : '') + S.stage + (N.STAGE_SUB[S.stage] ? ' (' + N.STAGE_SUB[S.stage] + ')' : '');
-  var sr = V.filter(function (x) { var fm = !S.stageBunya || (S.stageBunya === '추진관' ? x.추진관예상 : (S.stageBunya === '환경공단' ? x.환경공단 : x.분야 === S.stageBunya)); return x.단계 === S.stage && fm; });
-  if (S.sort === 'amt') sr.sort(function (a, b) { return (b.금액억 || 0) - (a.금액억 || 0); });
-  else if (S.stage === '설계용역' || S.stage === '건설사업단입찰' || S.stage === '시공입찰' || S.stage === '자재입찰') sr.sort(function (a, b) { return (a.남은일 == null ? 9999 : a.남은일) - (b.남은일 == null ? 9999 : b.남은일); });
-  else sr.sort(function (a, b) { return (a.경과일 == null ? 9999 : a.경과일) - (b.경과일 == null ? 9999 : b.경과일); });
+  // 전체 / 단계별 목록 (기본: 전체 사업을 사전규격→대금청구 흐름순으로 나열)
+  var stageLabel = S.stage === 'all' ? '전체 사업 (' + N.fmt(V.length) + '건)' : (S.stage + (N.STAGE_SUB[S.stage] ? ' (' + N.STAGE_SUB[S.stage] + ')' : ''));
+  $('listTitle').textContent = (S.stageBunya ? S.stageBunya + ' · ' : '') + stageLabel;
+  var sr = V.filter(function (x) {
+    var fm = !S.stageBunya || (S.stageBunya === '추진관' ? x.추진관예상 : (S.stageBunya === '환경공단' ? x.환경공단 : x.분야 === S.stageBunya));
+    return (S.stage === 'all' || x.단계 === S.stage) && fm;
+  });
+  var stIdx = function (st) { var idx = N.STAGES.indexOf(st); return idx < 0 ? 99 : idx; };
+  if (S.sort === 'flow') {
+    sr.sort(function (a, b) {
+      var d = stIdx(a.단계) - stIdx(b.단계);
+      if (d !== 0) return d;
+      return (b.금액억 || 0) - (a.금액억 || 0);
+    });
+  } else if (S.sort === 'amt') {
+    sr.sort(function (a, b) { return (b.금액억 || 0) - (a.금액억 || 0); });
+  } else if (S.stage === '설계용역' || S.stage === '건설사업단입찰' || S.stage === '시공입찰' || S.stage === '자재입찰') {
+    sr.sort(function (a, b) { return (a.남은일 == null ? 9999 : a.남은일) - (b.남은일 == null ? 9999 : b.남은일); });
+  } else {
+    sr.sort(function (a, b) { return (a.남은일 != null ? a.남은일 : (a.경과일 == null ? 9999 : a.경과일)) - (b.남은일 != null ? b.남은일 : (b.경과일 == null ? 9999 : b.경과일)); });
+  }
   var sl = $('stageList'); sl.replaceChildren();
-  sr.slice(0, 200).forEach(function (p) { sl.append(projRow(p)); });
-  $('stageEmpty').textContent = sr.length ? (sr.length > 200 ? '200건까지 보여요' : '') : '없음';
+  var shown = sr.slice(0, 200);
+  if (S.stage === 'all' && S.sort === 'flow') {
+    var stCounts = {};
+    sr.forEach(function (x) { stCounts[x.단계] = (stCounts[x.단계] || 0) + 1; });
+    var lastSt = '';
+    shown.forEach(function (p) {
+      if (p.단계 !== lastSt) {
+        lastSt = p.단계;
+        var idx = stIdx(p.단계) + 1;
+        var hdr = N.el('div', 'stageHdr');
+        hdr.append(N.el('span', null, idx + '. ' + p.단계 + (N.STAGE_SUB[p.단계] ? ' — ' + N.STAGE_SUB[p.단계] : '')), N.el('small', null, stCounts[p.단계] + '건'));
+        sl.append(hdr);
+      }
+      sl.append(projRow(p));
+    });
+  } else {
+    shown.forEach(function (p) { sl.append(projRow(p)); });
+  }
+  $('stageEmpty').textContent = sr.length ? (sr.length > 200 ? '전체 ' + N.fmt(sr.length) + '건 중 200건까지 보여요 (지역·시군을 고르면 더 빠르게 볼 수 있어요)' : '') : '없음';
 
   // 취소공고 모음 (재공고 가능성 있는 취소공고만 표시)
   var ex = DATA.projects.filter(function (p) {
@@ -1494,16 +1535,16 @@ function refresh() {
 }
 
 /* 거르기 단추 */
-$('kind').onchange = function () { S.kind = this.value; saveState(); render(); };
-$('bunya').onchange = function () { S.bunya = this.value; saveState(); render(); };
-$('region').onchange = function () { S.region = this.value; S.city = 'all'; saveState(); render(); };
-$('city').onchange = function () { S.city = this.value; saveState(); render(); };
+$('kind').onchange = function () { S.kind = this.value; S.stage = 'all'; S.stageBunya = ''; saveState(); render(); };
+$('bunya').onchange = function () { S.bunya = this.value; S.stage = 'all'; S.stageBunya = ''; saveState(); render(); };
+$('region').onchange = function () { S.region = this.value; S.city = 'all'; S.stage = 'all'; S.stageBunya = ''; saveState(); render(); };
+$('city').onchange = function () { S.city = this.value; S.stage = 'all'; S.stageBunya = ''; saveState(); render(); };
 var qT = null;
-$('q').addEventListener('input', function () { var v = this.value; clearTimeout(qT); qT = setTimeout(function () { S.q = v.trim(); render(); }, 250); });
-$('q').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(qT); S.q = this.value.trim(); render(); this.blur(); } });
+$('q').addEventListener('input', function () { var v = this.value; clearTimeout(qT); qT = setTimeout(function () { S.q = v.trim(); S.stage = 'all'; S.stageBunya = ''; render(); }, 250); });
+$('q').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(qT); S.q = this.value.trim(); S.stage = 'all'; S.stageBunya = ''; render(); this.blur(); } });
 $('reload').onclick = refresh;
 document.querySelectorAll('.seg button').forEach(function (x) { x.onclick = function () { S.sort = x.dataset.sort; saveState(); render(); }; });
-document.querySelectorAll('.scopeBtn').forEach(function (b) { b.onclick = function () { S.scope = b.dataset.scope; S.region = 'all'; S.city = 'all'; S.bunya = 'all'; S.stageBunya = ''; saveState(); render(); }; });
+document.querySelectorAll('.scopeBtn').forEach(function (b) { b.onclick = function () { S.scope = b.dataset.scope; S.region = 'all'; S.city = 'all'; S.bunya = 'all'; S.stage = 'all'; S.stageBunya = ''; saveState(); render(); }; });
 $('loginBtn').onclick = startLogin;
 $('logoutBtn').onclick = logout;
 (function () {
