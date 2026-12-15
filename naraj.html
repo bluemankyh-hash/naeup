@@ -122,12 +122,16 @@ details.more ul{margin:6px 0 0;padding-left:16px;font-size:13px;line-height:1.6}
 .miniChip.mat{background:#E0F2FE;color:#075985;border-color:#BAE6FD}
 .chuTag{display:inline-block;margin-left:5px;padding:1px 6px;border-radius:999px;background:#FEF3C7;color:#92400E;font-size:11px;font-weight:700;vertical-align:1px}
 .d90Tag{display:inline-block;margin-left:5px;padding:1px 6px;border-radius:999px;background:#FEE2E2;color:#B91C1C;font-size:11px;font-weight:700;vertical-align:1px}
-details.dossier{width:100%;margin-top:8px}
-details.dossier>summary{display:inline-flex;align-items:center;gap:6px;cursor:pointer;list-style:none;font-size:12.5px;font-weight:700;color:#0F766E;background:#F0FDFA;border:1px solid #99F6E4;border-radius:9px;padding:5px 11px;user-select:none}
-details.dossier>summary .dosDone{font-size:11px;font-weight:700;padding:1px 6px;border-radius:999px;background:#0F766E;color:#fff}
+.itemFull{grid-column:1/-1;width:100%;min-width:0}
+details.dossier{grid-column:1/-1;width:100%;margin-top:6px}
+details.dossier>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;cursor:pointer;list-style:none;font-size:13px;font-weight:700;color:#0F766E;background:#F0FDFA;border:1px solid #99F6E4;border-radius:10px;padding:8px 12px;user-select:none}
+details.dossier>summary .dosLeft{display:inline-flex;align-items:center;gap:6px}
+details.dossier>summary .dosArrow{font-size:12px;opacity:.75;transition:transform .15s}
+details.dossier[open]>summary .dosArrow{transform:rotate(180deg)}
+details.dossier>summary .dosDone{font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:#0F766E;color:#fff}
 details.dossier[open]>summary{background:#0F766E;color:#fff;border-color:#0F766E}
 details.dossier[open]>summary .dosDone{background:#CCFBF1;color:#0F766E}
-.dosBody{margin-top:10px;padding:14px;border-radius:14px;background:#F8FAFC;border:1px solid #CBD5E1;font-size:13px;line-height:1.65;color:#1E293B;display:flex;flex-direction:column;gap:12px}
+.dosBody{margin-top:8px;padding:14px;border-radius:14px;background:#F8FAFC;border:1px solid #CBD5E1;font-size:13.5px;line-height:1.65;color:#1E293B;display:flex;flex-direction:column;gap:10px;width:100%}
 .dosSteps{display:flex;flex-wrap:wrap;gap:5px;padding-bottom:10px;border-bottom:1px solid #E2E8F0}
 .dosStep{font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:#E2E8F0;color:#64748B}
 .dosStep.done{background:#CCFBF1;color:#0F766E}
@@ -151,7 +155,7 @@ details.dossier[open]>summary .dosDone{background:#CCFBF1;color:#0F766E}
 .dosV a{color:#1D4ED8;text-decoration:underline;text-underline-offset:2px}
 .dosList{margin:4px 0 0;padding-left:16px;font-size:12.5px;line-height:1.65}
 .dosDate{font-size:11px;color:#64748B;font-weight:600;margin-left:6px}
-@media(max-width:560px){.dosGrid{grid-template-columns:1fr}.dosBody{padding:11px}}
+@media(max-width:560px){.wrap{padding:8px 6px calc(36px + env(safe-area-inset-bottom))}.card{border-radius:16px;padding:12px 10px}.item{gap:6px 8px}.dosGrid{grid-template-columns:1fr;gap:8px}.dosBody{padding:11px 10px;border-radius:12px}.dosCell{padding:9px 10px}}
 .btn.claim{background:#0F766E;color:#fff;border-color:#0F766E}
 @media(max-width:480px){.scopeTabs{grid-template-columns:repeat(2,1fr)}}
 .spin{display:inline-block;width:14px;height:14px;border:2px solid #C9CDD3;border-top-color:#1D4ED8;border-radius:50%;animation:sp 1s linear infinite;vertical-align:-2px}
@@ -1035,7 +1039,7 @@ function projRow(p, withActions) {
   if (p.납품남은일 != null && p.납품남은일 >= 0 && p.납품남은일 <= 90) subEl.append(N.el('span', 'd90Tag', '설계납품 D-' + p.납품남은일));
   b.append(subEl);
 
-  var chips = N.el('div', 'miniChips');
+  var chips = N.el('div', 'miniChips itemFull');
   var fl = p.흐름 || {};
   var pr = p.조사파싱 || {};
   var addChip = function (cls, label) { if (label) chips.append(N.el('span', 'miniChip ' + cls, label)); };
@@ -1045,11 +1049,9 @@ function projRow(p, withActions) {
   if (pr.pipeShort) addChip('pipe', pr.pipeShort);
   else if (p.파이프맨홀) addChip('pipe', p.파이프맨홀.length > 24 ? p.파이프맨홀.slice(0, 23) + '…' : p.파이프맨홀);
   if (fl.자재 && fl.자재.length) addChip('mat', '관급자재 ' + fl.자재.length + '건');
-  if (chips.childNodes.length) b.append(chips);
 
   var dos = buildDossier(p);
-  b.append(dos);
-  var meta = N.el('div', 'meta');
+  var meta = N.el('div', 'meta itemFull');
   var docA = function (url, text, cls, tip) { var a = N.el('a', cls, text); a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; if (tip) a.title = tip; return a; };
   if (p.내역서) meta.append(docA(p.내역서, (p.내역서명.split('(')[0] || '내역서').trim() || '내역서', 'doc', p.내역서명));
   else if (p.원문 || p.내역서명) {
@@ -1057,9 +1059,11 @@ function projRow(p, withActions) {
     if (p.원문) meta.append(docA(p.원문, '원문', 'doc alt', '나라장터 공고 원문'));
   }
   if (withActions !== false) meta.append(actions(p));
-  b.append(meta);
   var c = N.el('div', 'amt', N.fmt(p.금액억, 'eok'));
   row.append(a, b, c);
+  if (chips.childNodes.length) row.append(chips);
+  row.append(dos);
+  if (meta.childNodes.length) row.append(meta);
   return row;
 }
 
@@ -1091,9 +1095,11 @@ function buildDossier(p) {
   var pr = p.조사파싱 || {};
   var hasDetail = !!(pr.hasData || p.과업지시내용 || p.파이프맨홀);
   var sum = N.el('summary');
-  sum.append(document.createTextNode('📋 사업 상세 펼쳐보기'));
-  if (hasDetail) sum.append(N.el('span', 'dosDone', '상세완료'));
-  else if (p.공고 && p.공고.length >= 2) sum.append(N.el('span', 'dosDone', '공고 ' + p.공고.length + '건'));
+  var sumL = N.el('span', 'dosLeft');
+  sumL.append(document.createTextNode('📋 사업 상세 펼쳐보기'));
+  if (hasDetail) sumL.append(N.el('span', 'dosDone', '상세완료'));
+  else if (p.공고 && p.공고.length >= 2) sumL.append(N.el('span', 'dosDone', '공고 ' + p.공고.length + '건'));
+  sum.append(sumL, N.el('span', 'dosArrow', '▾'));
   det.append(sum);
   var built = false;
   det.addEventListener('toggle', function () {
