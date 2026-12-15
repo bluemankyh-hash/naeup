@@ -132,31 +132,30 @@ details.dossier[open]>summary .dosArrow{transform:rotate(180deg)}
 details.dossier>summary .dosDone{font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:#0F766E;color:#fff}
 details.dossier[open]>summary{background:#0F766E;color:#fff;border-color:#0F766E}
 details.dossier[open]>summary .dosDone{background:#CCFBF1;color:#0F766E}
-.dosBody{margin-top:8px;padding:14px;border-radius:14px;background:#F8FAFC;border:1px solid #CBD5E1;font-size:13.5px;line-height:1.65;color:#1E293B;display:flex;flex-direction:column;gap:10px;width:100%}
-.dosSteps{display:flex;flex-wrap:wrap;gap:5px;padding-bottom:10px;border-bottom:1px solid #E2E8F0}
-.dosStep{font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:#E2E8F0;color:#64748B}
+.dosBody{margin-top:8px;padding:10px 12px;border-radius:12px;background:#F8FAFC;border:1px solid #CBD5E1;font-size:13px;line-height:1.55;color:#1E293B;display:flex;flex-direction:column;gap:8px;width:100%}
+.dosSteps{display:flex;flex-wrap:wrap;gap:4px;padding-bottom:8px;border-bottom:1px solid #E2E8F0}
+.dosStep{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:#E2E8F0;color:#64748B}
 .dosStep.done{background:#CCFBF1;color:#0F766E}
 .dosStep.cur{background:#1D4ED8;color:#fff}
-.dosSecTitle{font-size:12px;font-weight:800;color:#475569;margin:0 0 6px;letter-spacing:-.01em}
-.dosGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px}
-.dosCell{background:#fff;border:1px solid #E2E8F0;border-radius:10px;padding:9px 11px;min-width:0;word-break:keep-all}
-.dosCell.full{grid-column:1/-1}
-.dosCell.pipe{background:#F0FDFA;border-color:#99F6E4}
-.dosK{display:block;font-size:11.5px;font-weight:700;color:#64748B;margin-bottom:4px}
-.dosV{display:block;font-size:13px;line-height:1.6;color:#0F172A}
+.dosRows{display:flex;flex-direction:column;background:#fff;border:1px solid #E2E8F0;border-radius:10px;overflow:hidden}
+.dosRow{display:grid;grid-template-columns:76px minmax(0,1fr);gap:4px 10px;padding:7px 10px;border-bottom:1px solid #F1F5F9;align-items:baseline;word-break:keep-all}
+.dosRow:last-child{border-bottom:0}
+.dosRow.pipe{background:#F0FDFA}
+.dosK{font-size:12px;font-weight:700;color:#64748B;white-space:nowrap}
+.dosRow.pipe .dosK{color:#0F766E}
+.dosV{font-size:13px;line-height:1.55;color:#0F172A;min-width:0}
 .dosV b{color:#0F172A;font-weight:700}
-.dosSub{display:block;font-size:12px;color:#475569;margin-top:2px;line-height:1.5}
-.dosTel{display:inline-flex;align-items:center;gap:3px;margin-top:4px;padding:2px 8px;border-radius:999px;background:#EFF6FF;color:#1D4ED8;font-size:12px;font-weight:700;text-decoration:none}
+.dosSub{color:#475569;font-size:12.5px}
+.dosTel{display:inline-flex;align-items:center;gap:2px;margin-left:6px;padding:1px 7px;border-radius:999px;background:#EFF6FF;color:#1D4ED8;font-size:12px;font-weight:700;text-decoration:none;white-space:nowrap}
 .dosTel:hover{background:#DBEAFE}
-.dosBullets{margin:2px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:5px}
-.dosBullets li{position:relative;padding-left:12px;font-size:13px;line-height:1.6;color:#0F172A}
+.dosBullets{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:3px}
+.dosBullets li{position:relative;padding-left:11px;font-size:13px;line-height:1.55;color:#0F172A}
 .dosBullets li::before{content:'•';position:absolute;left:0;color:#0F766E;font-weight:800}
 .dosBullets li b{color:#0F766E;margin-right:4px}
-.dosCell.pipe .dosK{color:#0F766E}
 .dosV a{color:#1D4ED8;text-decoration:underline;text-underline-offset:2px}
-.dosList{margin:4px 0 0;padding-left:16px;font-size:12.5px;line-height:1.65}
+.dosList{margin:0;padding-left:15px;font-size:12.5px;line-height:1.55}
 .dosDate{font-size:11px;color:#64748B;font-weight:600;margin-left:6px}
-@media(max-width:560px){.wrap{padding:8px 6px calc(36px + env(safe-area-inset-bottom))}.card{border-radius:16px;padding:12px 10px}.item{gap:6px 8px}.dosGrid{grid-template-columns:1fr;gap:8px}.dosBody{padding:11px 10px;border-radius:12px}.dosCell{padding:9px 10px}}
+@media(max-width:560px){.wrap{padding:8px 6px calc(36px + env(safe-area-inset-bottom))}.card{border-radius:16px;padding:12px 10px}.item{gap:6px 8px}.dosBody{padding:9px 8px;border-radius:12px}.dosRow{grid-template-columns:68px minmax(0,1fr);gap:4px 8px;padding:7px 8px}}
 .btn.claim{background:#0F766E;color:#fff;border-color:#0F766E}
 @media(max-width:480px){.scopeTabs{grid-template-columns:repeat(2,1fr)}}
 .spin{display:inline-block;width:14px;height:14px;border:2px solid #C9CDD3;border-top-color:#1D4ED8;border-radius:50%;animation:sp 1s linear infinite;vertical-align:-2px}
@@ -212,7 +211,7 @@ details.dossier[open]>summary .dosDone{background:#CCFBF1;color:#0F766E}
     </div>
 
     <details class="card" id="excluded">
-      <summary class="h" style="cursor:pointer;font-size:15px;margin:0">분류에서 뺀 것 <span id="exN">0</span></summary>
+      <summary class="h" style="cursor:pointer;font-size:15px;margin:0">취소공고 모음 <span id="exN">0</span> <small style="font-weight:500;font-size:12px;color:#6B7079">· 재공고 확인용</small></summary>
       <div class="list" id="exList"></div>
     </details>
   </div>
@@ -1126,15 +1125,6 @@ function linkifyPhones(txt) {
   if (last < s.length) wrap.append(document.createTextNode(s.slice(last)));
   return wrap;
 }
-function inferPipeHintUI(p) {
-  if (p.파이프맨홀) return p.파이프맨홀;
-  var t = String(p.사업명 || '');
-  var h = [];
-  if (/추진|비굴착|세미쉴드|차집/.test(t)) h.push('GRP 추진관·세미쉴드');
-  if (/하수|오수|분류식|마을하수|침수|우수/.test(t)) h.push('PVC이중벽관·PE다중벽관·GRP맨홀');
-  if (/상수|수도|송수|배수관|도수|급수|관망/.test(t)) h.push('PFP피복강관·PE/HDPE 상수도관');
-  return h.length ? ('내역서 확인 전 · 예상 후보: ' + h.join(' / ')) : '내역서 확인 전';
-}
 function buildDossier(p) {
   var det = N.el('details', 'dossier');
   var pr = p.조사파싱 || {};
@@ -1169,19 +1159,18 @@ function buildDossier(p) {
     });
     body.append(stRow);
 
-    var mkGrid = function () { return N.el('div', 'dosGrid'); };
-    var addCell = function (grid, label, valOrNode, cls, dateTag) {
-      var cell = N.el('div', 'dosCell' + (cls ? ' ' + cls : ''));
-      var kEl = N.el('span', 'dosK', label);
-      if (dateTag) kEl.append(N.el('span', 'dosDate', dateTag));
-      cell.append(kEl);
+    // 2) 1줄 요약형 깔끔한 표 (.dosRows)
+    var rows = N.el('div', 'dosRows');
+    var addRow = function (label, valOrNode, cls) {
+      var r = N.el('div', 'dosRow' + (cls ? ' ' + cls : ''));
+      r.append(N.el('span', 'dosK', label));
       var v = N.el('span', 'dosV');
       if (valOrNode && valOrNode.nodeType) v.append(valOrNode);
       else v.textContent = valOrNode || '확인 전';
-      cell.append(v);
-      grid.append(cell);
+      r.append(v);
+      rows.append(r);
     };
-    var mkFirmCard = function (info, emptyTxt) {
+    var mkFirmInline = function (info, emptyTxt) {
       if (!info || (!info.업체 && !info.단계)) return N.el('span', 'dosSub', emptyTxt || '확인 전');
       var wrap = N.el('span');
       var titleTxt = info.업체 || info.단계;
@@ -1193,46 +1182,41 @@ function buildDossier(p) {
       if (info.날짜) subParts.push(info.날짜);
       if (info.개찰메모) subParts.push(info.개찰메모);
       else if (info.역추적 && info.비고) subParts.push(info.비고);
-      if (subParts.length) wrap.append(N.el('span', 'dosSub', subParts.join(' · ')));
+      if (subParts.length) wrap.append(N.el('span', 'dosSub', ' · ' + subParts.join(' · ')));
       var tel = info.연락처 && info.연락처.전화 ? info.연락처.전화 : '';
       if (tel) {
-        var a = N.el('a', 'dosTel', '☎ ' + tel + (info.연락처.담당 ? ' · ' + info.연락처.담당 : ''));
+        var a = N.el('a', 'dosTel', '☎ ' + tel + (info.연락처.담당 ? ' ' + info.연락처.담당 : ''));
         a.href = 'tel:' + tel.replace(/[^\d+]/g, '');
         wrap.append(a);
       }
       return wrap;
     };
 
-    // 2) 섹션 A: 기본 정보 (위치·발주처·기간·금액)
-    var gBase = mkGrid();
-    var locWrap = N.el('span');
-    locWrap.append(N.el('b', null, p.위치 || p.지역 || '확인 전'));
-    if (p.수요기관 && (!p.위치 || p.위치.indexOf(p.수요기관) === -1)) locWrap.append(N.el('span', 'dosSub', '발주처: ' + p.수요기관));
-    if (pr.period) locWrap.append(N.el('span', 'dosSub', '공사기간: ' + pr.period));
-    else if (p.설계기간) locWrap.append(N.el('span', 'dosSub', '설계기간: ' + p.설계기간 + (p.납품남은일 != null && p.납품남은일 >= 0 ? ' (D-' + p.납품남은일 + ')' : '')));
-    addCell(gBase, '위치 · 발주처 · 기간', locWrap);
+    // 위치 · 발주처 · 기간 (1줄)
+    var locParts = [p.위치 || p.지역];
+    if (p.수요기관 && (!p.위치 || p.위치.indexOf(p.수요기관) === -1)) locParts.push(p.수요기관);
+    if (pr.period) locParts.push('공사기간 ' + pr.period);
+    else if (p.설계기간) locParts.push('설계 ' + p.설계기간 + (p.납품남은일 != null && p.납품남은일 >= 0 ? ' (D-' + p.납품남은일 + ')' : ''));
+    addRow('위치·발주처', locParts.filter(Boolean).join(' · '));
 
-    var amtWrap = N.el('span');
-    var amtLines = [];
-    if (p.예상공사금액억 != null) amtLines.push('공사금액 ' + N.fmt(p.예상공사금액억, 'eok') + '억');
-    else if (p.금액억 != null) amtLines.push('공고금액 ' + N.fmt(p.금액억, 'eok') + '억');
-    if (p.자재예상금액억 != null) amtLines.push('자재 ' + N.fmt(p.자재예상금액억, 'eok') + '억');
-    amtWrap.append(N.el('b', null, amtLines.length ? amtLines.join(' · ') : '확인 전'));
-    amtWrap.append(N.el('span', 'dosSub', [p.대표공고번호, p.분야, p.추진관예상 ? '추진관 예상' : ''].filter(Boolean).join(' · ')));
-    addCell(gBase, '금액 · 공고번호', amtWrap);
+    // 금액 · 공고번호 (1줄)
+    var amtParts = [];
+    if (p.예상공사금액억 != null) amtParts.push('공사 ' + N.fmt(p.예상공사금액억, 'eok') + '억');
+    else if (p.금액억 != null) amtParts.push('공고 ' + N.fmt(p.금액억, 'eok') + '억');
+    if (p.자재예상금액억 != null) amtParts.push('자재 ' + N.fmt(p.자재예상금액억, 'eok') + '억');
+    if (p.대표공고번호) amtParts.push(p.대표공고번호);
+    if (p.분야) amtParts.push(p.분야);
+    addRow('금액·공고', amtParts.filter(Boolean).join(' · '));
 
     if (p.상세연락처) {
-      addCell(gBase, '발주처 담당 연락처', linkifyPhones(p.상세연락처), 'full');
+      addRow('발주처 연락', linkifyPhones(p.상세연락처));
     }
-    body.append(gBase);
 
-    // 3) 섹션 B: 참여 업체 흐름 (설계 → 건설사업단 → 시공 → 자재)
-    var gFirm = mkGrid();
-    addCell(gFirm, '① 설계사 (설계용역)', mkFirmCard(fl.설계, '설계사 확인 전'));
-    addCell(gFirm, '② 시공사 (입찰·개찰·계약)', mkFirmCard(fl.시공, '시공 발주 전'));
-    if (fl.건설사업단) {
-      addCell(gFirm, '③ 건설사업단 (감리단)', mkFirmCard(fl.건설사업단, '해당 없음'), 'full');
-    }
+    // 참여 업체 (각 1줄)
+    addRow('① 설계사', mkFirmInline(fl.설계, '설계사 확인 전'));
+    if (fl.건설사업단) addRow('② 사업단', mkFirmInline(fl.건설사업단, '해당 없음'));
+    addRow(fl.건설사업단 ? '③ 시공사' : '② 시공사', mkFirmInline(fl.시공, '시공 발주 전'));
+
     if (fl.자재 && fl.자재.length) {
       var jul = N.el('ul', 'dosBullets');
       fl.자재.forEach(function (j) {
@@ -1243,12 +1227,10 @@ function buildDossier(p) {
         else li.append(document.createTextNode(j.공고명 + ' (' + lbl + ')'));
         jul.append(li);
       });
-      addCell(gFirm, '④ 관급자재 입찰 · 계약 (' + fl.자재.length + '건)', jul, 'full');
+      addRow('관급자재', jul);
     }
-    body.append(gFirm);
 
-    // 4) 섹션 C: 파이프 · 자재 내역 (핵심 — 글머리표로 깔끔하게 줄바꿈!)
-    var gPipe = mkGrid();
+    // 관종·관경·자재 내역: 확인 완료 건만 녹색 하이라이트 + 실제 내역, 미확인 건은 깔끔히 '내역서 확인 전'
     if (pr.pipeBullets && pr.pipeBullets.length) {
       var bul = N.el('ul', 'dosBullets');
       pr.pipeBullets.forEach(function (it) {
@@ -1263,9 +1245,11 @@ function buildDossier(p) {
         liP.append(document.createTextNode(p.파이프맨홀));
         bul.append(liP);
       }
-      addCell(gPipe, '관종 · 관경 · 자재 내역', bul, 'full pipe', p.어사이드일 ? '확인 ' + p.어사이드일 : '');
+      addRow('관종·자재', bul, 'pipe');
+    } else if (p.파이프맨홀) {
+      addRow('관종·자재', p.파이프맨홀, 'pipe');
     } else {
-      addCell(gPipe, '관종 · 관경 · 자재 내역', inferPipeHintUI(p), 'full pipe');
+      addRow('관종·자재', N.el('span', 'dosSub', '내역서 확인 전'));
     }
 
     if (p.과업지시내용) {
@@ -1273,9 +1257,9 @@ function buildDossier(p) {
       scopeWrap.append(document.createTextNode(p.과업지시내용));
       if (p.과업지시서링크 && /^https?:\/\//i.test(p.과업지시서링크)) {
         scopeWrap.append(document.createTextNode(' '));
-        scopeWrap.append(N.link(p.과업지시서링크, '[과업지시서 열기]'));
+        scopeWrap.append(N.link(p.과업지시서링크, '[과업지시서]'));
       }
-      addCell(gPipe, '과업지시내용', scopeWrap, 'full');
+      addRow('과업지시', scopeWrap);
     }
 
     if (pr.extra && pr.extra.length) {
@@ -1286,17 +1270,14 @@ function buildDossier(p) {
         li.append(document.createTextNode(it.v));
         exUl.append(li);
       });
-      addCell(gPipe, '추가 확인 메모', exUl, 'full');
+      addRow('추가메모', exUl);
     }
 
     if (p.단계 === '대금청구') {
-      addCell(gPipe, '대금청구 · 사업 종료', p.종료사유 || '대금청구(공사 종료)', 'full');
+      addRow('대금청구', p.종료사유 || '대금청구(공사 종료)');
     }
-    body.append(gPipe);
 
-    // 5) 섹션 D: 연결된 공고 원문 이력
     if (p.공고 && p.공고.length) {
-      var gHist = mkGrid();
       var ul = N.el('ul', 'dosList');
       p.공고.forEach(function (g) {
         var li = N.el('li');
@@ -1306,10 +1287,10 @@ function buildDossier(p) {
         if (extra) li.append(document.createTextNode(' — ' + extra));
         ul.append(li);
       });
-      addCell(gHist, '연결된 공고 원문 (' + p.공고.length + '건)', ul, 'full');
-      body.append(gHist);
+      addRow('공고원문', ul);
     }
 
+    body.append(rows);
     det.append(body);
   });
   return det;
@@ -1467,20 +1448,27 @@ function render() {
   sr.slice(0, 200).forEach(function (p) { sl.append(projRow(p)); });
   $('stageEmpty').textContent = sr.length ? (sr.length > 200 ? '200건까지 보여요' : '') : '없음';
 
-  // 뺀 것
-  var ex = DATA.projects.filter(function (p) { return p.제외사유 || p.수정; });
-  if (S.sort === 'amt') ex.sort(function (a, b) { return (b.금액억 || 0) - (a.금액억 || 0); });
-  $('exN').textContent = N.fmt(DATA.projects.filter(function (p) { return p.제외사유; }).length);
-  var el = $('exList'); el.replaceChildren();
-  ex.forEach(function (p) {
-    var row = N.el('div', 'item');
-    var a = N.el('div'); a.append(N.el('span', 'badge chk', p.수정 === '옮김' ? '옮김 → ' + p.분야 : p.제외사유));
-    var b = N.el('div'); b.append(N.link(p.링크, p.사업명, 'ttl'));
-    b.append(N.el('span', 'sub', [p.분야, p.수요기관, p.단계].join(' · ')));
-    b.append(exActions(p));
-    row.append(a, b, N.el('div', 'amt', N.fmt(p.금액억, 'eok')));
-    el.append(row);
+  // 취소공고 모음 (재공고 가능성 있는 취소공고만 표시)
+  var ex = DATA.projects.filter(function (p) {
+    return p.제외사유 === '취소공고' || (p.제외사유 && /취소\s*공고/.test(p.사업명 || ''));
   });
+  if (S.sort === 'amt') ex.sort(function (a, b) { return (b.금액억 || 0) - (a.금액억 || 0); });
+  $('exN').textContent = N.fmt(ex.length);
+  var el = $('exList'); el.replaceChildren();
+  if (!ex.length) {
+    el.append(N.el('p', 'empty', '현재 취소공고가 없습니다.'));
+  } else {
+    ex.forEach(function (p) {
+      var row = N.el('div', 'item');
+      var a = N.el('div'); a.append(N.el('span', 'badge chk', '취소공고'));
+      var b = N.el('div'); b.append(N.link(p.링크, p.사업명, 'ttl'));
+      var regLbl = p.시군 && p.시군 !== '기타·본청' && p.시군.indexOf('본청') < 0 ? (p.지역 + ' ' + p.시군) : p.지역;
+      b.append(N.el('span', 'sub', [regLbl, p.분야, p.수요기관, p.단계].filter(Boolean).join(' · ')));
+      b.append(exActions(p));
+      row.append(a, b, N.el('div', 'amt', N.fmt(p.금액억, 'eok')));
+      el.append(row);
+    });
+  }
 }
 
 /* ===== 불러오기 ===== */
