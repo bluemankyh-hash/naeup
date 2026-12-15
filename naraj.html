@@ -31,8 +31,9 @@ a{color:inherit}
 .seg{display:flex;background:#EEF0F3;border-radius:10px;padding:3px;flex:none}
 .seg button{appearance:none;border:0;background:transparent;font:inherit;font-size:13px;height:34px;padding:0 12px;border-radius:8px;color:#6B7079;cursor:pointer}
 .seg button[aria-pressed="true"]{background:#fff;color:#1A1C20;font-weight:700;box-shadow:0 1px 2px rgba(0,0,0,.08)}
-.sels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.sels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .sels .sel{width:100%;min-width:0;border-radius:12px;height:44px}
+@media(max-width:640px){.sels{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .hs{font-size:13px;font-weight:500;color:#6B7079;margin-left:6px}
 .btn.ic{width:44px;padding:0;font-size:20px}
 .meta{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;margin-top:4px}
@@ -190,7 +191,8 @@ details.dossier[open]>summary .dosDone{background:#CCFBF1;color:#0F766E}
     <div class="bar" id="filters">
       <div class="search"><input type="search" id="q" placeholder="검색" aria-label="사업 검색" autocomplete="off"></div>
       <div class="sels">
-        <select class="sel" id="region" aria-label="지역"><option value="all">전체 지역</option></select>
+        <select class="sel" id="region" aria-label="시/도"><option value="all">전체 시/도</option></select>
+        <select class="sel" id="city" aria-label="시/군/구"><option value="all">전체 시/군</option></select>
         <select class="sel" id="kind" aria-label="종류"><option value="all">전체 종류</option><option value="설계">설계용역</option><option value="건설사업단">건설사업단</option><option value="공사">공사</option><option value="자재">자재</option></select>
         <select class="sel" id="bunya" aria-label="분야"><option value="all">전체 분야</option><option>상수</option><option>하수</option><option>추진관</option><option>환경공단</option></select>
       </div>
@@ -396,12 +398,52 @@ N.amt = function (s) {
 };
 var REG = [['전남광주', '전남·광주'], ['서울', '서울'], ['부산', '부산'], ['대구', '대구'], ['인천', '인천'], ['광주', '전남·광주'], ['대전', '대전'], ['울산', '울산'], ['세종', '세종'], ['경기', '경기'], ['강원', '강원'], ['충청북', '충북'], ['충북', '충북'], ['충청남', '충남'], ['충남', '충남'], ['전북', '전북'], ['전라북', '전북'], ['전남', '전남·광주'], ['전라남', '전남·광주'], ['경상북', '경북'], ['경북', '경북'], ['경상남', '경남'], ['경남', '경남'], ['제주', '제주'], ['새만금', '전북']];
 var HOMECITY = [['창원', '경남'], ['김해', '경남'], ['양산시', '경남'], ['거제', '경남'], ['통영', '경남'], ['진주시', '경남'], ['사천시', '경남'], ['밀양', '경남'], ['함안', '경남'], ['거창', '경남'], ['합천', '경남'], ['산청', '경남'], ['함양', '경남'], ['하동', '경남'], ['남해', '경남'], ['고성군 상하', '경남'], ['의령', '경남'], ['창녕', '경남'], ['기장', '부산'], ['울주', '울산']];
+var KN_CITIES = [
+  ['창원', '창원시'], ['마산', '창원시'], ['진해', '창원시'], ['김해', '김해시'], ['진주', '진주시'], ['양산', '양산시'],
+  ['거제', '거제시'], ['통영', '통영시'], ['사천', '사천시'], ['밀양', '밀양시'], ['함안', '함안군'], ['거창', '거창군'],
+  ['창녕', '창녕군'], ['고성', '고성군'], ['하동', '하동군'], ['합천', '합천군'], ['남해', '남해군'], ['함양', '함양군'],
+  ['산청', '산청군'], ['의령', '의령군']
+];
+var METRO_REGS = ['서울', '부산', '대구', '인천', '대전', '울산', '세종'];
+var BAD_CITY_RX = /(실시|임시|공시|일시|전시|도시|상시|평시|미시|수시|즉시|개시|고시|표시|명시|지시|원시|동시|당시|감시|처리시|정수시|배수시|급수시|수도시|하수시|상수시|공사시|설치시|발생시|필요시|전군|지구|분구|공구|인구|배수구|우수구|오수구|맨홀구|입구|출구|처리구|하구|용구|기구|구조구|관구|토출구|유입구|방류구|흡입구|배출구|신구|구구|연구|복구|요구|청구|도구|특구|관로구|포장구|정비구|사업구)$/;
 N.region = function (s, name) {
   s = String(s || '');
   for (var i = 0; i < REG.length; i++) if (s.indexOf(REG[i][0]) >= 0) return REG[i][1];
   var t = s + ' ' + String(name || '');
   for (var j = 0; j < HOMECITY.length; j++) if (t.indexOf(HOMECITY[j][0]) >= 0) return HOMECITY[j][1];
   return '기타·공공기관';
+};
+N.city = function (org, name, loc, region) {
+  var sources = [String(org || ''), String(loc || ''), String(name || '')];
+  var stripProv = function (str) {
+    return str.replace(/(서울특별시|부산광역시|대구광역시|인천광역시|광주광역시|대전광역시|울산광역시|세종특별자치시|경기도|강원특별자치도|강원도|충청북도|충청남도|전북특별자치도|전라북도|전라남도|경상북도|경상남도|제주특별자치도|제주도)/g, ' ');
+  };
+  var isMetro = METRO_REGS.indexOf(region) >= 0;
+  // 1) 명시적 행정구역(○○시 / ○○군, 광역시는 ○○군 / ○○구) 추출
+  for (var si = 0; si < sources.length; si++) {
+    var cleaned = stripProv(sources[si]);
+    // 경남·부울경 핵심 시군 우선 매칭 (김해·창원·진주·양산·하동 등)
+    if (!isMetro && (region === '경남' || region === '기타·공공기관')) {
+      for (var k = 0; k < KN_CITIES.length; k++) {
+        var kw = KN_CITIES[k][0];
+        if (kw === '고성' && region !== '경남') continue;
+        if (cleaned.indexOf(kw) >= 0) return KN_CITIES[k][1];
+      }
+    }
+    if (cleaned.indexOf('기장') >= 0) return '기장군';
+    if (cleaned.indexOf('울주') >= 0) return '울주군';
+    var rx = isMetro ? /([가-힣]{1,4}(?:군|구))(?![가-힣])/g : /([가-힣]{2,4}(?:시|군))(?![설공방험행작간점장역관])/g;
+    var m;
+    while ((m = rx.exec(cleaned)) !== null) {
+      var cand = m[1];
+      if (BAD_CITY_RX.test(cand)) continue;
+      if (/^(특별|광역|자치|도청|시청|군청|구청|공사|시설|수도|하수|상수|사업|환경|관리|처리|정비|개량|설치|신설|증설|노후|마을|농어촌|소규모|통합|지방|국도|도로|하천|배수|오수|우수|상수도|하수도)/.test(cand)) continue;
+      if (cand === '마산시' || cand === '진해시') return '창원시';
+      return cand;
+    }
+  }
+  if (isMetro) return region + ' 본청·전체';
+  return '기타·본청';
 };
 N.fmt = function (v, f) {
   if (v == null || v === '' || (typeof v === 'number' && isNaN(v))) return '—';
@@ -933,6 +975,7 @@ function calcProjects(items, fixes, contacts) {
     var 예상공사금액억 = (gong && gong.금액억) || pickDs('예상공사금액억') || null;
     var 자재예상금액억 = (jaList.length ? Math.round(jaList.reduce(function (s, j) { return s + (j.금액억 || 0); }, 0) * 100) / 100 : null) || pickDs('자재예상금액억') || null;
     var 위치 = parsedAside.location || pickDs('위치') || [top.지역, top.수요기관].filter(Boolean).join(' · ');
+    var 시군 = N.city(top.수요기관, (gong || yongCM || yongDesign || top).사업명, 위치, top.지역);
     var 과업지시내용 = pickDs('과업지시내용') || '';
     var 파이프맨홀 = pickDs('파이프맨홀') || '';
     var 과업지시서링크 = pickDs('과업지시서링크') || '';
@@ -960,7 +1003,7 @@ function calcProjects(items, fixes, contacts) {
 
     out.push({
       사업키: key, 대표공고번호: top.공고번호, 기본번호: top.기본번호, 사업명: (gong || yongCM || yongDesign || top).사업명, 수요기관: top.수요기관,
-      지역: top.지역, 위치: 위치, 관리지역: isHome, 환경공단: isEnv, 추진관예상: isChu, 분야: 분야,
+      지역: top.지역, 시군: 시군, 위치: 위치, 관리지역: isHome, 환경공단: isEnv, 추진관예상: isChu, 분야: 분야,
       종류들: Array.from(kindSet), 단계: 단계, 개찰대기: 개찰대기, 자재상태: 자재상태,
       설계사: 설계사, 건설사업단: 건설사업단, 시공사: 시공사, 자재업체: 자재업체, 우리수주: 우리수주,
       흐름: {
@@ -981,7 +1024,7 @@ function calcProjects(items, fixes, contacts) {
       내역서: (list.filter(function (i) { return i.종류 !== '용역' && i.내역서; })[0] || {}).내역서 || '',
       내역서명: ((list.filter(function (i) { return i.종류 !== '용역' && i.내역서; })[0]) || (list.filter(function (i) { return i.종류 !== '용역' && i.내역서명; })[0]) || {}).내역서명 || '',
       원문: (list.filter(function (i) { return i.종류 !== '용역' && i.원문; })[0] || {}).원문 || '',
-      검색어: list.map(function (i) { return [i.사업명, i.수요기관, i.업체, i.공고번호, i.지역, i.어사이드].join(' '); }).concat([위치, 과업지시내용, 파이프맨홀, 설계사, 시공사]).join(' ').toLowerCase().replace(/\s+/g, '')
+      검색어: list.map(function (i) { return [i.사업명, i.수요기관, i.업체, i.공고번호, i.지역, i.어사이드].join(' '); }).concat([시군, 위치, 과업지시내용, 파이프맨홀, 설계사, 시공사]).join(' ').toLowerCase().replace(/\s+/g, '')
     });
   });
   return out;
@@ -990,10 +1033,10 @@ function calcProjects(items, fixes, contacts) {
 
 <script>
 /* ===== 화면 ===== */
-var S = { scope: 'all', sort: 'amt', region: 'all', bunya: 'all', kind: 'all', q: '', stage: '시공입찰', stageBunya: '', todo: 'all' };
-try { var s0 = JSON.parse(ls('naraj_state_v1') || 'null'); if (s0) ['scope', 'region', 'bunya', 'kind', 'sort'].forEach(function (k) { if (s0[k]) S[k] = s0[k]; }); } catch (e) {}
+var S = { scope: 'all', sort: 'amt', region: 'all', city: 'all', bunya: 'all', kind: 'all', q: '', stage: '시공입찰', stageBunya: '', todo: 'all' };
+try { var s0 = JSON.parse(ls('naraj_state_v1') || 'null'); if (s0) ['scope', 'region', 'city', 'bunya', 'kind', 'sort'].forEach(function (k) { if (s0[k]) S[k] = s0[k]; }); } catch (e) {}
 var DATA = { projects: [] };
-function saveState() { ls('naraj_state_v1', JSON.stringify({ scope: S.scope, region: S.region, bunya: S.bunya, kind: S.kind, sort: S.sort })); }
+function saveState() { ls('naraj_state_v1', JSON.stringify({ scope: S.scope, region: S.region, city: S.city, bunya: S.bunya, kind: S.kind, sort: S.sort })); }
 function $(id) { return document.getElementById(id); }
 function inScope(x, sc) {
   if (x.제외사유) return false;
@@ -1006,6 +1049,7 @@ function view() {
   var q = S.q.toLowerCase().replace(/\s+/g, '');
   return DATA.projects.filter(function (x) {
     return inScope(x, S.scope) && (S.region === 'all' || x.지역 === S.region) &&
+      (S.city === 'all' || x.시군 === S.city) &&
       (S.bunya === 'all' || (S.bunya === '추진관' ? x.추진관예상 : (S.bunya === '환경공단' ? x.환경공단 : x.분야 === S.bunya))) &&
       (S.kind === 'all' || x.종류들.indexOf(S.kind) >= 0) && (!q || x.검색어.indexOf(q) >= 0);
   });
@@ -1034,7 +1078,8 @@ function projRow(p, withActions) {
   var a = N.el('div'); a.append(badge(p));
   var b = N.el('div');
   b.append(N.link(p.링크, p.사업명, 'ttl'));
-  var subEl = N.el('span', 'sub', [p.지역, p.분야, p.수요기관].filter(Boolean).join(' · '));
+  var regLbl = p.시군 && p.시군 !== '기타·본청' && p.시군.indexOf('본청') < 0 ? (p.지역 + ' ' + p.시군) : p.지역;
+  var subEl = N.el('span', 'sub', [regLbl, p.분야, p.수요기관].filter(Boolean).join(' · '));
   if (p.추진관예상) subEl.append(N.el('span', 'chuTag', '추진관 예상'));
   if (p.납품남은일 != null && p.납품남은일 >= 0 && p.납품남은일 <= 90) subEl.append(N.el('span', 'd90Tag', '설계납품 D-' + p.납품남은일));
   b.append(subEl);
@@ -1353,16 +1398,32 @@ function render() {
   $('scEnv').textContent = N.fmt(allActive.filter(function (x) { return x.환경공단; }).length) + '건';
   $('scChu').textContent = N.fmt(allActive.filter(function (x) { return x.추진관예상; }).length) + '건';
   document.querySelectorAll('.scopeBtn').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.scope === S.scope)); });
+  // 1) 시/도 고르기 (현재 전용 보기 범위 기준 건수 표시)
+  var scopeActive = allActive.filter(function (x) { return inScope(x, S.scope); });
+  var reg = new Map(); scopeActive.forEach(function (x) { reg.set(x.지역, (reg.get(x.지역) || 0) + 1); });
+  var home = ['경남', '부산', '울산'];
+  var regs = Array.from(reg.entries()).sort(function (a, b) { var ia = home.indexOf(a[0]), ib = home.indexOf(b[0]); return (ia < 0 ? 9 : ia) - (ib < 0 ? 9 : ib) || b[1] - a[1]; });
+  var sel = $('region'); sel.replaceChildren(new Option('전체 시/도', 'all'));
+  regs.forEach(function (r) { sel.append(new Option(r[0] + ' (' + r[1] + ')', r[0])); });
+  if (S.region !== 'all' && !reg.has(S.region)) S.region = 'all';
+  sel.value = S.region;
+
+  // 2) 시/군/구 고르기 (선택한 시/도 기준 연동)
+  var cityPool = scopeActive.filter(function (x) { return S.region === 'all' || x.지역 === S.region; });
+  var cmap = new Map(); cityPool.forEach(function (x) { var c = x.시군 || '기타·본청'; cmap.set(c, (cmap.get(c) || 0) + 1); });
+  var cities = Array.from(cmap.entries()).sort(function (a, b) {
+    var oa = /기타|본청/.test(a[0]) ? 1 : 0, ob = /기타|본청/.test(b[0]) ? 1 : 0;
+    if (oa !== ob) return oa - ob;
+    return b[1] - a[1] || a[0].localeCompare(b[0], 'ko');
+  });
+  var csel = $('city');
+  csel.replaceChildren(new Option(S.region === 'all' ? '전체 시/군' : (S.region + ' 전체 시/군'), 'all'));
+  cities.forEach(function (c) { csel.append(new Option(c[0] + ' (' + c[1] + ')', c[0])); });
+  if (S.city !== 'all' && !cmap.has(S.city)) S.city = 'all';
+  csel.value = S.city;
+
   var V = view();
   var cnt = function (f) { return V.filter(f).length; };
-  // 지역 고르기
-  var reg = new Map(); DATA.projects.filter(function (x) { return !x.제외사유; }).forEach(function (x) { reg.set(x.지역, (reg.get(x.지역) || 0) + 1); });
-  var home = ['부산', '울산', '경남'];
-  var regs = Array.from(reg.entries()).sort(function (a, b) { var ia = home.indexOf(a[0]), ib = home.indexOf(b[0]); return (ia < 0 ? 9 : ia) - (ib < 0 ? 9 : ib) || b[1] - a[1]; });
-  var sel = $('region'); sel.replaceChildren(new Option('전체 지역', 'all'));
-  regs.forEach(function (r) { sel.append(new Option(r[0] + ' (' + r[1] + ')', r[0])); });
-  if (S.region !== 'all' && !reg.has(S.region)) sel.append(new Option(S.region, S.region));
-  sel.value = S.region;
   if (['all', '설계', '건설사업단', '공사', '자재'].indexOf(S.kind) < 0) S.kind = 'all';
   $('kind').value = S.kind; $('bunya').value = S.bunya;
 
@@ -1447,13 +1508,14 @@ function refresh() {
 /* 거르기 단추 */
 $('kind').onchange = function () { S.kind = this.value; saveState(); render(); };
 $('bunya').onchange = function () { S.bunya = this.value; saveState(); render(); };
-$('region').onchange = function () { S.region = this.value; saveState(); render(); };
+$('region').onchange = function () { S.region = this.value; S.city = 'all'; saveState(); render(); };
+$('city').onchange = function () { S.city = this.value; saveState(); render(); };
 var qT = null;
 $('q').addEventListener('input', function () { var v = this.value; clearTimeout(qT); qT = setTimeout(function () { S.q = v.trim(); render(); }, 250); });
 $('q').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(qT); S.q = this.value.trim(); render(); this.blur(); } });
 $('reload').onclick = refresh;
 document.querySelectorAll('.seg button').forEach(function (x) { x.onclick = function () { S.sort = x.dataset.sort; saveState(); render(); }; });
-document.querySelectorAll('.scopeBtn').forEach(function (b) { b.onclick = function () { S.scope = b.dataset.scope; S.region = 'all'; S.bunya = 'all'; S.stageBunya = ''; saveState(); render(); }; });
+document.querySelectorAll('.scopeBtn').forEach(function (b) { b.onclick = function () { S.scope = b.dataset.scope; S.region = 'all'; S.city = 'all'; S.bunya = 'all'; S.stageBunya = ''; saveState(); render(); }; });
 $('loginBtn').onclick = startLogin;
 $('logoutBtn').onclick = logout;
 (function () {
