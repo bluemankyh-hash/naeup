@@ -289,7 +289,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261211-1005';
+var APP_BUILD = '20261215-1309';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -1666,6 +1666,12 @@ body.v3-paged #mainContainer,body.v3-paged:not(.v3-overdoc) #docWriterSection{vi
 #v3SchedForm .v3sf-row{display:grid;gap:8px;margin-bottom:8px}
 #v3SchedForm select,#v3SchedForm input{height:44px;border:1px solid #D5D8DD;border-radius:10px;padding:0 10px;font-size:16px !important;background:#fff;min-width:0;width:100%;box-sizing:border-box}
 #v3SchedForm .v3sf-btns{display:flex;gap:8px}
+#v3SchedForm.edit #v3sfRange{display:none}
+#v3sfRange .v3sf-row{grid-template-columns:minmax(0,1fr) 16px minmax(0,1fr)}
+#v3sfRange .v3sf-row span{align-self:center;text-align:center;color:#6B7079}
+#v3sfRep{display:flex;gap:6px;margin-bottom:8px}
+#v3sfRep button{flex:1;height:40px;border:1px solid #D5D8DD;border-radius:10px;background:#fff;font:inherit;font-size:14px;font-weight:700;color:#374151;cursor:pointer}
+#v3sfRep button[aria-pressed="true"]{background:#1F5FD6;border-color:#1F5FD6;color:#fff}
 #v3SchedForm .v3sf-btns button{height:44px;border-radius:12px;font:inherit;font-weight:800;font-size:15px;cursor:pointer}
 #v3DayList .v3li{padding:9px 4px}
 .v3-picklist{display:none;border:1px solid #E6E8EB;border-radius:12px;margin-top:6px;overflow:hidden;background:#fff;max-height:320px;overflow-y:auto}
@@ -16370,6 +16376,8 @@ v3RenderDay = function(){
   box.innerHTML = '<div class="v3-dlh"><b>' + label + '</b><button type="button" class="v3-pill" onclick="v3SchedOpenNew()">+ 일정 추가</button></div>' +
     '<div id="v3SchedForm"><div class="v3sf-row" style="grid-template-columns:96px minmax(0,1fr)"><select id="v3sfCat"><option>미팅</option><option>현장</option><option>출장</option><option>개인</option><option>기타</option></select><input id="v3sfTitle" placeholder="내용" onkeydown="if(event.key===\'Enter\'){event.preventDefault();v3SchedSave();}"></div>' +
     '<div class="v3sf-row" style="grid-template-columns:1fr 1fr"><input id="v3sfLoc" placeholder="장소"><input id="v3sfMemo" placeholder="메모"></div>' +
+    '<div id="v3sfRange"><div class="v3sf-row"><input type="date" id="v3sfFrom" aria-label="시작일" onchange="v3SchedRangeHint()"><span>~</span><input type="date" id="v3sfTo" aria-label="종료일" onchange="v3SchedRangeHint()"></div>' +
+    '<div id="v3sfRep"><button type="button" data-r="day" aria-pressed="true" onclick="v3SchedRep(this)">매일</button><button type="button" data-r="wd" aria-pressed="false" onclick="v3SchedRep(this)">평일</button><button type="button" data-r="week" aria-pressed="false" onclick="v3SchedRep(this)">매주</button></div></div>' +
     '<div class="v3sf-btns"><button type="button" id="v3sfSave" style="flex:1;background:#1F5FD6;color:#fff;border:none" onclick="v3SchedSave()">등록</button><button type="button" style="width:84px;background:#fff;border:1px solid #D5D8DD;color:#1A1C20" onclick="v3SchedClose()">취소</button></div></div>' +
     (rows.length ? rows.join('') : '<div class="v3-empty">이 날은 일정·나의수첩·문서가 없어요.</div>');
   if (wasOpen && v3SchedEdit !== null) v3SchedFill(v3SchedEdit);
@@ -16383,6 +16391,7 @@ function v3SchedFill(x){
   document.getElementById('v3sfLoc').value = x.location || '';
   document.getElementById('v3sfMemo').value = x.memo || '';
   document.getElementById('v3sfSave').textContent = '수정';
+  f.classList.add('edit');
 }
 function v3SchedOpenNew(){
   v3SchedEdit = null;
@@ -16390,7 +16399,10 @@ function v3SchedOpenNew(){
   f.classList.add('open');
   ['v3sfTitle', 'v3sfLoc', 'v3sfMemo'].forEach(function(id){ document.getElementById(id).value = ''; });
   document.getElementById('v3sfCat').value = '미팅';
-  document.getElementById('v3sfSave').textContent = '등록';
+  f.classList.remove('edit');
+  var d0 = window.v3SelDate || v3Today();
+  document.getElementById('v3sfFrom').value = d0; document.getElementById('v3sfTo').value = d0;
+  v3SchedRep(document.querySelector('#v3sfRep [data-r="day"]'));
   setTimeout(function(){ document.getElementById('v3sfTitle').focus(); }, 50);
 }
 function v3SchedStartEdit(i){
@@ -16399,8 +16411,41 @@ function v3SchedStartEdit(i){
   var f = document.getElementById('v3SchedForm'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 function v3SchedClose(){ v3SchedEdit = null; var f = document.getElementById('v3SchedForm'); if (f) f.classList.remove('open'); }
+/* 일정 여러 날 한 번에: 시작일~종료일 + 매일/평일/매주 */
+function v3SchedRep(b){
+  if (!b) return;
+  document.querySelectorAll('#v3sfRep button').forEach(function(x){ x.setAttribute('aria-pressed', String(x === b)); });
+  v3SchedRangeHint();
+}
+function v3SchedDates(){
+  var fe = document.getElementById('v3sfFrom'), te = document.getElementById('v3sfTo');
+  var from = fe && fe.value, to = te && te.value;
+  if (!from) return [];
+  if (!to || to < from) return [from];
+  var r = (document.querySelector('#v3sfRep button[aria-pressed="true"]') || {}).getAttribute ? document.querySelector('#v3sfRep button[aria-pressed="true"]').getAttribute('data-r') : 'day';
+  var p = from.split('-'), d = new Date(+p[0], +p[1] - 1, +p[2]), wd0 = d.getDay(), out = [];
+  var pad = function(n){ return (n < 10 ? '0' : '') + n; };
+  for (var k = 0; k < 400; k++) {
+    var s = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+    if (s > to) break;
+    var w = d.getDay();
+    if (r === 'day' || (r === 'wd' && w !== 0 && w !== 6) || (r === 'week' && w === wd0)) out.push(s);
+    d.setDate(d.getDate() + 1);
+  }
+  return out;
+}
+function v3SchedRangeHint(){
+  var b = document.getElementById('v3sfSave'); if (!b || v3SchedEdit) return;
+  var n = v3SchedDates().length;
+  b.textContent = n > 1 ? n + '일 등록' : '등록';
+}
 function v3SchedSave(){
   var ds = window.v3SelDate || v3Today(), x = v3SchedEdit;
+  if (!x) {
+    var many = v3SchedDates();
+    if (many.length > 1) return v3SchedSaveMany(many);
+    if (many.length === 1) ds = many[0];
+  }
   var cat = document.getElementById('v3sfCat').value, title = document.getElementById('v3sfTitle').value.trim();
   var loc = document.getElementById('v3sfLoc').value.trim(), memo = document.getElementById('v3sfMemo').value.trim();
   if (!title) { showToast('⚠️ 일정 내용을 적어 주세요'); return; }
@@ -16420,6 +16465,32 @@ function v3SchedSave(){
     if (res && res.success && Array.isArray(res.schedules)) return done(res);
     google.script.run.withSuccessHandler(done).withFailureHandler(fail).handleAction(payload);
   }).withFailureHandler(function(){ google.script.run.withSuccessHandler(done).withFailureHandler(fail).handleAction(payload); }).syncCalendarScheduleDirectV2(payload);
+}
+function v3SchedSaveMany(dates){
+  var cat = document.getElementById('v3sfCat').value, title = document.getElementById('v3sfTitle').value.trim();
+  var loc = document.getElementById('v3sfLoc').value.trim(), memo = document.getElementById('v3sfMemo').value.trim();
+  if (!title) { showToast('⚠️ 일정 내용을 적어 주세요'); return; }
+  if (dates.length > 62) { showToast('⚠️ 한 번에 62일까지만 넣을 수 있어요'); return; }
+  var ov = document.getElementById('loadingOverlay'); ov.style.display = 'flex';
+  var ok = 0, bad = [], last = null;
+  var one = function(ds){
+    var payload = { action: 'saveSchedule', rowIndex: null, id: null, sheetName: '일정', origTitle: '', origDate: ds, date: ds, category: cat, title: title, location: loc, memo: memo, rowData: [ds, cat, title, loc, memo] };
+    return new Promise(function(res){
+      var fin = function(r){ if (r && r.success) { ok++; if (Array.isArray(r.schedules)) last = r.schedules; } else bad.push(ds); res(); };
+      var viaAction = function(){ google.script.run.withSuccessHandler(fin).withFailureHandler(function(){ bad.push(ds); res(); }).handleAction(payload); };
+      google.script.run.withSuccessHandler(function(r){ if (r && r.success) return fin(r); viaAction(); }).withFailureHandler(viaAction).syncCalendarScheduleDirectV2(payload);
+    });
+  };
+  var chain = Promise.resolve();
+  dates.forEach(function(ds, k){ chain = chain.then(function(){ showToast('⏳ 일정 넣는 중 ' + (k + 1) + '/' + dates.length); return one(ds); }); });
+  chain.then(function(){
+    ov.style.display = 'none';
+    if (last) allSchedules = normSchedDates_(last);
+    v3SchedEdit = null;
+    var f = document.getElementById('v3SchedForm'); if (f) f.classList.remove('open');
+    renderCalendar(); v3RenderDay();
+    showToast(bad.length ? '⚠️ ' + ok + '일 등록, ' + bad.length + '일 실패 (' + bad.join(', ') + ')' : '✅ ' + ok + '일 일정을 등록했어요');
+  });
 }
 function v3SchedDelete(i){
   var x = (window.__v3DaySched || [])[i]; if (!x) return;
