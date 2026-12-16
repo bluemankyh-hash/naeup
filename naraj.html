@@ -507,7 +507,7 @@ function excludeReason(title, org) {
   if (/후두경|비디오\s*삽관|송년회|경관조명|전시행사|정책세미나|세미나|특허분석|강사양성|로블록스|취득과정|발족식|간담회|캠프|글로벌학습도시|재무자문|법무자문|차량\s*임대|렌트|셔틀버스|고체로켓|발사체|추진제|추진기관|유해성\s*실험|유해성시험|소음진동|대기환경측정|수질자동측정|폐비닐|하이덴비닐|소각시설|생활자원회수|수소배관|부잔교|신수도\s*선착장|보안울타리|청사\s*조성|본관\s*개보수|주차장\s*해체|체험관|기능개혁\s*추진|추진과제|추진방안|추진단|가입추진|건립\s*추진|우수기업|우수사례|우수현장|우수주얼리|우수수산물|우수\s*선진|견학\s*교육|견학\s*프로그램|친절\s*교육|안테나숍|마케팅\s*지원|동영상\s*편집|사진\s*촬영|감염병\s*감시/i.test(t)) {
     return '상하수도·관로 무관 공고';
   }
-  if (/AI\s*[·ㆍ・]?\s*SW|마에스트로|역량\s*강화\s*교육|교육\s*(기획|운영|프로그램)|연수\s*운영|세종학당|우수학습자|매립장|매립가스|PMC\s*용역|모니터링\s*시스템|스마트\s*하수도\s*시스템|통합\s*운영\s*센터|하천\s*환경\s*정비|착륙선|추진\s*시스템|시험\s*설비/i.test(t)) {
+  if (/AI\s*[·ㆍ・]?\s*SW|마에스트로|역량\s*강화\s*교육|교육\s*(기획|운영|프로그램)|연수\s*운영|세종학당|우수학습자|매립장|매립가스|PMC\s*용역|모니터링\s*시스템|스마트\s*하수도\s*시스템|통합\s*운영\s*센터|하천\s*환경\s*정비|착륙선|추진\s*시스템|시험\s*설비|암반\s*관정|관정\s*개발|지하수\s*개발/i.test(t)) {
     return '상하수도·관로 무관 공고';
   }
   if (/한국환경공단|환경관리공단/.test(o + ' ' + t) && !/하수|상수|오수|우수|관로|맨홀|침수|저류|차집|배수분구|압송|수도|처리시설|처리장/.test(t)) {
@@ -601,7 +601,7 @@ function calcItems(R) {
     if (!bn || !o.사업명 || out.has(bn)) return;
     var region = N.region(o.수요기관, o.사업명), home = HOME.indexOf(region) >= 0;
     var isEnv = envSet.has(bn) || /한국환경공단|환경관리공단/.test((o.수요기관 || '') + ' ' + (o.사업명 || ''));
-    var isUrban = !isEnv && /도시공사|개발공사|도시개발공사|주택도시공사|토지주택공사/.test((o.수요기관 || '') + ' ' + (o.사업명 || ''));
+    var isUrban = !isEnv && (/도시공사|개발공사|도시개발공사|주택도시공사|토지주택공사/.test(o.수요기관 || '') || /도시공사|주택도시공사|토지주택공사/.test(o.사업명 || ''));
     var asideInfo = asideMap.get(bn) || null;
     var amt = o.금액억;
     var res = resMap.get(bn), end = endMap.get(bn), dl = N.date(o.마감), days = N.days(dl);
@@ -976,7 +976,6 @@ function calcProjects(items, fixes, contacts) {
     var parsedAside = parseResearchText(asideItem ? asideItem.어사이드 : '');
     if (!설계사 && parsedAside.designer && parsedAside.designer.name) 설계사 = parsedAside.designer.name;
     if (!건설사업단 && parsedAside.cm && parsedAside.cm.name) 건설사업단 = parsedAside.cm.name;
-    if (!시공사 && parsedAside.contractor && parsedAside.contractor.name) 시공사 = parsedAside.contractor.name;
     var dsList = list.map(function (i) { return i.설계상세; }).filter(Boolean);
     var pickDs = function (k) { for (var d = 0; d < dsList.length; d++) if (dsList[d][k]) return dsList[d][k]; return ''; };
     var 납품예정일 = (yongDesign && yongDesign.준공예정일) || pickDs('납품예정일') || (list.filter(function (i) { return i.세부종류 === '설계' && i.준공예정일; })[0] || {}).준공예정일 || '';
@@ -1003,14 +1002,9 @@ function calcProjects(items, fixes, contacts) {
     if (!flowCM && parsedAside.cm && parsedAside.cm.name) {
       flowCM = { 단계: '건설사업단계약', 업체: parsedAside.cm.name, 비고: parsedAside.cm.meta || '', 연락처: contactOf(parsedAside.cm.name) || (parsedAside.cm.tel ? { 전화: parsedAside.cm.tel } : null), 역추적: true };
     }
+    // 시공사는 시공(공사) 계약에서 확인된 업체만 표시 — 어사이드 '개찰1순위'는 용역 낙찰자일 수 있어 시공사로 쓰지 않음
     var flowConst = stepInfo(gong);
-    if (flowConst && !flowConst.업체 && parsedAside.contractor && parsedAside.contractor.name) {
-      flowConst.업체 = parsedAside.contractor.name;
-      flowConst.개찰메모 = parsedAside.contractor.meta || '';
-      flowConst.연락처 = contactOf(parsedAside.contractor.name) || (parsedAside.contractor.tel ? { 전화: parsedAside.contractor.tel } : null);
-    } else if (!flowConst && parsedAside.contractor && parsedAside.contractor.name) {
-      flowConst = { 단계: '시공입찰', 업체: parsedAside.contractor.name, 개찰메모: parsedAside.contractor.meta || '', 연락처: contactOf(parsedAside.contractor.name) || (parsedAside.contractor.tel ? { 전화: parsedAside.contractor.tel } : null) };
-    }
+    if (flowConst && flowConst.단계 !== '시공계약') flowConst.업체 = '';
 
     out.push({
       사업키: key, 대표공고번호: top.공고번호, 기본번호: top.기본번호, 사업명: (gong || yongCM || yongDesign || top).사업명, 수요기관: top.수요기관,
