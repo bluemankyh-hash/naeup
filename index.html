@@ -289,7 +289,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261216-1649';
+var APP_BUILD = '20261216-1701';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -2584,6 +2584,12 @@ try { fetchInitialData(false); } catch (e) { ov.style.display = 'none'; }
 <label title="본사·공장에 보낼 때: 단가·금액을 빼고 품명·단위·수량·비고만 보여 줘요. PDF는 '_본사용'으로 따로 저장돼 거래처용을 덮어쓰지 않아요." style="display:flex; align-items:center; gap:4px; margin-top:4px; font-size:12.5px; font-weight:700; color:#0F766E; white-space:nowrap; cursor:pointer;"><input type="checkbox" id="docHqCopy" onchange="setDocHqCopy(this.checked)" style="width:18px; height:18px;"> 🏭 본사용 (단가 빼기)</label>
 <label title="체크하고 저장하면 이 문서에서 고친 품명·단가를 다음 추출부터 그대로 씁니다. 이 현장만의 특별 단가면 체크하지 마세요." style="display:flex; align-items:center; gap:4px; margin-top:4px; font-size:12.5px; font-weight:700; color:#4338CA; white-space:nowrap; cursor:pointer;"><input type="checkbox" id="docLearnFix" style="width:18px; height:18px;"> 🧠 고친 단가 기억</label>
 </div>
+</div>
+<!-- 📌 계약현장: 고르면 공사명·거래처가 들어가고, 품목 단가는 계약 단가가 먼저 -->
+<div id="contractPickWrap" style="display:none; flex-direction:column; gap:4px; max-width:100%; margin-bottom:10px;">
+<span style="font-size:13px; font-weight:bold; color:#1e293b;">📌 계약현장</span>
+<select id="docContractSelect" onchange="pickContractSite_(this.value)" style="padding:6px 8px; border:1px solid #A5B4FC; border-radius:4px; font-size:16px !important; height:40px; background:#fff;"></select>
+<div id="contractActiveNote" style="display:none; font-size:12.5px; color:#3730A3; font-weight:700;"></div>
 </div>
 <!-- 거래처 빠른 선택 및 관리 -->
 <div style="display: flex; flex-direction: column; gap: 4px; max-width: 100%; margin-bottom: 10px;">
@@ -5126,6 +5132,7 @@ let currentDocPage = 1;
 const DOCS_PER_PAGE = 10;
 function renderDocCards() {
 const container = document.getElementById('docCardsContainer');
+try { if (!__contractLoaded) loadContractSites_(); } catch (eCt) {}
 const paginationContainer = document.getElementById('docPagination');
 container.innerHTML = '';
 if (paginationContainer) paginationContainer.innerHTML = '';
@@ -5313,6 +5320,7 @@ card.innerHTML = `
 <div class="doc-steps">${stepsHtml}</div>
 <div style="display:flex; justify-content:flex-end; align-items:center; gap:4px; margin-top:8px; flex-wrap:wrap;">
 ${taxBtnHtml}
+${contractBtnHtml_(r)}
 <button class="btn-todo-edit" onclick="openDocWriterFromSaved('${r.id}')">✏️ 열기</button>
 ${done
 ? `<button class="btn-todo-edit" style="background:#F1F5F9; color:#334155; border-color:#CBD5E1;" onclick="reopenDoc('${r.id}')">↩ 되돌리기</button>`
@@ -5325,6 +5333,114 @@ container.appendChild(card);
 // 6. 하단 번호 바 생성
 renderDocPagination(totalPages);
 }
+/* ── [§41] 계약현장: 계약된 견적서의 품목·단가를 현장별로 저장 → 그 현장 문서는 계약 단가가 먼저 ── */
+var contractSites = [], __contractLoaded = false, __contractLoading = false, __activeContract = null, __contractTimer = null;
+function ctNorm_(x) { return String(x || '').replace(/\(\s*주\s*\)|㈜|주식회사|\(\s*유\s*\)|유한회사|[\s().·,\-]/g, '').toLowerCase(); }
+function ctItemKey_(x) { return String(x || '').replace(/\s+/g, '').replace(/[（]/g, '(').replace(/[）]/g, ')').replace(/[×xX]/g, '*').toUpperCase(); }
+function loadContractSites_(force, cb) {
+  if ((__contractLoaded && !force) || __contractLoading) { if (cb) cb(); return; }
+  __contractLoading = true;
+  google.script.run.withSuccessHandler(function(r) {
+    __contractLoading = false;
+    if (r && r.success) { contractSites = r.list || []; __contractLoaded = true; renderContractSelect_(); try { if (document.getElementById('docCardsContainer')) renderDocCards(); } catch (e) {} contractAutoCheck_(); }
+    if (cb) cb();
+  }).withFailureHandler(function() { __contractLoading = false; if (cb) cb(); }).handleAction({ action: 'getContractSites' });
+}
+function contractOfDoc_(r) { return (contractSites || []).find(function(c) { return c.docId && String(c.docId) === String(r.id); }) || null; }
+function contractBtnHtml_(r) {
+  if (String(r.docType || '').toUpperCase() !== 'EST') return '';
+  var c = contractOfDoc_(r);
+  return c ? '<span style="background:#EEF2FF; color:#3730A3; padding:4px 8px; border-radius:6px; font-weight:800; font-size:12px; white-space:nowrap;">📌 계약현장</span><button class="btn-todo-edit" style="background:#F1F5F9; color:#334155; border-color:#CBD5E1;" onclick="unconfirmContract_(\'' + r.id + '\')">계약 해제</button>'
+    : '<button class="btn-todo-edit" style="background:#EEF2FF; color:#3730A3; border-color:#C7D2FE;" onclick="confirmContract_(\'' + r.id + '\')">📌 계약 확정</button>';
+}
+function confirmContract_(id) {
+  var r = (window.allDocRecords || []).find(function(x) { return String(x.id) === String(id); }); if (!r) return;
+  var items = (r.items || []).map(function(it) { return { name: it.name, unit: it.unit, price: Number(String(it.price || 0).replace(/,/g, '')) || 0 }; }).filter(function(x) { return x.name && x.price > 0; });
+  if (!String(r.project || '').trim()) { showCustomAlert('이 견적서에 공사명이 없어요. 견적서를 열어 공사명을 적고 저장한 뒤 다시 눌러 주세요.', '계약 확정'); return; }
+  if (!items.length) { showCustomAlert('이 견적서에 단가가 있는 품목이 없어요.', '계약 확정'); return; }
+  var old = (contractSites || []).find(function(c) { return ctNorm_(c.project) === ctNorm_(r.project) && ctNorm_(c.company) === ctNorm_(r.recvCompany); });
+  var msg = '[' + r.project + ']\n' + (r.recvCompany || '') + ' · 품목 ' + items.length + '개\n\n이 견적서의 단가를 이 현장의 계약 단가로 저장할까요?' + (old ? '\n(이미 저장된 계약 단가는 이걸로 바뀌어요)' : '');
+  if (!confirm(msg)) return;
+  google.script.run.withSuccessHandler(function(res) {
+    if (res && res.success) { contractSites = res.list || []; __contractLoaded = true; renderContractSelect_(); renderDocCards(); showToast('📌 [' + r.project + '] 계약 단가 ' + items.length + '개를 저장했어요'); }
+    else showCustomAlert((res && res.message) || '저장하지 못했어요.', '계약 확정');
+  }).withFailureHandler(function(err) { showCustomAlert('서버 오류: ' + (err && err.message), '계약 확정'); })
+    .handleAction({ action: 'saveContractSite', docId: r.id, project: r.project, company: r.recvCompany || '', bizNo: r.recvBizNo || '', supp: r.suppName || '', date: r.date || '', items: items });
+}
+function unconfirmContract_(id) {
+  var r = (window.allDocRecords || []).find(function(x) { return String(x.id) === String(id); });
+  if (!confirm('[' + ((r && r.project) || '') + '] 계약 단가를 지울까요?\n(견적서는 그대로 남아요)')) return;
+  google.script.run.withSuccessHandler(function(res) {
+    if (res && res.success) { contractSites = res.list || []; renderContractSelect_(); renderDocCards(); showToast('계약 단가를 지웠어요'); }
+  }).handleAction({ action: 'deleteContractSite', docId: id });
+}
+function renderContractSelect_() {
+  var wrap = document.getElementById('contractPickWrap'), sel = document.getElementById('docContractSelect'); if (!wrap || !sel) return;
+  var list = contractSites || [];
+  wrap.style.display = list.length ? 'flex' : 'none';
+  sel.innerHTML = '<option value="">-- 계약현장 고르기 (' + list.length + '곳) --</option>' + list.map(function(c) {
+    return '<option value="' + escapeHtmlAttr_(c.id) + '">[' + escapeHtmlAttr_(c.project) + '] ' + escapeHtmlAttr_(c.company || '') + (c.date ? ' · ' + escapeHtmlAttr_(c.date) : '') + '</option>';
+  }).join('');
+  sel.value = __activeContract ? String(__activeContract.id) : '';
+  var note = document.getElementById('contractActiveNote');
+  if (note) { note.style.display = __activeContract ? 'block' : 'none'; note.textContent = __activeContract ? '📌 계약 단가 적용 중 · 품목 ' + (__activeContract.items || []).length + '개 (계약에 없는 품목은 물가정보 단가)' : ''; }
+}
+function pickContractSite_(id) {
+  if (!id) { __activeContract = null; clearContractMarks_(); renderContractSelect_(); return; }
+  var c = (contractSites || []).find(function(x) { return String(x.id) === String(id); }); if (!c) return;
+  __activeContract = c;
+  var fp = document.getElementById('fieldProject'); if (fp) fp.innerText = c.project;
+  var digits = String(c.bizNo || '').replace(/[^0-9]/g, '');
+  var bp = (allBizPartners || []).find(function(b) { return digits.length === 10 && String(b.bizNo || '').replace(/[^0-9]/g, '') === digits; }) || (allBizPartners || []).find(function(b) { return ctNorm_(b.company) === ctNorm_(c.company); });
+  if (bp) applyQuickBizPartner(bp.id);
+  else { var rc = document.getElementById('recvCompany'); if (rc && c.company) rc.innerText = c.company; var rb = document.getElementById('recvBizNo'); if (rb && c.bizNo) rb.innerText = c.bizNo; }
+  try { renderQuickRecvOptions(allBizPartners); } catch (e) {}
+  var n = applyContractPrices_(true);
+  renderContractSelect_();
+  try { docRunChecks_(); } catch (e2) {}
+  showToast('📌 [' + c.project + '] 계약 단가' + (n ? ' ' + n + '개를 넣었어요' : '를 쓸게요'));
+}
+// 공사명이 계약현장과 같으면 저절로 계약 단가 사용 (파일추출·저장된 문서 열기 포함)
+function contractAutoCheck_() {
+  var sec = document.getElementById('docWriterSection'); if (!sec || sec.style.display === 'none' || !(contractSites || []).length) return;
+  var proj = ctNorm_((document.getElementById('fieldProject') || {}).innerText), comp = ctNorm_((document.getElementById('recvCompany') || {}).innerText);
+  if (__activeContract && ctNorm_(__activeContract.project) === proj) { applyContractPrices_(false); return; }
+  var c = proj ? (contractSites || []).find(function(x) { return ctNorm_(x.project) === proj && (!comp || !x.company || ctNorm_(x.company) === comp); }) : null;
+  if (!c) { if (__activeContract) { __activeContract = null; clearContractMarks_(); renderContractSelect_(); } return; }
+  __activeContract = c; var n = applyContractPrices_(false); renderContractSelect_();
+  if (n) showToast('📌 계약현장 [' + c.project + '] — 계약 단가 ' + n + '개를 넣었어요');
+}
+function contractAutoQueue_() { clearTimeout(__contractTimer); __contractTimer = setTimeout(contractAutoCheck_, 500); }
+// 계약 단가 넣기: 내가 직접 고친 단가(✍)는 건드리지 않음 · 저장된 문서는 단가가 비어 있는 줄만
+function applyContractPrices_(explicit) {
+  var c = __activeContract; if (!c) return 0;
+  var map = {}; (c.items || []).forEach(function(it) { if (it.price > 0) map[ctItemKey_(it.name)] = it; });
+  var saved = (typeof currentEditingDocId !== 'undefined' && currentEditingDocId), n = 0;
+  document.querySelectorAll('#itemsBody tr').forEach(function(tr) {
+    var nm = tr.querySelector('.item-name-input'), pi = tr.querySelector('.item-price'); if (!nm || !pi) return;
+    var it = map[ctItemKey_(nm.value)];
+    if (!it) { if (tr.dataset.contract === '1') { tr.dataset.contract = ''; pi.style.background = ''; pi.title = ''; } return; }
+    var cur = Number(String(pi.value || '').replace(/[^\d.]/g, '')) || 0;
+    var mark = function() { tr.dataset.contract = '1'; pi.style.background = '#EEF2FF'; pi.title = '📌 계약 단가 ' + it.price.toLocaleString() + '원'; };
+    if (cur === it.price) { mark(); return; }
+    if (tr.dataset.manualPrice === '1') return;
+    if (saved && !explicit && cur > 0) return;
+    pi.value = it.price.toLocaleString(); calculateRow(pi); mark(); n++;
+  });
+  return n;
+}
+function clearContractMarks_() { document.querySelectorAll('#itemsBody tr').forEach(function(tr) { if (tr.dataset.contract === '1') { tr.dataset.contract = ''; var pi = tr.querySelector('.item-price'); if (pi) { pi.style.background = ''; pi.title = ''; } } }); }
+(function() {   // 공사명·품목이 바뀌면 계약현장 다시 확인 · 단가를 손으로 고치면 그 줄은 계약 단가로 덮지 않음
+  var bind = function() {
+    var body = document.getElementById('itemsBody'), fp = document.getElementById('fieldProject'), rc = document.getElementById('recvCompany');
+    if (!body || !fp) return;
+    body.addEventListener('input', function(e) { if (e.isTrusted && e.target && e.target.classList && e.target.classList.contains('item-price')) { var tr = e.target.closest('tr'); if (tr) tr.dataset.manualPrice = '1'; } }, true);
+    body.addEventListener('change', contractAutoQueue_); body.addEventListener('focusout', contractAutoQueue_);
+    if (window.MutationObserver) { var mo = new MutationObserver(contractAutoQueue_); mo.observe(fp, { childList: true, characterData: true, subtree: true }); mo.observe(body, { childList: true }); if (rc) mo.observe(rc, { childList: true, characterData: true, subtree: true }); }
+    setInterval(function() { if (__activeContract) { try { var sec = document.getElementById('docWriterSection'); if (sec && sec.style.display !== 'none') applyContractPrices_(false); } catch (e) {} } }, 1500);
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind); else bind();
+})();
 // 번호 바(|← ← 1 2 3 ... → →|) 생성 함수
 function renderDocPagination(totalPages) {
 const container = document.getElementById('docPagination');
@@ -5350,6 +5466,7 @@ function goToDocPage(page) {
 currentDocPage = page;
 renderDocCards();
 const container = document.getElementById('docCardsContainer');
+try { if (!__contractLoaded) loadContractSites_(); } catch (eCt) {}
 if (container) container.scrollTop = 0;
 }
 // 서류에 연결된 세금계산서(또는 입금 등록)가 있는지: 연결문서ID 우선, 없으면 거래처+금액 일치
@@ -5697,6 +5814,7 @@ sheet.style.marginRight = '0px';
 }
 function openDocWriterNew() {
 currentWorkspaceApp = 'doc';
+try { __activeContract = null; loadContractSites_(false, function() { renderContractSelect_(); contractAutoQueue_(); }); } catch (eCt) {}
 if (typeof setActiveDockTab === 'function') setActiveDockTab('doc');
 const mainCont = document.getElementById('mainContainer');
 const docSection = document.getElementById('docWriterSection');
@@ -5746,6 +5864,7 @@ console.error("문서 초기화 경고:", err);
 }
 function openDocWriterFromSaved(docId) {
 currentWorkspaceApp = 'doc';
+try { __activeContract = null; loadContractSites_(false, function() { renderContractSelect_(); contractAutoQueue_(); }); } catch (eCt) {}
 if (typeof setActiveDockTab === 'function') setActiveDockTab('doc');
 const modal = document.getElementById('docHistoryModal');
 if (modal) modal.style.display = 'none';
