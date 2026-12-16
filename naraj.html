@@ -285,6 +285,9 @@ function handleAuthCallback() {
   var code = sp.get('code');
   if (code && NARAJ_AUTH.authUrl) {
     try { history.replaceState(null, '', location.pathname); } catch (e) {}
+    var savedCs = '';
+    try { savedCs = sessionStorage.getItem(NARAJ_AUTH.STATE) || ''; sessionStorage.removeItem(NARAJ_AUTH.STATE); } catch (e) {}
+    if (savedCs && sp.get('state') !== savedCs) return Promise.reject(new Error('로그인 확인값이 맞지 않아요. 다시 로그인해 주세요.'));
     return fetch(NARAJ_AUTH.authUrl, {
       method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ action: 'oauthExchange', code: code, redirect_uri: NARAJ_AUTH.redirectUri })
@@ -399,7 +402,7 @@ N.amt = function (s) {
   else { var n = parseFloat(s.replace(/[^\d.\-]/g, '')); if (isNaN(n)) return null; v = /억/.test(s) ? n : (n >= 1e5 ? n / 1e8 : n); }
   return Math.round(v * 100) / 100;
 };
-var REG = [['전남광주', '전남·광주'], ['서울', '서울'], ['부산', '부산'], ['대구', '대구'], ['인천', '인천'], ['광주', '전남·광주'], ['대전', '대전'], ['울산', '울산'], ['세종', '세종'], ['경기', '경기'], ['강원', '강원'], ['충청북', '충북'], ['충북', '충북'], ['충청남', '충남'], ['충남', '충남'], ['전북', '전북'], ['전라북', '전북'], ['전남', '전남·광주'], ['전라남', '전남·광주'], ['경상북', '경북'], ['경북', '경북'], ['경상남', '경남'], ['경남', '경남'], ['제주', '제주'], ['새만금', '전북']];
+var REG = [['전남광주', '전남·광주'], ['서울', '서울'], ['부산', '부산'], ['대구', '대구'], ['인천', '인천'], ['경기', '경기'], ['광주', '전남·광주'], ['대전', '대전'], ['울산', '울산'], ['세종', '세종'], ['강원', '강원'], ['충청북', '충북'], ['충북', '충북'], ['충청남', '충남'], ['충남', '충남'], ['전북', '전북'], ['전라북', '전북'], ['전남', '전남·광주'], ['전라남', '전남·광주'], ['경상북', '경북'], ['경북', '경북'], ['경상남', '경남'], ['경남', '경남'], ['제주', '제주'], ['새만금', '전북']];
 var HOMECITY = [['창원', '경남'], ['김해', '경남'], ['양산시', '경남'], ['거제', '경남'], ['통영', '경남'], ['진주시', '경남'], ['사천시', '경남'], ['밀양', '경남'], ['함안', '경남'], ['거창', '경남'], ['합천', '경남'], ['산청', '경남'], ['함양', '경남'], ['하동', '경남'], ['남해', '경남'], ['고성군 상하', '경남'], ['의령', '경남'], ['창녕', '경남'], ['기장', '부산'], ['울주', '울산']];
 var KN_CITIES = [
   ['창원', '창원시'], ['마산', '창원시'], ['진해', '창원시'], ['김해', '김해시'], ['진주', '진주시'], ['양산', '양산시'],
@@ -1039,7 +1042,7 @@ function calcProjects(items, fixes, contacts) {
 <script>
 /* ===== 화면 ===== */
 var S = { scope: 'all', sort: 'flow', region: 'all', city: 'all', bunya: 'all', kind: 'all', q: '', stage: 'all', stageBunya: '', todo: 'all' };
-try { var s0 = JSON.parse(ls('naraj_state_v1') || 'null'); if (s0) ['scope', 'region', 'city', 'bunya', 'kind'].forEach(function (k) { if (s0[k]) S[k] = s0[k]; }); } catch (e) {}
+try { var s0 = JSON.parse(ls('naraj_state_v1') || 'null'); if (s0) ['scope', 'region', 'city', 'bunya', 'kind', 'sort'].forEach(function (k) { if (s0[k]) S[k] = s0[k]; }); } catch (e) {}
 var DATA = { projects: [] };
 function saveState() { ls('naraj_state_v1', JSON.stringify({ scope: S.scope, region: S.region, city: S.city, bunya: S.bunya, kind: S.kind, sort: S.sort })); }
 function $(id) { return document.getElementById(id); }
@@ -1322,10 +1325,12 @@ function write(box, calls) {
   var msg = box.querySelector('.msg');
   box.querySelectorAll('button,select').forEach(function (x) { x.disabled = true; });
   msg.textContent = '시트에 적는 중…';
-  var chain = Promise.resolve();
-  calls.forEach(function (c) { chain = chain.then(function () { return appendRow(c[0], c[1]); }); });
+  var chain = Promise.resolve(), done = 0;
+  calls.forEach(function (c) { chain = chain.then(function () { return appendRow(c[0], c[1]); }).then(function () { done++; }); });
   chain.then(function () { msg.textContent = '적었어요. 새로 불러오는 중…'; refresh(); }, function (e) {
-    msg.textContent = '적지 못했어요: ' + (e.login ? '다시 로그인해 주세요.' : (e.message || e));
+    var why = e.login ? '다시 로그인해 주세요.' : (e.message || e);
+    if (done) { msg.textContent = '일부만 적혔어요(' + done + '/' + calls.length + '). 새로 고침 후 확인해 주세요: ' + why; return; }
+    msg.textContent = '적지 못했어요: ' + why;
     box.querySelectorAll('button,select').forEach(function (x) { x.disabled = false; });
   });
 }
@@ -1497,7 +1502,7 @@ function render() {
 
   // 취소공고 모음 (재공고 가능성 있는 취소공고만 표시)
   var ex = DATA.projects.filter(function (p) {
-    return p.제외사유 === '취소공고' || (p.제외사유 && /취소\s*공고/.test(p.사업명 || ''));
+    return p.수정 || p.제외사유 === '취소공고' || (p.제외사유 && /취소\s*공고/.test(p.사업명 || ''));
   });
   if (S.sort === 'amt') ex.sort(function (a, b) { return (b.금액억 || 0) - (a.금액억 || 0); });
   $('exN').textContent = N.fmt(ex.length);
@@ -1507,7 +1512,7 @@ function render() {
   } else {
     ex.forEach(function (p) {
       var row = N.el('div', 'item');
-      var a = N.el('div'); a.append(N.el('span', 'badge chk', '취소공고'));
+      var a = N.el('div'); a.append(N.el('span', 'badge chk', p.수정 === '삭제' ? '삭제함' : (p.수정 === '옮김' ? '옮김' : '취소공고')));
       var b = N.el('div'); b.append(N.link(p.링크, p.사업명, 'ttl'));
       var regLbl = p.시군 && p.시군 !== '기타·본청' && p.시군.indexOf('본청') < 0 ? (p.지역 + ' ' + p.시군) : p.지역;
       b.append(N.el('span', 'sub', [regLbl, p.분야, p.수요기관, p.단계].filter(Boolean).join(' · ')));
