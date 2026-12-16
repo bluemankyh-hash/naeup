@@ -289,7 +289,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261216-1256';
+var APP_BUILD = '20261216-1302';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -7531,42 +7531,43 @@ function buildHqInvoiceHtml_() {
   var mob = ($t('recvTel').match(/01[016789][-.\s]?\d{3,4}[-.\s]?\d{4}/) || [''])[0];
   var taker = [(rc.split('/')[1] || '').trim(), mob].filter(Boolean).join(' ');
   var remark = $t('docRemarks').split(/\n+/).map(function(x) { return x.trim(); }).filter(Boolean).join(' / ');
-  var blue = '#1F4FD6', ROWS = 12;
+  var blue = '#1F4FD6', ROWS = 12, RH = 19, PH = 27;   // A4 한 장을 꽉 채우는 줄 높이 (구글 PDF 여백 약 12mm 기준)
   var th = 'border:1px solid ' + blue + ';color:' + blue + ';font-weight:700;text-align:center;font-size:10.5px;padding:1px 2px;white-space:nowrap;';
   var td = 'border:1px solid ' + blue + ';font-size:11px;padding:1px 4px;white-space:nowrap;overflow:hidden;';
+  var tdi = td.replace('border:1px solid ' + blue + ';', 'border-left:1px solid ' + blue + ';border-right:1px solid ' + blue + ';');
   var party = function(lbl, a) {
     return '<td style="' + th + 'width:3%;line-height:1.15;white-space:normal;">' + lbl.split('').join('<br>') + '</td><td style="padding:0;border:1px solid ' + blue + ';width:47%;vertical-align:top;"><table style="width:100%;border-collapse:collapse;table-layout:fixed;"><colgroup><col style="width:19%"><col style="width:39%"><col style="width:10%"><col style="width:32%"></colgroup>' +
-      '<tr style="height:26px;"><td style="' + th + '">등록번호</td><td colspan="3" style="' + td + 'font-size:15px;font-weight:700;letter-spacing:1px;">' + esc(a.no) + '</td></tr>' +
-      '<tr style="height:26px;"><td style="' + th + '">상호</td><td style="' + td + 'font-size:' + fit(a.name, 11, 11, 7.5) + 'px;">' + esc(a.name) + '</td><td style="' + th + '">성명</td><td style="' + td + 'position:relative;text-align:center;overflow:visible;font-size:' + fit(a.ceo, 8, 11, 7.5) + 'px;">' + esc(a.ceo) + (a.seal || '') + '</td></tr>' +
-      '<tr style="height:26px;"><td style="' + th + 'font-size:9.5px;">사업장주소</td><td colspan="3" style="' + td + 'font-size:' + fit(a.addr, 24, 11, 7.5) + 'px;">' + esc(a.addr) + '</td></tr></table></td>';
+      '<tr style="height:' + PH + 'px;"><td style="' + th + '">등록번호</td><td colspan="3" style="' + td + 'font-size:15px;font-weight:700;letter-spacing:1px;">' + esc(a.no) + '</td></tr>' +
+      '<tr style="height:' + PH + 'px;"><td style="' + th + '">상호</td><td style="' + td + 'font-size:' + fit(a.name, 11, 11, 7.5) + 'px;">' + esc(a.name) + '</td><td style="' + th + '">성명</td><td style="' + td + 'position:relative;text-align:center;overflow:visible;font-size:' + fit(a.ceo, 8, 11, 7.5) + 'px;">' + esc(a.ceo) + (a.seal || '') + '</td></tr>' +
+      '<tr style="height:' + PH + 'px;"><td style="' + th + 'font-size:9.5px;">사업장주소</td><td colspan="3" style="' + td + 'font-size:' + fit(a.addr, 24, 11, 7.5) + 'px;">' + esc(a.addr) + '</td></tr></table></td>';
   };
   var copy = function(list, bottom) {
     var rows = '';
     for (var k = 0; k < ROWS; k++) {
       var it = list[k];
-      rows += '<tr style="height:17px;"><td style="' + td + 'text-align:center;">' + (it ? mm : '') + '</td><td style="' + td + 'text-align:center;">' + (it ? dd : '') + '</td>' +
-        '<td style="' + td + 'font-size:' + (it ? fit(it.name, 22, 11, 7.5) : 11) + 'px;">' + (it ? esc(it.name) : '') + '</td><td style="' + td + 'text-align:center;">' + (it ? esc(it.unit) : '') + '</td>' +
-        '<td style="' + td + 'text-align:right;">' + (it ? qf(it.qty) : '') + '</td><td style="' + td + '"></td><td style="' + td + '"></td><td style="' + td + '"></td>' +
+      // 검정 '출고검사완료' 도장은 4번째 줄 단가 칸에서, '확인' 도장은 9번째 줄 세액 칸에서 시작 (엑셀 양식과 같은 자리)
+      var stampTd = (k === 3 && stamp) ? '<img src="' + stamp + '" style="position:absolute;left:2px;top:-6px;width:118px;height:128px;z-index:2;" />' : '';
+      var chkTd = k === 8 ? '<img src="__SPF_CHK__" style="position:absolute;left:34px;top:2px;width:36px;height:57px;z-index:2;" />' : '';
+      var rel = 'position:relative;overflow:visible;', td = tdi;   // 품목 줄은 엑셀처럼 세로줄만
+      rows += '<tr style="height:' + RH + 'px;"><td style="' + td + 'text-align:center;">' + (it ? mm : '') + '</td><td style="' + td + 'text-align:center;">' + (it ? dd : '') + '</td>' +
+        '<td style="' + td + 'font-size:' + (it ? fit(it.name, 22, 11.5, 7.5) : 11) + 'px;">' + (it ? esc(it.name) : '') + '</td><td style="' + td + 'text-align:center;">' + (it ? esc(it.unit) : '') + '</td>' +
+        '<td style="' + td + 'text-align:right;">' + (it ? qf(it.qty) : '') + '</td><td style="' + td + (stampTd ? rel : '') + '">' + stampTd + '</td><td style="' + td + '"></td><td style="' + td + (chkTd ? rel : '') + '">' + chkTd + '</td>' +
         '<td style="' + td + 'font-size:9.5px;">' + (it ? esc(it.note) : '') + '</td></tr>';
     }
-    // 검정 출고검사완료 도장(단가·공급가액 칸 위) + 확인 칸(세액 칸 아래쪽) — 엑셀 양식과 같은 자리
-    var marks = (stamp ? '<img src="' + stamp + '" style="position:absolute;left:52%;top:178px;width:112px;height:121px;" />' : '') +
-      '<div style="position:absolute;left:81%;top:262px;width:32px;border:1px solid #111;background:#fff;font-family:Batang,\'바탕체\',serif;text-align:center;">' +
-      '<div style="height:29px;line-height:29px;font-size:12px;font-weight:700;border-bottom:1px solid #111;">확인</div><div style="height:26px;line-height:12px;padding-top:1px;font-size:9.5px;font-weight:700;">함양<br>공장</div></div>';
     return '<div style="position:relative;border:1.5px solid ' + blue + ';margin:' + (bottom ? '0' : '0 0 10px') + ';">' +
-      '<div style="text-align:center;color:' + blue + ';font-size:19px;font-weight:800;letter-spacing:5px;padding:6px 0;border-bottom:1px solid ' + blue + ';">거 래 명 세 서 (납품, 송장) &lt;공 급 받 는 자 보 관 용&gt;</div>' +
+      '<div style="text-align:center;color:' + blue + ';font-size:20px;font-weight:800;letter-spacing:5px;padding:8px 0;border-bottom:1px solid ' + blue + ';">거 래 명 세 서 (납품, 송장) &lt;공 급 받 는 자 보 관 용&gt;</div>' +
       '<table style="width:100%;border-collapse:collapse;table-layout:fixed;"><tr>' + party('공급자', sup) + party('공급받는자', rcv) + '</tr></table>' +
       '<table style="width:100%;border-collapse:collapse;table-layout:fixed;"><colgroup><col style="width:4%"><col style="width:4%"><col style="width:30%"><col style="width:6%"><col style="width:9%"><col style="width:10%"><col style="width:11%"><col style="width:11%"><col style="width:15%"></colgroup>' +
-      '<tr style="height:18px;"><td style="' + th + '">월</td><td style="' + th + '">일</td><td style="' + th + '">품 &nbsp; 목</td><td style="' + th + '">단위</td><td style="' + th + '">수 량</td><td style="' + th + '">단 가</td><td style="' + th + '">공급가액</td><td style="' + th + '">세 액</td><td style="' + th + '">비 고</td></tr>' + rows +
-      '<tr style="height:24px;"><td colspan="2" style="' + th + 'font-size:9px;letter-spacing:-0.5px;">명세서번호</td><td style="' + td + 'text-align:center;">' + esc(serial) + '</td><td colspan="2" style="' + th + '">합 &nbsp; &nbsp; 계</td><td style="' + td + '"></td><td style="' + td + '"></td><td style="' + td + '"></td><td style="' + td + '"></td></tr></table>' + marks + '</div>' +
-      (bottom ? '<table style="width:100%;font-size:11px;margin-top:6px;border-collapse:collapse;table-layout:fixed;"><tr><td style="width:55%;padding:2px 0;white-space:nowrap;overflow:hidden;">* 하 차 지 : ' + esc(loc) + '</td><td style="white-space:nowrap;">* 영업 담당자 :</td></tr>' +
+      '<tr style="height:21px;"><td style="' + th + '">월</td><td style="' + th + '">일</td><td style="' + th + '">품 &nbsp; 목</td><td style="' + th + '">단위</td><td style="' + th + '">수 량</td><td style="' + th + '">단 가</td><td style="' + th + '">공급가액</td><td style="' + th + '">세 액</td><td style="' + th + '">비 고</td></tr>' + rows +
+      '<tr style="height:26px;"><td colspan="2" style="' + th + 'font-size:9px;letter-spacing:-0.5px;">명세서번호</td><td style="' + td + 'text-align:center;">' + esc(serial) + '</td><td colspan="2" style="' + th + '">합 &nbsp; &nbsp; 계</td><td style="' + td + '"></td><td style="' + td + '"></td><td style="' + td + '"></td><td style="' + td + '"></td></tr></table></div>' +
+      (bottom ? '<table style="width:99.6%;font-size:11.5px;margin-top:8px;border-collapse:collapse;table-layout:fixed;"><tr><td style="width:55%;padding:3px 0;white-space:nowrap;overflow:hidden;">* 하 차 지 : ' + esc(loc) + '</td><td style="white-space:nowrap;">* 영업 담당자 :</td></tr>' +
         '<tr><td style="padding:2px 0;white-space:nowrap;overflow:hidden;">* 현장 인수자 : ' + esc(taker) + '</td><td style="white-space:nowrap;">* 출고 담당자 :</td></tr><tr><td style="padding:2px 0;">* 차 량 톤 수 :</td><td>* 차 량 번 호 :</td></tr>' +
         '<tr><td colspan="2" style="padding:2px 0;white-space:nowrap;overflow:hidden;">* 출고특이사항 : ' + esc(remark) + '</td></tr><tr><td style="padding:2px 0;color:' + blue + ';">- 상기제품을 이상없이 인수하였습니다.</td><td style="border:1px solid #111;padding:8px;white-space:nowrap;">* 인수자 : &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; (서명)</td></tr>' +
         '<tr><td colspan="2" style="padding:3px 0 0;font-size:9.5px;color:#555;">PMS-A-0302/04NC(07.05)</td></tr></table>'
         : '<div style="color:' + blue + ';font-size:11px;margin:2px 0 12px;">위와 같이 거래명세표(납품송장)를 제출하나이다.</div><div style="border-top:1px dashed #999;margin:0 0 12px;"></div>');
   };
   var pages = []; for (var i = 0; i < Math.max(1, items.length); i += ROWS) pages.push(items.slice(i, i + ROWS));
-  var css = "*{box-sizing:border-box;font-family:'Malgun Gothic','맑은 고딕',sans-serif;}body{margin:0;color:#111;}.pg{padding:7mm 8mm 5mm;}";
+  var css = "*{box-sizing:border-box;font-family:'Malgun Gothic','맑은 고딕',sans-serif;}body{margin:0;color:#111;}.pg{padding:0;}";   // 구글 PDF가 쪽 여백(약 12mm)을 두므로 안쪽 여백 없음
   return '<!DOCTYPE html><html><head><meta charset="UTF-8"><style>' + css + '</' + 'style></' + 'head><body>' +
     pages.map(function(list, i) { return '<div class="pg"' + (i < pages.length - 1 ? ' style="page-break-after:always;"' : '') + '>' + copy(list, false) + copy(list, true) + '</div>'; }).join('') + '</' + 'body></' + 'html>';
 }
