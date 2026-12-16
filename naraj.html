@@ -553,6 +553,17 @@ function calcItems(R) {
     var w = cleanWinner(pick(r, ['낙찰업체', '계약업체', '계약·낙찰업체']));
     if (!resMap.has(k) || (w.name && !cleanWinner(pick(resMap.get(k), ['낙찰업체', '계약업체'])).name)) resMap.set(k, r);
   });
+  // 계약 줄(용역계약·공사계약)의 착수일·준공예정일·계약기간을 공고번호별로 모음 (개찰 줄과 따로 있어도 연결)
+  var ctMap = new Map();
+  (R.bidres || []).forEach(function (r) {
+    var k = baseNo(no(r)); if (!k) return;
+    var st = N.ymd(N.date(pick(r, ['착수일']))), en = N.ymd(N.date(pick(r, ['준공예정일']))), pr = pick(r, ['계약기간']);
+    if (!st && !en && !pr) return;
+    var c = ctMap.get(k) || { 착수일: '', 준공예정일: '', 계약기간: '', 계약일: '' };
+    c.착수일 = c.착수일 || st; c.준공예정일 = c.준공예정일 || en; c.계약기간 = c.계약기간 || pr;
+    c.계약일 = c.계약일 || N.ymd(N.date(pick(r, ['개찰일', '개찰일시'])));
+    ctMap.set(k, c);
+  });
   var asideMap = new Map();
   (R.aside || []).forEach(function (r) {
     var k = baseNo(no(r));
@@ -622,6 +633,9 @@ function calcItems(R) {
       wInfo = cleanWinner(o.업체);
       개찰일 = N.ymd(dl);
     }
+    var ct = ctMap.get(bn);
+    if (ct) { 착수일 = 착수일 || ct.착수일; 준공예정일 = 준공예정일 || ct.준공예정일; 계약기간 = 계약기간 || ct.계약기간; }
+    var 계약일 = ct ? ct.계약일 : '';
     var designInfo = designMap.get(bn) || null;
     if (!준공예정일 && designInfo && designInfo.설계사확정 && designInfo.납품예정일) 준공예정일 = designInfo.납품예정일;
     var finalAmt = amt != null ? amt : wInfo.amt;
@@ -669,7 +683,7 @@ function calcItems(R) {
       공고번호: rawNo, 기본번호: bn, 사업명: o.사업명, 수요기관: o.수요기관, 지역: region, 관리지역: home,
       환경공단: isEnv, 도시개발공사: isUrban, 추진관예상: isChu, 분야: 분야, 종류: o.종류 || '공사', 세부종류: 세부종류, 건설사업단여부: isCM, 단계: 단계, 비고: 비고,
       마감: N.ymdhm(dl), 남은일: days, 금액억: finalAmt, 링크: o.링크 || doc.f || '',
-      업체: wInfo.name, 낙찰률: wInfo.rate, 낙찰금액억: wInfo.amt, 개찰일: 개찰일, 착수일: 착수일, 준공예정일: 준공예정일, 계약기간: 계약기간, 설계상세: designInfo, 제외사유: 제외사유,
+      업체: wInfo.name, 낙찰률: wInfo.rate, 낙찰금액억: wInfo.amt, 개찰일: 개찰일, 계약일: 계약일, 착수일: 착수일, 준공예정일: 준공예정일, 계약기간: 계약기간, 설계상세: designInfo, 제외사유: 제외사유,
       내역서: o.종류 === '용역' ? '' : doc.u, 내역서명: o.종류 === '용역' ? '' : doc.t,
       원문: o.종류 === '용역' ? '' : (doc.f || (isUrl(o.링크 || '') ? o.링크 : '')),
       어사이드: asideInfo ? asideInfo.text : '', 어사이드일: asideInfo ? asideInfo.date : ''
@@ -983,10 +997,21 @@ function calcProjects(items, fixes, contacts) {
     var pickDsOk = function (k) { for (var d = 0; d < dsList.length; d++) if (dsList[d].설계사확정 && dsList[d][k]) return dsList[d][k]; return ''; };
     // 설계납품은 설계 계약이 된 뒤(설계기간 종료일)에만 — 입찰 중인 용역의 마감일을 '납품'으로 쓰지 않음
     var 설계계약됨 = !!(yongDesign && yongDesign.단계 === '설계계약');
-    var 납품예정일 = 설계계약됨 ? ((yongDesign.준공예정일) || pickDsOk('납품예정일') || '') : '';
+    var 종료추정 = false;
+    var calcEnd = function (it) {
+      if (!it) return '';
+      if (it.준공예정일) return it.준공예정일;
+      var m = String(it.계약기간 || '').match(/총차\s*(\d+)\s*일/) || String(it.계약기간 || '').match(/금차\s*(\d+)\s*일/) || String(it.계약기간 || '').match(/(\d+)\s*일/);
+      var st = it.착수일 || it.계약일 || it.개찰일;
+      if (!m || !st || !N.date(st)) return '';
+      if (!it.착수일) 종료추정 = true;
+      var d = N.date(st); d.setDate(d.getDate() + Number(m[1]) - 1);
+      return N.ymd(d);
+    };
+    var 납품예정일 = 설계계약됨 ? (calcEnd(yongDesign) || pickDsOk('납품예정일') || '') : '';
     var 납품남은일 = 납품예정일 && N.date(납품예정일) ? N.days(N.date(납품예정일)) : null;
-    var 설계기간 = pickDsOk('설계기간') || (설계계약됨 && yongDesign && (yongDesign.착수일 || yongDesign.준공예정일 || yongDesign.계약기간)
-      ? ((yongDesign.착수일 || yongDesign.개찰일 || '?') + ' ~ ' + (yongDesign.준공예정일 || '미기재') + (yongDesign.계약기간 ? ' (' + yongDesign.계약기간 + ')' : '')) : '');
+    var 설계시작 = 설계계약됨 ? (yongDesign.착수일 || yongDesign.계약일 || yongDesign.개찰일 || '') : '';
+    var 설계기간 = 설계계약됨 ? ((설계시작 || '?') + ' ~ ' + (납품예정일 || '미확인') + (종료추정 ? ' (계약일 기준)' : '')) : '';
     var 예상공사금액억 = (gong && gong.금액억) || pickDs('예상공사금액억') || null;
     var 자재예상금액억 = (jaList.length ? Math.round(jaList.reduce(function (s, j) { return s + (j.금액억 || 0); }, 0) * 100) / 100 : null) || pickDs('자재예상금액억') || null;
     var 위치 = parsedAside.location || pickDs('위치') || [top.지역, top.수요기관].filter(Boolean).join(' · ');
@@ -1023,7 +1048,7 @@ function calcProjects(items, fixes, contacts) {
         시공: flowConst,
         자재: jaList.map(stepInfo)
       },
-      설계기간: 설계기간, 납품예정일: 납품예정일, 납품남은일: 납품남은일,
+      설계기간: 설계기간, 설계계약됨: 설계계약됨, 납품예정일: 납품예정일, 납품남은일: 납품남은일,
       예상공사금액억: 예상공사금액억, 자재예상금액억: 자재예상금액억,
       과업지시내용: 과업지시내용, 파이프맨홀: 파이프맨홀, 과업지시서링크: 과업지시서링크, 상세연락처: 상세연락처,
       조사파싱: parsedAside,
@@ -1205,12 +1230,17 @@ function buildDossier(p) {
       return wrap;
     };
 
+    // 추가메모: '설계 전·미기재·확인 전·판독 불가' 같은 빈말은 표시하지 않음 (2026-12-17 부장님 지시)
+    var EMPTY_NOTE = /^[\s(]*(설계\s*전|설계전|미기재|미확인|미정|확인\s*(전|필요)|판독\s*불가|미판독|해당\s*없음|정보\s*없음|자료\s*없음|-|—)/;
     // 위치 · 발주처 · 기간 (1줄)
     var locParts = [p.위치 || p.지역];
     if (p.수요기관 && (!p.위치 || p.위치.indexOf(p.수요기관) === -1)) locParts.push(p.수요기관);
-    if (pr.period) locParts.push('공사기간 ' + pr.period);
-    else if (p.설계기간) locParts.push('설계 ' + p.설계기간 + (p.납품남은일 != null && p.납품남은일 >= 0 ? ' (D-' + p.납품남은일 + ')' : ''));
+    if (pr.period && !/미기재|미확인|확인\s*전|판독/.test(pr.period)) locParts.push('공사기간 ' + pr.period);
     addRow('위치·발주처', locParts.filter(Boolean).join(' · '));
+    if (p.설계계약됨) {
+      var dTxt = p.납품남은일 == null ? '' : (p.납품남은일 > 0 ? ' · D-' + p.납품남은일 : (p.납품남은일 === 0 ? ' · 오늘 종료' : ' · 종료'));
+      addRow('설계기간', p.납품예정일 ? p.설계기간 + dTxt : N.el('span', 'dosSub', '계약 내역 확인 전'));
+    }
 
     // 금액 · 공고번호 (1줄)
     var amtParts = [];
@@ -1275,8 +1305,6 @@ function buildDossier(p) {
       addRow('과업지시', scopeWrap);
     }
 
-    // 추가메모: '설계 전·미기재·확인 전·판독 불가' 같은 빈말은 표시하지 않음 (2026-12-17 부장님 지시)
-    var EMPTY_NOTE = /^[\s(]*(설계\s*전|설계전|미기재|미확인|미정|확인\s*(전|필요)|판독\s*불가|미판독|해당\s*없음|정보\s*없음|자료\s*없음|-|—)/;
     var extras = (pr.extra || []).filter(function (it) { return it.v && !EMPTY_NOTE.test(it.v); });
     if (extras.length) {
       var exUl = N.el('ul', 'dosBullets');
