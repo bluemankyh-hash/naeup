@@ -507,6 +507,9 @@ function excludeReason(title, org) {
   if (/후두경|비디오\s*삽관|송년회|경관조명|전시행사|정책세미나|세미나|특허분석|강사양성|로블록스|취득과정|발족식|간담회|캠프|글로벌학습도시|재무자문|법무자문|차량\s*임대|렌트|셔틀버스|고체로켓|발사체|추진제|추진기관|유해성\s*실험|유해성시험|소음진동|대기환경측정|수질자동측정|폐비닐|하이덴비닐|소각시설|생활자원회수|수소배관|부잔교|신수도\s*선착장|보안울타리|청사\s*조성|본관\s*개보수|주차장\s*해체|체험관|기능개혁\s*추진|추진과제|추진방안|추진단|가입추진|건립\s*추진|우수기업|우수사례|우수현장|우수주얼리|우수수산물|우수\s*선진|견학\s*교육|견학\s*프로그램|친절\s*교육|안테나숍|마케팅\s*지원|동영상\s*편집|사진\s*촬영|감염병\s*감시/i.test(t)) {
     return '상하수도·관로 무관 공고';
   }
+  if (/AI\s*[·ㆍ・]?\s*SW|마에스트로|역량\s*강화\s*교육|교육\s*(기획|운영|프로그램)|연수\s*운영|세종학당|우수학습자|매립장|매립가스|PMC\s*용역|모니터링\s*시스템|스마트\s*하수도\s*시스템|통합\s*운영\s*센터|하천\s*환경\s*정비|착륙선|추진\s*시스템|시험\s*설비/i.test(t)) {
+    return '상하수도·관로 무관 공고';
+  }
   if (/한국환경공단|환경관리공단/.test(o + ' ' + t) && !/하수|상수|오수|우수|관로|맨홀|침수|저류|차집|배수분구|압송|수도|처리시설|처리장/.test(t)) {
     return '환경공단 상하수도 외 사업';
   }
@@ -1350,6 +1353,10 @@ function actions(p) {
     }, 'claim'));
     box.append(p.추진관예상 ? twoTap('추진관 해제', function () { write(box, [fixRowOf(p, '추진관해제')]); })
       : twoTap('추진관 지정', function () { write(box, [fixRowOf(p, '추진관지정')]); }));
+    var mv = N.el('select'); mv.setAttribute('aria-label', '옮길 분야');
+    ['하수', '상수', '환경공단', '도시·개발공사'].forEach(function (v) { mv.append(new Option(v, v)); });
+    mv.value = ['하수', '상수', '환경공단', '도시·개발공사'].indexOf(p.분야) >= 0 ? p.분야 : '하수';
+    box.append(mv, twoTap('옮기기', function () { write(box, [fixRowOf(p, '옮기기', mv.value)]); }), twoTap('삭제', function () { write(box, [fixRowOf(p, '삭제')]); }));
     var reasons = N.el('div', 'reasons'), picked = '';
     var txt = N.el('input', 'rtxt'); txt.type = 'text'; txt.placeholder = '종료 사유'; txt.hidden = true;
     ['대금청구(공사종료)', '당사 수주', '타사 수주', '당사제품 설계 미반영', '타 관종(PC맨홀·주철관 등)', '비관로·소규모 공사', '사업 취소·보류', '직접 입력'].forEach(function (v) {
