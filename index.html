@@ -289,7 +289,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261216-1609';
+var APP_BUILD = '20261216-1614';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -7526,7 +7526,14 @@ function buildHqInvoiceHtml_() {
   var sup = { no: '611-85-03686', name: '㈜스페이스프로 함양공장', ceo: '최 용 균', addr: '경남 함양군 수동명 산업단지길 76',
     seal: '<img src="__SPF_SEAL__" style="position:absolute;right:4px;top:50%;margin-top:-22px;width:52px;height:44px;" />' };
   var rc = $t('recvContact');
-  var rcv = { no: $t('recvBizNo'), name: $t('recvCompany'), ceo: rc.replace(/\s*\/\s*/g, ', '), addr: $t('recvAddress') };
+  // 공급받는자는 사업자등록증 그대로: 업체관리(거래처)에 있는 등록번호·상호·대표자·주소를 씀 (담당자 이름은 넣지 않음)
+  var dig = function(x) { return String(x || '').replace(/[^0-9]/g, ''); };
+  var normCo = function(x) { return String(x || '').replace(/\(\s*주\s*\)|㈜|주식회사|[\s()（）]/g, ''); };
+  var rNo = dig($t('recvBizNo')), rNm = normCo($t('recvCompany'));
+  var bp = (window.allBizPartners || []).find(function(b) { return rNo.length === 10 && dig(b.bizNo) === rNo; }) ||
+    (window.allBizPartners || []).find(function(b) { return rNm && normCo(b.company) === rNm; }) || null;
+  var rcv = bp ? { no: bp.bizNo || $t('recvBizNo'), name: bp.company || $t('recvCompany'), ceo: bp.ceo || '', addr: bp.address || $t('recvAddress') }
+    : { no: $t('recvBizNo'), name: $t('recvCompany'), ceo: (rc.indexOf('/') >= 0 ? rc.split('/')[0] : rc).trim(), addr: $t('recvAddress') };
   var loc = $t('fieldLocation'); if (!loc || /지정장소/.test(loc)) loc = $t('fieldProject');
   var mob = ($t('recvTel').match(/01[016789][-.\s]?\d{3,4}[-.\s]?\d{4}/) || [''])[0];
   var taker = [(rc.split('/')[1] || '').trim(), mob].filter(Boolean).join(' ');
@@ -7537,7 +7544,7 @@ function buildHqInvoiceHtml_() {
   var party = function(lbl, a) {
     return '<td style="' + th + 'width:3%;line-height:1.15;white-space:normal;">' + lbl.split('').join('<br>') + '</td><td style="padding:0;border:1px solid ' + blue + ';width:47%;vertical-align:top;"><table style="width:100%;border-collapse:collapse;table-layout:fixed;"><colgroup><col style="width:19%"><col style="width:39%"><col style="width:10%"><col style="width:32%"></colgroup>' +
       '<tr style="height:' + PH + 'px;"><td style="' + th + '">등록번호</td><td colspan="3" style="' + td + 'font-size:15px;font-weight:700;letter-spacing:1px;">' + esc(a.no) + '</td></tr>' +
-      '<tr style="height:' + PH + 'px;"><td style="' + th + '">상호</td><td style="' + td + 'font-size:' + fit(a.name, 11, 11, 7.5) + 'px;">' + esc(a.name) + '</td><td style="' + th + '">성명</td><td style="' + td + 'position:relative;text-align:center;overflow:visible;font-size:' + fit(a.ceo, 8, 11, 7.5) + 'px;">' + esc(a.ceo) + (a.seal || '') + '</td></tr>' +
+      '<tr style="height:' + PH + 'px;"><td style="' + th + '">상호</td><td style="' + td + 'font-size:' + fit(a.name, 11, 11, 7.5) + 'px;">' + esc(a.name) + '</td><td style="' + th + '">성명</td><td style="' + td + 'position:relative;text-align:' + (a.seal ? 'left;padding-left:8px' : 'center') + ';overflow:visible;font-size:' + fit(a.ceo, 8, 11, 7.5) + 'px;">' + esc(a.ceo) + (a.seal || '') + '</td></tr>' +
       '<tr style="height:' + PH + 'px;"><td style="' + th + 'font-size:9.5px;">사업장주소</td><td colspan="3" style="' + td + 'font-size:' + fit(a.addr, 24, 11, 7.5) + 'px;">' + esc(a.addr) + '</td></tr></table></td>';
   };
   var copy = function(list, bottom) {
