@@ -289,7 +289,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261216-1302';
+var APP_BUILD = '20261216-1609';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -7534,7 +7534,6 @@ function buildHqInvoiceHtml_() {
   var blue = '#1F4FD6', ROWS = 12, RH = 19, PH = 27;   // A4 한 장을 꽉 채우는 줄 높이 (구글 PDF 여백 약 12mm 기준)
   var th = 'border:1px solid ' + blue + ';color:' + blue + ';font-weight:700;text-align:center;font-size:10.5px;padding:1px 2px;white-space:nowrap;';
   var td = 'border:1px solid ' + blue + ';font-size:11px;padding:1px 4px;white-space:nowrap;overflow:hidden;';
-  var tdi = td.replace('border:1px solid ' + blue + ';', 'border-left:1px solid ' + blue + ';border-right:1px solid ' + blue + ';');
   var party = function(lbl, a) {
     return '<td style="' + th + 'width:3%;line-height:1.15;white-space:normal;">' + lbl.split('').join('<br>') + '</td><td style="padding:0;border:1px solid ' + blue + ';width:47%;vertical-align:top;"><table style="width:100%;border-collapse:collapse;table-layout:fixed;"><colgroup><col style="width:19%"><col style="width:39%"><col style="width:10%"><col style="width:32%"></colgroup>' +
       '<tr style="height:' + PH + 'px;"><td style="' + th + '">등록번호</td><td colspan="3" style="' + td + 'font-size:15px;font-weight:700;letter-spacing:1px;">' + esc(a.no) + '</td></tr>' +
@@ -7547,8 +7546,8 @@ function buildHqInvoiceHtml_() {
       var it = list[k];
       // 검정 '출고검사완료' 도장은 4번째 줄 단가 칸에서, '확인' 도장은 9번째 줄 세액 칸에서 시작 (엑셀 양식과 같은 자리)
       var stampTd = (k === 3 && stamp) ? '<img src="' + stamp + '" style="position:absolute;left:2px;top:-6px;width:118px;height:128px;z-index:2;" />' : '';
-      var chkTd = k === 8 ? '<img src="__SPF_CHK__" style="position:absolute;left:34px;top:2px;width:36px;height:57px;z-index:2;" />' : '';
-      var rel = 'position:relative;overflow:visible;', td = tdi;   // 품목 줄은 엑셀처럼 세로줄만
+      var chkTd = k === 8 ? '<img src="__SPF_CHK__" style="position:absolute;left:34px;top:2px;width:36px;height:57px;z-index:2;background:#fff;" />' : '';
+      var rel = 'position:relative;overflow:visible;';   // 품목 줄도 가로·세로 선 모두
       rows += '<tr style="height:' + RH + 'px;"><td style="' + td + 'text-align:center;">' + (it ? mm : '') + '</td><td style="' + td + 'text-align:center;">' + (it ? dd : '') + '</td>' +
         '<td style="' + td + 'font-size:' + (it ? fit(it.name, 22, 11.5, 7.5) : 11) + 'px;">' + (it ? esc(it.name) : '') + '</td><td style="' + td + 'text-align:center;">' + (it ? esc(it.unit) : '') + '</td>' +
         '<td style="' + td + 'text-align:right;">' + (it ? qf(it.qty) : '') + '</td><td style="' + td + (stampTd ? rel : '') + '">' + stampTd + '</td><td style="' + td + '"></td><td style="' + td + (chkTd ? rel : '') + '">' + chkTd + '</td>' +
