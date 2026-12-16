@@ -1271,9 +1271,12 @@ function buildDossier(p) {
       addRow('과업지시', scopeWrap);
     }
 
-    if (pr.extra && pr.extra.length) {
+    // 추가메모: '설계 전·미기재·확인 전·판독 불가' 같은 빈말은 표시하지 않음 (2026-12-17 부장님 지시)
+    var EMPTY_NOTE = /^[\s(]*(설계\s*전|설계전|미기재|미확인|미정|확인\s*(전|필요)|판독\s*불가|미판독|해당\s*없음|정보\s*없음|자료\s*없음|-|—)/;
+    var extras = (pr.extra || []).filter(function (it) { return it.v && !EMPTY_NOTE.test(it.v); });
+    if (extras.length) {
       var exUl = N.el('ul', 'dosBullets');
-      pr.extra.forEach(function (it) {
+      extras.forEach(function (it) {
         var li = N.el('li');
         li.append(N.el('b', null, it.k));
         li.append(document.createTextNode(it.v));
