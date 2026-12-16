@@ -566,7 +566,7 @@ function calcItems(R) {
       자재예상금액억: pickAmt(r, ['자재예상금액(원)']),
       연락처상세: pick(r, ['연락처(설계사/발주처)']),
       과업지시내용: pick(r, ['과업지시내용']),
-      파이프맨홀: pick(r, ['파이프·맨홀 설계가능내용']),
+      파이프맨홀: '', // 설계가능내용(스펙인 타깃 문장)은 표시하지 않음 (2026-12-16 부장님 지시)
       과업지시서링크: pick(r, ['과업지시서링크'])
     });
   });
@@ -982,7 +982,7 @@ function calcProjects(items, fixes, contacts) {
     var 위치 = parsedAside.location || pickDs('위치') || [top.지역, top.수요기관].filter(Boolean).join(' · ');
     var 시군 = N.city(top.수요기관, (gong || yongCM || yongDesign || top).사업명, 위치, top.지역);
     var 과업지시내용 = pickDs('과업지시내용') || '';
-    var 파이프맨홀 = pickDs('파이프맨홀') || '';
+    var 파이프맨홀 = ''; // 설계검토 문장 표시 안 함
     var 과업지시서링크 = pickDs('과업지시서링크') || '';
     var 상세연락처 = pickDs('연락처상세') || parsedAside.owner || '';
     var 개찰대기 = /개찰대기/.test(top.비고 || '');
