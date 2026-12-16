@@ -625,7 +625,8 @@ function calcItems(R) {
     if (!준공예정일 && designInfo && designInfo.납품예정일) 준공예정일 = designInfo.납품예정일;
     var finalAmt = amt != null ? amt : wInfo.amt;
     var noiseReason = end ? '' : excludeReason(o.사업명, o.수요기관);
-    var isChu = noiseReason ? false : isLikelyJacking(o.사업명, finalAmt, asideInfo ? asideInfo.text : '', chuSet.has(bn));
+    // 건설사업관리(감리) 용역은 추진관 확인에서 제외 (2026-12-17 부장님 지시)
+    var isChu = (noiseReason || (o.종류 === '용역' && isCMService(o.사업명))) ? false : isLikelyJacking(o.사업명, finalAmt, asideInfo ? asideInfo.text : '', chuSet.has(bn));
     if (noiseReason) { isEnv = false; isUrban = false; }
 
     var 분야 = o.분야 === '하수' || o.분야 === '상수' ? o.분야 : (o.기본 || fieldOf(o.사업명 + ' ' + o.수요기관) || '상수·하수');
@@ -927,7 +928,7 @@ function calcProjects(items, fixes, contacts) {
     var isUrban = !isEnv && list.some(function (i) { return i.도시개발공사; });
     var isHome = list.some(function (i) { return i.관리지역; });
     var chuManual = null; list.forEach(function (i) { var f = chuRow.get(i.기본번호); if (f && (!chuManual || f.k > chuManual.k)) chuManual = f; });
-    var isChu = chuManual ? chuManual.t === '추진관지정' : list.some(function (i) { return i.추진관예상; });
+    var isChu = chuManual ? chuManual.t === '추진관지정' : (단계 !== '건설사업단입찰' && 단계 !== '건설사업단계약' && list.some(function (i) { return i.추진관예상; }));
     var 분야 = isEnv ? '환경공단' : (isUrban ? '도시·개발공사' : (PRI.filter(function (f) { return list.some(function (i) { return i.분야 === f; }); })[0] || top.분야));
 
     var 제외사유 = ok.length ? '' : (list[0].제외사유 || '');
