@@ -289,7 +289,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261216-1626';
+var APP_BUILD = '20261216-1636';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -2630,13 +2630,16 @@ style="padding: 6px 8px; border: 1px solid #86efac; border-radius: 4px; font-siz
 <button id="btnToggleZoom" class="btn-header" style="background:#334155; padding:4px 9px;" onclick="toggleSheetZoom()">🔍 확대</button>
 </div>
 </div>
+<!-- 송장: 공사명(=하차지)은 여기서 바로 적고, 나머지는 [✏️ 내용 고치기] -->
+<div id="hqInvEditBar" class="no-print" style="display:none; flex-direction:column; gap:8px; margin:0 0 10px;">
+<label for="hqInvProject" style="font-size:13px; font-weight:800; color:#334155;">공사명 <span style="font-weight:600; color:#64748B;">(송장 아래 '하차지'로 들어가요)</span></label>
+<input id="hqInvProject" type="text" autocomplete="off" placeholder="예) 김해 장유 신문지구" oninput="hqInvSetProject_(this.value)" style="height:46px; border:1px solid #CBD5E1; border-radius:10px; padding:0 12px; font-size:16px;">
+<button type="button" id="hqInvEditBtn" onclick="hqInvToggleEdit_()" style="height:44px; border:1px solid #1F5FD6; color:#1F5FD6; background:#fff; border-radius:10px; font-weight:800; font-size:15px;">✏️ 내용 고치기 (거래처·품목·날짜)</button>
+</div>
 <div class="sheet-wrapper" id="sheetWrapper">
 <div class="sheet" id="printSheet">
 <!-- 송장: 화면에서도 H송장(거래명세서 납품·송장) 양식 그대로 보기 · 입력 칸은 [✏️ 내용 고치기]로 열고 닫음 -->
 <div id="hqInvPreview" style="display:none;"></div>
-<div id="hqInvEditBar" class="no-print" style="display:none; justify-content:center; margin:10px 0;">
-<button type="button" id="hqInvEditBtn" onclick="hqInvToggleEdit_()" style="height:44px; padding:0 18px; border:1px solid #1F5FD6; color:#1F5FD6; background:#fff; border-radius:10px; font-weight:800; font-size:15px;">✏️ 내용 고치기 (거래처·품목·날짜)</button>
-</div>
 <div id="standardView">
 <div class="doc-title" id="docMainTitle">발&nbsp;&nbsp;주&nbsp;&nbsp;서</div>
 <table class="doc-table">
@@ -5606,6 +5609,8 @@ function hqInvPreviewSync_(type) {
   sv.style.display = (!on || __hqEditOpen) ? '' : 'none';
   var eb = document.getElementById('hqInvEditBtn'); if (eb) eb.textContent = __hqEditOpen ? '✔ 고치기 닫기' : '✏️ 내용 고치기 (거래처·품목·날짜)';
   if (on) {
+    var pj = document.getElementById('hqInvProject'), fp = document.getElementById('fieldProject');
+    if (pj && fp && document.activeElement !== pj) pj.value = String(fp.innerText || fp.textContent || '').trim();
     if (!__hqObs && window.MutationObserver) {   // 입력 칸을 고치면 위 송장도 바로 바뀜
       __hqObs = new MutationObserver(hqInvPreviewQueue_); __hqObs.observe(sv, { subtree: true, childList: true, characterData: true });
       sv.addEventListener('input', hqInvPreviewQueue_); sv.addEventListener('change', hqInvPreviewQueue_);
@@ -5614,8 +5619,17 @@ function hqInvPreviewSync_(type) {
   }
   try { updateSheetScale(); } catch (eSc) {}
 }
+function hqInvSetProject_(v) {   // 위 칸에 적은 공사명 → 서류의 공사명 칸 (저장·PDF·확인할 것 모두 이 값)
+  var fp = document.getElementById('fieldProject'); if (!fp) return;
+  fp.innerText = v;
+  try { docRunChecks_(); } catch (e) {}
+}
 function hqInvToggleEdit_() { __hqEditOpen = !__hqEditOpen; hqInvPreviewSync_('INV'); if (__hqEditOpen) { try { document.getElementById('standardView').scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {} } }
-function hqInvPreviewQueue_() { if (currentDocType !== 'INV') return; clearTimeout(__hqPrevTimer); __hqPrevTimer = setTimeout(hqInvPreviewRender_, 350); }
+function hqInvPreviewQueue_() {
+  if (currentDocType !== 'INV') return;
+  try { var pj = document.getElementById('hqInvProject'), fp = document.getElementById('fieldProject'); if (pj && fp && document.activeElement !== pj) pj.value = String(fp.innerText || fp.textContent || '').trim(); } catch (e) {}
+  clearTimeout(__hqPrevTimer); __hqPrevTimer = setTimeout(hqInvPreviewRender_, 350);
+}
 function hqInvLoadStamps_() {   // 도장 그림은 서버(Code.gs)에만 있어서 한 번 받아 둠
   if (window.__hqStamps || window.__hqStampsLoading) return;
   window.__hqStampsLoading = true;
@@ -7587,7 +7601,7 @@ function buildHqInvoiceHtml_() {
   var cur = (typeof currentEditingDocId !== 'undefined' && currentEditingDocId) ? String(currentEditingDocId) : '', ix = cur ? same.indexOf(cur) : -1;
   var invNo = ix >= 0 ? ix + 1 : same.length + 1, serial = d8 + ' - ' + invNo; window.__hqInvNo = invNo;
   var stamp = hqInspectStamp_(date.replace(/-/g, '.'));
-  var sup = { no: '611-85-03686', name: '㈜스페이스프로 함양공장', ceo: '최 용 균', addr: '경남 함양군 수동명 산업단지길 76',
+  var sup = { no: '611-85-03686', name: '㈜스페이스프로 함양공장', fixFs: 9.5, ceo: '최 용 균', addr: '경남 함양군 수동명 산업단지길 76',
     seal: '<img src="__SPF_SEAL__" style="position:absolute;right:4px;top:50%;margin-top:-22px;width:52px;height:44px;" />' };
   var rc = $t('recvContact');
   // 공급받는자는 사업자등록증 그대로: 업체관리(거래처)에 있는 등록번호·상호·대표자·주소를 씀 (담당자 이름은 넣지 않음)
@@ -7598,7 +7612,7 @@ function buildHqInvoiceHtml_() {
     (window.allBizPartners || []).find(function(b) { return rNm && normCo(b.company) === rNm; }) || null;
   var rcv = bp ? { no: bp.bizNo || $t('recvBizNo'), name: bp.company || $t('recvCompany'), ceo: bp.ceo || '', addr: bp.address || $t('recvAddress') }
     : { no: $t('recvBizNo'), name: $t('recvCompany'), ceo: (rc.indexOf('/') >= 0 ? rc.split('/')[0] : rc).trim(), addr: $t('recvAddress') };
-  var loc = $t('fieldLocation'); if (!loc || /지정장소/.test(loc)) loc = $t('fieldProject');
+  var loc = $t('fieldProject') || $t('fieldLocation'); if (/지정장소/.test(loc)) loc = '';   // 하차지 = 공사명
   var mob = ($t('recvTel').match(/01[016789][-.\s]?\d{3,4}[-.\s]?\d{4}/) || [''])[0];
   var taker = [(rc.split('/')[1] || '').trim(), mob].filter(Boolean).join(' ');
   var remark = $t('docRemarks').split(/\n+/).map(function(x) { return x.trim(); }).filter(Boolean).join(' / ');
@@ -7608,7 +7622,7 @@ function buildHqInvoiceHtml_() {
   var party = function(lbl, a) {
     return '<td style="' + th + 'width:3%;line-height:1.15;white-space:normal;">' + lbl.split('').join('<br>') + '</td><td style="padding:0;border:1px solid ' + blue + ';width:47%;vertical-align:top;"><table style="width:100%;border-collapse:collapse;table-layout:fixed;"><colgroup><col style="width:17%"><col style="width:45%"><col style="width:9%"><col style="width:29%"></colgroup>' +
       '<tr style="height:' + PH + 'px;"><td style="' + th + '">등록번호</td><td colspan="3" style="' + td + 'font-size:15px;font-weight:700;letter-spacing:1px;">' + esc(a.no) + '</td></tr>' +
-      '<tr style="height:' + PH + 'px;"><td style="' + th + '">상호</td><td style="' + td + 'padding:1px 3px;font-size:' + fit(a.name, 10, 11, 7.5) + 'px;">' + esc(a.name) + '</td><td style="' + th + '">성명</td><td style="' + td + 'position:relative;text-align:' + (a.seal ? 'left;padding-left:6px' : 'center') + ';overflow:visible;font-size:' + fit(a.ceo, 7, 11, 7.5) + 'px;">' + esc(a.ceo) + (a.seal || '') + '</td></tr>' +
+      '<tr style="height:' + PH + 'px;"><td style="' + th + '">상호</td><td style="' + td + 'padding:1px 3px;letter-spacing:-0.2px;font-size:' + (a.fixFs || fit(a.name, 10, 11, 7.5)) + 'px;">' + esc(a.name) + '</td><td style="' + th + '">성명</td><td style="' + td + 'position:relative;text-align:' + (a.seal ? 'left;padding-left:6px' : 'center') + ';overflow:visible;font-size:' + fit(a.ceo, 7, 11, 7.5) + 'px;">' + esc(a.ceo) + (a.seal || '') + '</td></tr>' +
       '<tr style="height:' + PH + 'px;"><td style="' + th + 'font-size:9.5px;">사업장주소</td><td colspan="3" style="' + td + 'font-size:' + fit(a.addr, 24, 11, 7.5) + 'px;">' + esc(a.addr) + '</td></tr></table></td>';
   };
   var copy = function(list, bottom) {
@@ -7630,8 +7644,8 @@ function buildHqInvoiceHtml_() {
       '<table style="width:100%;border-collapse:collapse;table-layout:fixed;"><colgroup><col style="width:4%"><col style="width:4%"><col style="width:30%"><col style="width:6%"><col style="width:9%"><col style="width:10%"><col style="width:11%"><col style="width:11%"><col style="width:15%"></colgroup>' +
       '<tr style="height:21px;"><td style="' + th + '">월</td><td style="' + th + '">일</td><td style="' + th + '">품 &nbsp; 목</td><td style="' + th + '">단위</td><td style="' + th + '">수 량</td><td style="' + th + '">단 가</td><td style="' + th + '">공급가액</td><td style="' + th + '">세 액</td><td style="' + th + '">비 고</td></tr>' + rows +
       '<tr style="height:26px;"><td colspan="2" style="' + th + 'font-size:9px;letter-spacing:-0.5px;">명세서번호</td><td style="' + td + 'text-align:center;">' + esc(serial) + '</td><td colspan="2" style="' + th + '">합 &nbsp; &nbsp; 계</td><td style="' + td + '"></td><td style="' + td + '"></td><td style="' + td + '"></td><td style="' + td + '"></td></tr></table></div>' +
-      (bottom ? '<table style="width:99.6%;font-size:11.5px;margin-top:8px;border-collapse:collapse;table-layout:fixed;"><tr><td style="width:55%;padding:3px 0;white-space:nowrap;overflow:hidden;">* 하 차 지 : ' + esc(loc) + '</td><td style="white-space:nowrap;">* 영업 담당자 :</td></tr>' +
-        '<tr><td style="padding:2px 0;white-space:nowrap;overflow:hidden;">* 현장 인수자 : ' + esc(taker) + '</td><td style="white-space:nowrap;">* 출고 담당자 :</td></tr><tr><td style="padding:2px 0;">* 차 량 톤 수 :</td><td>* 차 량 번 호 :</td></tr>' +
+      (bottom ? '<table style="width:99.6%;font-size:11.5px;margin-top:8px;border-collapse:collapse;table-layout:fixed;"><tr><td style="width:55%;padding:3px 0;white-space:nowrap;overflow:hidden;">* 하 차 지 : ' + esc(loc) + '</td><td style="white-space:nowrap;">* 영업 담당자 : 김현수 010-5050-8321</td></tr>' +
+        '<tr><td style="padding:2px 0;white-space:nowrap;overflow:hidden;">* 현장 인수자 : ' + esc(taker) + '</td><td style="white-space:nowrap;">* 출고 담당자 : 배종오 010-9241-1606</td></tr><tr><td style="padding:2px 0;">* 차 량 톤 수 :</td><td>* 차 량 번 호 :</td></tr>' +
         '<tr><td colspan="2" style="padding:2px 0;white-space:nowrap;overflow:hidden;">* 출고특이사항 : ' + esc(remark) + '</td></tr><tr><td style="padding:2px 0;color:' + blue + ';">- 상기제품을 이상없이 인수하였습니다.</td><td style="border:1px solid #111;padding:8px;white-space:nowrap;">* 인수자 : &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; (서명)</td></tr>' +
         '<tr><td colspan="2" style="padding:3px 0 0;font-size:9.5px;color:#555;">PMS-A-0302/04NC(07.05)</td></tr></table>'
         : '<div style="color:' + blue + ';font-size:11px;margin:2px 0 12px;">위와 같이 거래명세표(납품송장)를 제출하나이다.</div><div style="border-top:1px dashed #999;margin:0 0 12px;"></div>');
