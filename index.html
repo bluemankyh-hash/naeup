@@ -289,7 +289,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261216-1119';
+var APP_BUILD = '20261216-1256';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -5545,14 +5545,14 @@ rowContractor.style.display = (type === 'PO') ? '' : 'none';
 }
 const boxRemarks = document.getElementById('boxDocRemarks');
 if (boxRemarks) {
-boxRemarks.style.display = (type === 'INV') ? 'none' : 'block';
+boxRemarks.style.display = 'block';   // 송장도 특이사항 → PDF '출고특이사항' 줄
 }
 const recvHeader = document.querySelector('#standardView table:nth-of-type(2) th');
 const suppHeader = document.querySelector('#standardView table:nth-of-type(3) th');
 if (recvHeader && suppHeader) {
 if (type === 'INV') {
-recvHeader.innerText = '[ 받 는 분 (수 하 인) ]';
-suppHeader.innerText = '[ 보 내 는 분 (송 하 인) ]';
+recvHeader.innerText = '[ 공 급 받 는 자 ]';
+suppHeader.innerText = '[ 공  급  자 ]';
 } else if (type === 'EST') {
 recvHeader.innerText = '[ 귀    하 (수 신 처) ]';
 suppHeader.innerText = '[ 공    급    자 (발 신 처) ]';
@@ -7451,7 +7451,7 @@ docTitle: document.getElementById('docMainTitle').innerText.replace(/\s+/g, ''),
 hqCopy: !!window.docHqCopy,
 // 저장해 둔 문서를 고친 경우: 예전 PDF를 찾아 덮어쓰고, 못 찾으면 이름에 '_수정'
 revision: (function() { try { var r = currentEditingDocId && (window.allDocRecords || []).filter(function(x) { return String(x.id) === String(currentEditingDocId); })[0]; return r ? { date: r.date || '', project: r.project || '', recvCompany: r.recvCompany || '', mainContractor: r.mainContractor || '' } : null; } catch (eRv) { return null; } })(),
-htmlString: '<!DOCTYPE html><html><head><meta charset="UTF-8"><style>' + pdfFixedCss + '</' + 'style></' + 'head><body>' + finalPrintHtml + '</' + 'body></' + 'html>'
+htmlString: (currentDocType === 'INV') ? buildHqInvoiceHtml_() : ('<!DOCTYPE html><html><head><meta charset="UTF-8"><style>' + pdfFixedCss + '</' + 'style></' + 'head><body>' + finalPrintHtml + '</' + 'body></' + 'html>')
 };
 // 쪽 번호: 서버가 만든 PDF를 먼저 받아서 2장 이상이면 각 쪽 아래 가운데에 '1 / 2'를 찍은 뒤 저장
 var savePdfFinal_ = function(payload) { google.script.run
@@ -7485,6 +7485,90 @@ addPdfPageNumbers_(r0.pdfBase64).then(sendBack).catch(function() { sendBack(r0.p
 })
 .withFailureHandler(function(err) { if (overlay) overlay.style.display = 'none'; showCustomAlert("서버 통신 오류: " + err.message, "오류 안내"); })
 .handleAction({ action: "generateAndSavePdf", pdfPayload: Object.assign({}, p, { returnBytes: true }) });
+}
+/** 송장 PDF: 드라이브 '스페이스프로(구.한국화이바) › 송장(H)' 엑셀(H송장)과 같은 '거래명세서(납품, 송장) <공급받는자 보관용>' 양식
+ *  · 공급자 = (주)스페이스프로 함양공장(엑셀 양식 그대로) · 공급받는자 = 화면의 거래처 · A4 한 장에 두 부, 12줄씩
+ *  · 검정 '출고검사완료' 도장(서류 일자 들어감) · 확인 칸 · 공급자 도장은 서버가 넣음(공개 화면 코드에 도장 그림을 두지 않음) */
+function hqInspectStamp_(dateTxt) {
+  try {
+    var W = 240, H = 260, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    var c = cv.getContext('2d'), cx = W / 2, cy = H / 2, serif = "'Batang','BatangChe','바탕체','바탕','AppleMyungjo','Nanum Myeongjo','NanumMyeongjo',serif";
+    c.fillStyle = '#000'; c.strokeStyle = '#000'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.lineWidth = 6; c.beginPath(); c.ellipse(cx, cy, W / 2 - 5, H / 2 - 5, 0, 0, Math.PI * 2); c.stroke();
+    var arc = function(txt, rx, ry, a0, a1, font, top) {
+      c.font = font; var ch = txt.split(''), n = ch.length;
+      for (var i = 0; i < n; i++) {
+        var a = n === 1 ? (a0 + a1) / 2 : a0 + (a1 - a0) * i / (n - 1);
+        c.save(); c.translate(cx + rx * Math.cos(a), cy + ry * Math.sin(a)); c.rotate(top ? a + Math.PI / 2 : a - Math.PI / 2); c.fillText(ch[i], 0, 0); c.restore();
+      }
+    };
+    arc('출고검사완료', W / 2 - 46, H / 2 - 48, -Math.PI * 0.82, -Math.PI * 0.18, 'bold 32px ' + serif, true);
+    arc('㈜스페이스프로함양공장', W / 2 - 30, H / 2 - 30, Math.PI * 0.84, Math.PI * 0.16, 'bold 19px ' + serif, false);
+    c.save(); c.translate(cx, cy + 6); c.scale(0.78, 1.25); c.font = 'bold 30px ' + serif; c.fillText(dateTxt, 0, 0); c.restore();
+    return cv.toDataURL('image/png');
+  } catch (e) { return ''; }
+}
+function buildHqInvoiceHtml_() {
+  var $t = function(id) { var e = document.getElementById(id); return e ? String(e.innerText || e.textContent || '').trim() : ''; };
+  var esc = function(x) { return String(x == null ? '' : x).replace(/[&<>"]/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var fit = function(txt, cap, base, min) { var w = 0; String(txt || '').split('').forEach(function(ch) { w += /[ᄀ-ᇿ㄰-㆏가-힯一-鿿]/.test(ch) ? 1 : 0.55; }); return w <= cap ? base : Math.max(min, Math.floor(base * cap / w * 10) / 10); };
+  var qf = function(v) { v = Number(String(v || '').replace(/,/g, '')) || 0; return Math.abs(v - Math.round(v)) < 1e-9 ? Math.round(v).toLocaleString('ko-KR') : v.toLocaleString('ko-KR', { maximumFractionDigits: 3 }); };
+  var date = (document.getElementById('fieldDate') || {}).value || new Date().toISOString().slice(0, 10), md = date.split('-'), mm = md[1] || '', dd = md[2] || '';
+  var items = Array.from(document.querySelectorAll('#itemsBody tr')).map(function(tr) {
+    var ins = tr.querySelectorAll('input'), nameEl = tr.querySelector('.item-name-input'), qEl = tr.querySelector('.item-qty'), nEl = tr.querySelector('.item-note');
+    return { name: nameEl ? nameEl.value.trim() : '', unit: ins[1] ? ins[1].value.trim() : '', qty: qEl ? qEl.value : '', note: nEl ? splitAutoNote_(nEl.value).user : '' };
+  }).filter(function(it) { return it.name; });
+  // 명세서번호: 날짜 - 그날 송장 순번
+  var d8 = date.replace(/-/g, ''), same = (window.allDocRecords || []).filter(function(r) { return r && r.docType === 'INV' && r.date === date; }).map(function(r) { return String(r.id); }).sort();
+  var cur = (typeof currentEditingDocId !== 'undefined' && currentEditingDocId) ? String(currentEditingDocId) : '', ix = cur ? same.indexOf(cur) : -1;
+  var serial = d8 + ' - ' + (ix >= 0 ? ix + 1 : same.length + 1);
+  var stamp = hqInspectStamp_(date.replace(/-/g, '.'));
+  var sup = { no: '611-85-03686', name: '㈜스페이스프로 함양공장', ceo: '최 용 균', addr: '경남 함양군 수동명 산업단지길 76',
+    seal: '<img src="__SPF_SEAL__" style="position:absolute;right:4px;top:50%;margin-top:-22px;width:52px;height:44px;" />' };
+  var rc = $t('recvContact');
+  var rcv = { no: $t('recvBizNo'), name: $t('recvCompany'), ceo: rc.replace(/\s*\/\s*/g, ', '), addr: $t('recvAddress') };
+  var loc = $t('fieldLocation'); if (!loc || /지정장소/.test(loc)) loc = $t('fieldProject');
+  var mob = ($t('recvTel').match(/01[016789][-.\s]?\d{3,4}[-.\s]?\d{4}/) || [''])[0];
+  var taker = [(rc.split('/')[1] || '').trim(), mob].filter(Boolean).join(' ');
+  var remark = $t('docRemarks').split(/\n+/).map(function(x) { return x.trim(); }).filter(Boolean).join(' / ');
+  var blue = '#1F4FD6', ROWS = 12;
+  var th = 'border:1px solid ' + blue + ';color:' + blue + ';font-weight:700;text-align:center;font-size:10.5px;padding:1px 2px;white-space:nowrap;';
+  var td = 'border:1px solid ' + blue + ';font-size:11px;padding:1px 4px;white-space:nowrap;overflow:hidden;';
+  var party = function(lbl, a) {
+    return '<td style="' + th + 'width:3%;line-height:1.15;white-space:normal;">' + lbl.split('').join('<br>') + '</td><td style="padding:0;border:1px solid ' + blue + ';width:47%;vertical-align:top;"><table style="width:100%;border-collapse:collapse;table-layout:fixed;"><colgroup><col style="width:19%"><col style="width:39%"><col style="width:10%"><col style="width:32%"></colgroup>' +
+      '<tr style="height:26px;"><td style="' + th + '">등록번호</td><td colspan="3" style="' + td + 'font-size:15px;font-weight:700;letter-spacing:1px;">' + esc(a.no) + '</td></tr>' +
+      '<tr style="height:26px;"><td style="' + th + '">상호</td><td style="' + td + 'font-size:' + fit(a.name, 11, 11, 7.5) + 'px;">' + esc(a.name) + '</td><td style="' + th + '">성명</td><td style="' + td + 'position:relative;text-align:center;overflow:visible;font-size:' + fit(a.ceo, 8, 11, 7.5) + 'px;">' + esc(a.ceo) + (a.seal || '') + '</td></tr>' +
+      '<tr style="height:26px;"><td style="' + th + 'font-size:9.5px;">사업장주소</td><td colspan="3" style="' + td + 'font-size:' + fit(a.addr, 24, 11, 7.5) + 'px;">' + esc(a.addr) + '</td></tr></table></td>';
+  };
+  var copy = function(list, bottom) {
+    var rows = '';
+    for (var k = 0; k < ROWS; k++) {
+      var it = list[k];
+      rows += '<tr style="height:17px;"><td style="' + td + 'text-align:center;">' + (it ? mm : '') + '</td><td style="' + td + 'text-align:center;">' + (it ? dd : '') + '</td>' +
+        '<td style="' + td + 'font-size:' + (it ? fit(it.name, 22, 11, 7.5) : 11) + 'px;">' + (it ? esc(it.name) : '') + '</td><td style="' + td + 'text-align:center;">' + (it ? esc(it.unit) : '') + '</td>' +
+        '<td style="' + td + 'text-align:right;">' + (it ? qf(it.qty) : '') + '</td><td style="' + td + '"></td><td style="' + td + '"></td><td style="' + td + '"></td>' +
+        '<td style="' + td + 'font-size:9.5px;">' + (it ? esc(it.note) : '') + '</td></tr>';
+    }
+    // 검정 출고검사완료 도장(단가·공급가액 칸 위) + 확인 칸(세액 칸 아래쪽) — 엑셀 양식과 같은 자리
+    var marks = (stamp ? '<img src="' + stamp + '" style="position:absolute;left:52%;top:178px;width:112px;height:121px;" />' : '') +
+      '<div style="position:absolute;left:81%;top:262px;width:32px;border:1px solid #111;background:#fff;font-family:Batang,\'바탕체\',serif;text-align:center;">' +
+      '<div style="height:29px;line-height:29px;font-size:12px;font-weight:700;border-bottom:1px solid #111;">확인</div><div style="height:26px;line-height:12px;padding-top:1px;font-size:9.5px;font-weight:700;">함양<br>공장</div></div>';
+    return '<div style="position:relative;border:1.5px solid ' + blue + ';margin:' + (bottom ? '0' : '0 0 10px') + ';">' +
+      '<div style="text-align:center;color:' + blue + ';font-size:19px;font-weight:800;letter-spacing:5px;padding:6px 0;border-bottom:1px solid ' + blue + ';">거 래 명 세 서 (납품, 송장) &lt;공 급 받 는 자 보 관 용&gt;</div>' +
+      '<table style="width:100%;border-collapse:collapse;table-layout:fixed;"><tr>' + party('공급자', sup) + party('공급받는자', rcv) + '</tr></table>' +
+      '<table style="width:100%;border-collapse:collapse;table-layout:fixed;"><colgroup><col style="width:4%"><col style="width:4%"><col style="width:30%"><col style="width:6%"><col style="width:9%"><col style="width:10%"><col style="width:11%"><col style="width:11%"><col style="width:15%"></colgroup>' +
+      '<tr style="height:18px;"><td style="' + th + '">월</td><td style="' + th + '">일</td><td style="' + th + '">품 &nbsp; 목</td><td style="' + th + '">단위</td><td style="' + th + '">수 량</td><td style="' + th + '">단 가</td><td style="' + th + '">공급가액</td><td style="' + th + '">세 액</td><td style="' + th + '">비 고</td></tr>' + rows +
+      '<tr style="height:24px;"><td colspan="2" style="' + th + 'font-size:9px;letter-spacing:-0.5px;">명세서번호</td><td style="' + td + 'text-align:center;">' + esc(serial) + '</td><td colspan="2" style="' + th + '">합 &nbsp; &nbsp; 계</td><td style="' + td + '"></td><td style="' + td + '"></td><td style="' + td + '"></td><td style="' + td + '"></td></tr></table>' + marks + '</div>' +
+      (bottom ? '<table style="width:100%;font-size:11px;margin-top:6px;border-collapse:collapse;table-layout:fixed;"><tr><td style="width:55%;padding:2px 0;white-space:nowrap;overflow:hidden;">* 하 차 지 : ' + esc(loc) + '</td><td style="white-space:nowrap;">* 영업 담당자 :</td></tr>' +
+        '<tr><td style="padding:2px 0;white-space:nowrap;overflow:hidden;">* 현장 인수자 : ' + esc(taker) + '</td><td style="white-space:nowrap;">* 출고 담당자 :</td></tr><tr><td style="padding:2px 0;">* 차 량 톤 수 :</td><td>* 차 량 번 호 :</td></tr>' +
+        '<tr><td colspan="2" style="padding:2px 0;white-space:nowrap;overflow:hidden;">* 출고특이사항 : ' + esc(remark) + '</td></tr><tr><td style="padding:2px 0;color:' + blue + ';">- 상기제품을 이상없이 인수하였습니다.</td><td style="border:1px solid #111;padding:8px;white-space:nowrap;">* 인수자 : &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; (서명)</td></tr>' +
+        '<tr><td colspan="2" style="padding:3px 0 0;font-size:9.5px;color:#555;">PMS-A-0302/04NC(07.05)</td></tr></table>'
+        : '<div style="color:' + blue + ';font-size:11px;margin:2px 0 12px;">위와 같이 거래명세표(납품송장)를 제출하나이다.</div><div style="border-top:1px dashed #999;margin:0 0 12px;"></div>');
+  };
+  var pages = []; for (var i = 0; i < Math.max(1, items.length); i += ROWS) pages.push(items.slice(i, i + ROWS));
+  var css = "*{box-sizing:border-box;font-family:'Malgun Gothic','맑은 고딕',sans-serif;}body{margin:0;color:#111;}.pg{padding:7mm 8mm 5mm;}";
+  return '<!DOCTYPE html><html><head><meta charset="UTF-8"><style>' + css + '</' + 'style></' + 'head><body>' +
+    pages.map(function(list, i) { return '<div class="pg"' + (i < pages.length - 1 ? ' style="page-break-after:always;"' : '') + '>' + copy(list, false) + copy(list, true) + '</div>'; }).join('') + '</' + 'body></' + 'html>';
 }
 /** PDF(base64)가 2장 이상이면 각 쪽 맨 아래 가운데에 '쪽 / 전체쪽' 표시 → base64로 돌려줌 (1장이면 그대로) */
 function addPdfPageNumbers_(b64) {
@@ -16977,7 +17061,7 @@ function feeToTax() {
 })();
 </script>
 <script>
-/* 파일추출 → [문서 작성]: 견적서·발주서·거래명세서 중 고르고 넘어가기 */
+/* 파일추출 → [문서 작성]: 견적서·발주서·거래명세서·송장 중 고르고 넘어가기 */
 function v3ChooseDocType(cb){
   var old = document.getElementById('v3DocChooser'); if (old) old.remove();
   var w = document.createElement('div'); w.id = 'v3DocChooser';
@@ -16988,7 +17072,14 @@ function v3ChooseDocType(cb){
     '<button type="button" data-t="EST" style="' + b + '">📝 견적서</button>' +
     '<button type="button" data-t="PO" style="' + b + '">📦 발주서</button>' +
     '<button type="button" data-t="TAX" style="' + b + '">🧾 거래명세서</button>' +
+    '<button type="button" data-t="INV" style="' + b + '">🚛 송장</button>' +
     '<button type="button" data-t="" style="' + b + ';border:none;color:#64748B;font-weight:500">취소</button></div>';
+  try {   // 공장 납품송장을 읽었으면 [송장]을 맨 위에 파랗게
+    if (window.portalExtractMeta && portalExtractMeta.shipInvoice) {
+      var ib = w.querySelector('[data-t="INV"]'), first = w.querySelector('[data-t="EST"]');
+      ib.style.borderColor = '#1F5FD6'; ib.style.color = '#1F5FD6'; first.parentNode.insertBefore(ib, first);
+    }
+  } catch (eIb) {}
   w.onclick = function(e){ var t = e.target.closest('button'); if (e.target === w || (t && !t.dataset.t)) { w.remove(); return; } if (t) { w.remove(); cb(t.dataset.t); } };
   document.body.appendChild(w);
 }
