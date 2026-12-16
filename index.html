@@ -289,7 +289,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261216-1636';
+var APP_BUILD = '20261216-1649';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -5900,9 +5900,27 @@ renderAutoNoteHint_(tr);
 var _clr = function(re) { if (!tr.dataset.autoNote) return; tr.dataset.autoNote = tr.dataset.autoNote.split(' · ').filter(function(x) { return !re.test(x); }).join(' · '); renderAutoNoteHint_(tr); };
 var _pi = tr.querySelector('.item-price'), _qi = tr.querySelector('.item-qty');
 qtyCommaize_(_qi);
+priceCommaize_(_pi);
 if (_pi) _pi.addEventListener('input', function() { if ((Number(String(_pi.value).replace(/[^\d]/g, '')) || 0) > 0) _clr(/단가 0원/); });
 if (_qi) _qi.addEventListener('input', function() { if (String(_qi.value).trim() !== '') _clr(/수량 확인/); });
 return tr;
+}
+// 단가 칸: 적는 동안 바로 세 자리 쉼표(38100 → 38,100) · 글자 커서 위치는 그대로 · 휴대폰은 숫자 자판
+function priceCommaize_(inp) {
+  if (!inp || inp.__pc) return; inp.__pc = true;
+  try { inp.setAttribute('inputmode', 'decimal'); } catch (e0) {}
+  inp.addEventListener('focus', function() { if (/^\s*0\s*$/.test(inp.value)) setTimeout(function() { try { inp.select(); } catch (e2) {} }, 0); });   // '0'이면 눌렀을 때 통째로 골라져서 바로 새 단가를 적음
+  inp.addEventListener('input', function() {
+    var v = String(inp.value || ''), pos = (inp.selectionStart == null) ? v.length : inp.selectionStart;
+    var before = v.slice(0, pos).replace(/[^\d.]/g, '').length, neg = /^\s*-/.test(v);
+    var clean = v.replace(/[^\d.]/g, ''), parts = clean.split('.'), ip = (parts.shift() || '').replace(/^0+(?=\d)/, '');
+    var dp = parts.length ? '.' + parts.join('').slice(0, 3) : '';
+    var f = (neg ? '-' : '') + ip.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + dp;
+    if (f === v) return;
+    inp.value = f;
+    var n = 0, i = neg ? 1 : 0; for (; i < f.length && n < before; i++) if (/[\d.]/.test(f[i])) n++;
+    try { inp.setSelectionRange(i, i); } catch (e1) {}
+  });
 }
 // 수량 칸: 화면에는 1,000 단위 쉼표(4,181), 앱이 값을 읽을 때는 쉼표 없는 숫자(4181) → 계산·저장은 예전 그대로
 // 직관(유리섬유복합관·GRP 직관)은 단위 M — 단가표에 EA로 적혀 있어도 M (연결구·곡관·T자관·캡 같은 부속은 그대로)
