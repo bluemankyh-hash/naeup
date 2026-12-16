@@ -289,7 +289,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261216-1619';
+var APP_BUILD = '20261216-1626';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -4731,6 +4731,13 @@ opt.value = b.id;
 opt.innerText = `[${b.company || '상호없음'}] ${b.ceo ? b.ceo + ' 대표' : ''} ${b.bizNo ? `(${b.bizNo})` : ''}`;
 sel.appendChild(opt);
 });
+// 목록을 다시 그려도 지금 서류의 거래처가 골라진 채로 (거래처 칸과 고르기 칸이 서로 다르게 보이지 않게)
+try {
+  var nCo = function(x) { return String(x || '').replace(/\(\s*주\s*\)|㈜|주식회사|[\s()（）]/g, ''); };
+  var curNo = String((document.getElementById('recvBizNo') || {}).innerText || '').replace(/[^0-9]/g, ''), curCo = nCo((document.getElementById('recvCompany') || {}).innerText);
+  var hit = list.find(function(b) { return curNo.length === 10 && String(b.bizNo || '').replace(/[^0-9]/g, '') === curNo; }) || list.find(function(b) { return curCo && nCo(b.company) === curCo; });
+  sel.value = hit ? String(hit.id) : '';
+} catch (eSel) {}
 }
 function filterClientDropdown(keyword) {
 const rawKw = (keyword || '').trim().toLowerCase();
@@ -4777,7 +4784,12 @@ applyQuickBizPartner(res.list[0].id);
 }
 }
 function applyQuickBizPartner(id) {
-if (!id) return;
+if (!id) {   // '-- 거래처를 선택하세요 --'를 고르면 거래처 칸을 비움 (거래처를 다시 고르기 전까지 빈칸)
+  ['recvCompany', 'recvBizNo', 'recvContact', 'recvAddress', 'recvTel', 'recvEmail'].forEach(function(k) { var el = document.getElementById(k); if (el) el.innerText = ''; });
+  try { document.getElementById('recvCompany').dataset.fromContact = ''; } catch (e0) {}
+  showToast('🏢 거래처 칸을 비웠어요');
+  return;
+}
 const b = allBizPartners.find(item => String(item.id) === String(id));
 if (!b) return;
 document.getElementById('recvCompany').innerText = b.company || ''; document.getElementById('recvCompany').dataset.fromContact = '';   // 직접 고른 거래처
@@ -7594,9 +7606,9 @@ function buildHqInvoiceHtml_() {
   var th = 'border:1px solid ' + blue + ';color:' + blue + ';font-weight:700;text-align:center;font-size:10.5px;padding:1px 2px;white-space:nowrap;';
   var td = 'border:1px solid ' + blue + ';font-size:11px;padding:1px 4px;white-space:nowrap;overflow:hidden;';
   var party = function(lbl, a) {
-    return '<td style="' + th + 'width:3%;line-height:1.15;white-space:normal;">' + lbl.split('').join('<br>') + '</td><td style="padding:0;border:1px solid ' + blue + ';width:47%;vertical-align:top;"><table style="width:100%;border-collapse:collapse;table-layout:fixed;"><colgroup><col style="width:19%"><col style="width:39%"><col style="width:10%"><col style="width:32%"></colgroup>' +
+    return '<td style="' + th + 'width:3%;line-height:1.15;white-space:normal;">' + lbl.split('').join('<br>') + '</td><td style="padding:0;border:1px solid ' + blue + ';width:47%;vertical-align:top;"><table style="width:100%;border-collapse:collapse;table-layout:fixed;"><colgroup><col style="width:17%"><col style="width:45%"><col style="width:9%"><col style="width:29%"></colgroup>' +
       '<tr style="height:' + PH + 'px;"><td style="' + th + '">등록번호</td><td colspan="3" style="' + td + 'font-size:15px;font-weight:700;letter-spacing:1px;">' + esc(a.no) + '</td></tr>' +
-      '<tr style="height:' + PH + 'px;"><td style="' + th + '">상호</td><td style="' + td + 'font-size:' + fit(a.name, 11, 11, 7.5) + 'px;">' + esc(a.name) + '</td><td style="' + th + '">성명</td><td style="' + td + 'position:relative;text-align:' + (a.seal ? 'left;padding-left:8px' : 'center') + ';overflow:visible;font-size:' + fit(a.ceo, 8, 11, 7.5) + 'px;">' + esc(a.ceo) + (a.seal || '') + '</td></tr>' +
+      '<tr style="height:' + PH + 'px;"><td style="' + th + '">상호</td><td style="' + td + 'padding:1px 3px;font-size:' + fit(a.name, 10, 11, 7.5) + 'px;">' + esc(a.name) + '</td><td style="' + th + '">성명</td><td style="' + td + 'position:relative;text-align:' + (a.seal ? 'left;padding-left:6px' : 'center') + ';overflow:visible;font-size:' + fit(a.ceo, 7, 11, 7.5) + 'px;">' + esc(a.ceo) + (a.seal || '') + '</td></tr>' +
       '<tr style="height:' + PH + 'px;"><td style="' + th + 'font-size:9.5px;">사업장주소</td><td colspan="3" style="' + td + 'font-size:' + fit(a.addr, 24, 11, 7.5) + 'px;">' + esc(a.addr) + '</td></tr></table></td>';
   };
   var copy = function(list, bottom) {
