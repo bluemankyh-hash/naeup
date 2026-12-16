@@ -289,7 +289,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261216-1614';
+var APP_BUILD = '20261216-1619';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -1322,7 +1322,8 @@ button:active { transform: scale(0.98); }
 .ex-fields label { font-size:11px; font-weight:800; color:#5B21B6; }
 .ex-fields input { width:100%; height:36px; border:1px solid #C4B5FD; border-radius:6px; padding:0 8px; font-weight:700; box-sizing:border-box; }
 .ex-fields .ex-wide { grid-column: 1 / -1; }
-.ex-table { min-width: 620px; }
+.ex-table { min-width: 650px; }
+.ex-table input.ex-qty { padding-left:4px; padding-right:6px; }   /* 수량 칸: 숫자가 잘리지 않게 (칸 넓힘 · 위아래 화살표 없음) */
 .ex-table input { width:100%; box-sizing:border-box; min-width:0; }
 
 /* [문서 대장] 진행 단계 체크 (견적 → 발주 → 제작 → 출고 → 수금) */
@@ -2631,6 +2632,11 @@ style="padding: 6px 8px; border: 1px solid #86efac; border-radius: 4px; font-siz
 </div>
 <div class="sheet-wrapper" id="sheetWrapper">
 <div class="sheet" id="printSheet">
+<!-- 송장: 화면에서도 H송장(거래명세서 납품·송장) 양식 그대로 보기 · 입력 칸은 [✏️ 내용 고치기]로 열고 닫음 -->
+<div id="hqInvPreview" style="display:none;"></div>
+<div id="hqInvEditBar" class="no-print" style="display:none; justify-content:center; margin:10px 0;">
+<button type="button" id="hqInvEditBtn" onclick="hqInvToggleEdit_()" style="height:44px; padding:0 18px; border:1px solid #1F5FD6; color:#1F5FD6; background:#fff; border-radius:10px; font-weight:800; font-size:15px;">✏️ 내용 고치기 (거래처·품목·날짜)</button>
+</div>
 <div id="standardView">
 <div class="doc-title" id="docMainTitle">발&nbsp;&nbsp;주&nbsp;&nbsp;서</div>
 <table class="doc-table">
@@ -5574,6 +5580,50 @@ btnTaxBottom.style.borderColor = '#134E3B';
 btnTaxLabel.innerText = '세금계산서 발행';
 }
 }
+try { hqInvPreviewSync_(type); } catch (eHq) {}
+}
+/* ── 송장 화면 미리보기 (H송장 양식) ── */
+var __hqPrevTimer = null, __hqEditOpen = false, __hqObs = null;
+function hqInvPreviewSync_(type) {
+  type = type || currentDocType;
+  var pv = document.getElementById('hqInvPreview'), bar = document.getElementById('hqInvEditBar'), sv = document.getElementById('standardView');
+  if (!pv || !sv || !bar) return;
+  var on = type === 'INV';
+  pv.style.display = on ? 'block' : 'none';
+  bar.style.display = on ? 'flex' : 'none';
+  sv.style.display = (!on || __hqEditOpen) ? '' : 'none';
+  var eb = document.getElementById('hqInvEditBtn'); if (eb) eb.textContent = __hqEditOpen ? '✔ 고치기 닫기' : '✏️ 내용 고치기 (거래처·품목·날짜)';
+  if (on) {
+    if (!__hqObs && window.MutationObserver) {   // 입력 칸을 고치면 위 송장도 바로 바뀜
+      __hqObs = new MutationObserver(hqInvPreviewQueue_); __hqObs.observe(sv, { subtree: true, childList: true, characterData: true });
+      sv.addEventListener('input', hqInvPreviewQueue_); sv.addEventListener('change', hqInvPreviewQueue_);
+    }
+    hqInvPreviewRender_(); hqInvLoadStamps_();
+  }
+  try { updateSheetScale(); } catch (eSc) {}
+}
+function hqInvToggleEdit_() { __hqEditOpen = !__hqEditOpen; hqInvPreviewSync_('INV'); if (__hqEditOpen) { try { document.getElementById('standardView').scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {} } }
+function hqInvPreviewQueue_() { if (currentDocType !== 'INV') return; clearTimeout(__hqPrevTimer); __hqPrevTimer = setTimeout(hqInvPreviewRender_, 350); }
+function hqInvLoadStamps_() {   // 도장 그림은 서버(Code.gs)에만 있어서 한 번 받아 둠
+  if (window.__hqStamps || window.__hqStampsLoading) return;
+  window.__hqStampsLoading = true;
+  google.script.run.withSuccessHandler(function(r) { window.__hqStampsLoading = false; if (r && r.success) { window.__hqStamps = r; hqInvPreviewRender_(); } })
+    .withFailureHandler(function() { window.__hqStampsLoading = false; }).handleAction({ action: 'getHqInvStamps' });
+}
+function hqInvPreviewRender_() {
+  var pv = document.getElementById('hqInvPreview'); if (!pv || currentDocType !== 'INV') return;
+  var blank = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==', st = window.__hqStamps || {};
+  var fr = pv.querySelector('iframe');
+  if (!fr) {
+    fr = document.createElement('iframe'); fr.title = '송장 미리보기';
+    fr.style.cssText = 'width:100%; border:0; display:block; background:#fff; height:1123px;';
+    fr.addEventListener('load', function() { try { fr.style.height = (fr.contentDocument.documentElement.scrollHeight + 2) + 'px'; updateSheetScale(); } catch (e) {} });
+    pv.appendChild(fr);
+  }
+  var w = pv.clientWidth || 774, pad = Math.max(6, Math.round((w - 698) / 2));   // PDF와 같은 글자 폭(698px)으로
+  var html = buildHqInvoiceHtml_().split('__SPF_SEAL__').join(st.seal || blank).split('__SPF_CHK__').join(st.chk || blank)
+    .replace('</head>', '<style>body{padding:' + pad + 'px ' + pad + 'px 16px;background:#fff;}.pg+.pg{margin-top:30px;border-top:2px dashed #CBD5E1;padding-top:20px;}</style></head>');
+  fr.srcdoc = html;
 }
 function toggleSealStamp() {
 const chk = document.getElementById('sealStampToggle');
@@ -7451,7 +7501,9 @@ docTitle: document.getElementById('docMainTitle').innerText.replace(/\s+/g, ''),
 hqCopy: !!window.docHqCopy,
 // 저장해 둔 문서를 고친 경우: 예전 PDF를 찾아 덮어쓰고, 못 찾으면 이름에 '_수정'
 revision: (function() { try { var r = currentEditingDocId && (window.allDocRecords || []).filter(function(x) { return String(x.id) === String(currentEditingDocId); })[0]; return r ? { date: r.date || '', project: r.project || '', recvCompany: r.recvCompany || '', mainContractor: r.mainContractor || '' } : null; } catch (eRv) { return null; } })(),
-htmlString: (currentDocType === 'INV') ? buildHqInvoiceHtml_() : ('<!DOCTYPE html><html><head><meta charset="UTF-8"><style>' + pdfFixedCss + '</' + 'style></' + 'head><body>' + finalPrintHtml + '</' + 'body></' + 'html>')
+htmlString: (currentDocType === 'INV') ? buildHqInvoiceHtml_() : ('<!DOCTYPE html><html><head><meta charset="UTF-8"><style>' + pdfFixedCss + '</' + 'style></' + 'head><body>' + finalPrintHtml + '</' + 'body></' + 'html>'),
+hqInv: currentDocType === 'INV',   // 송장(H송장 양식) → 스페이스프로 › 송장(H) 폴더에 저장
+invNo: (currentDocType === 'INV') ? (window.__hqInvNo || 1) : ''
 };
 // 쪽 번호: 서버가 만든 PDF를 먼저 받아서 2장 이상이면 각 쪽 아래 가운데에 '1 / 2'를 찍은 뒤 저장
 var savePdfFinal_ = function(payload) { google.script.run
@@ -7521,7 +7573,7 @@ function buildHqInvoiceHtml_() {
   // 명세서번호: 날짜 - 그날 송장 순번
   var d8 = date.replace(/-/g, ''), same = (window.allDocRecords || []).filter(function(r) { return r && r.docType === 'INV' && r.date === date; }).map(function(r) { return String(r.id); }).sort();
   var cur = (typeof currentEditingDocId !== 'undefined' && currentEditingDocId) ? String(currentEditingDocId) : '', ix = cur ? same.indexOf(cur) : -1;
-  var serial = d8 + ' - ' + (ix >= 0 ? ix + 1 : same.length + 1);
+  var invNo = ix >= 0 ? ix + 1 : same.length + 1, serial = d8 + ' - ' + invNo; window.__hqInvNo = invNo;
   var stamp = hqInspectStamp_(date.replace(/-/g, '.'));
   var sup = { no: '611-85-03686', name: '㈜스페이스프로 함양공장', ceo: '최 용 균', addr: '경남 함양군 수동명 산업단지길 76',
     seal: '<img src="__SPF_SEAL__" style="position:absolute;right:4px;top:50%;margin-top:-22px;width:52px;height:44px;" />' };
@@ -11227,7 +11279,7 @@ showToast('🟢 PDF 사업자 [' + suppProf.name + '] 자동 추출 및 로그�
 </div>
 <div style="overflow-x:auto; border:1px solid #DDD6FE; border-radius:8px;">
 <table class="tax-item-table ex-table" style="font-size:12.5px;">
-<thead><tr><th style="width:32px;">No</th><th style="min-width:180px;">품명·규격</th><th style="width:56px;">단위</th><th style="width:60px;">수량</th><th style="width:100px;">단가</th><th style="width:105px;">금액</th><th style="width:36px;"></th></tr></thead>
+<thead><tr><th style="width:32px;">No</th><th style="min-width:180px;">품명·규격</th><th style="width:56px;">단위</th><th style="width:90px;">수량</th><th style="width:100px;">단가</th><th style="width:105px;">금액</th><th style="width:36px;"></th></tr></thead>
 <tbody id="exTbody"></tbody>
 </table>
 </div>
@@ -13394,7 +13446,7 @@ tr.innerHTML =
 '<td style="text-align:center; font-weight:bold;' + rowAll + '">' + (idx + 1) + '</td>' +
 '<td><input type="text" value="' + escapeHtmlAttr_(it.name) + '" style="' + (df.name || df.row ? Y : '') + '" onchange="portalExtractItems[' + idx + '].name=this.value;" /></td>' +
 '<td><input type="text" value="' + escapeHtmlAttr_(it.unit || 'EA') + '" style="text-align:center;' + (df.unit ? Y : '') + '" onchange="portalExtractItems[' + idx + '].unit=this.value;" /></td>' +
-'<td><input type="number" value="' + (qtyBlank ? '' : (Number(it.qty) || 0)) + '" placeholder="확인" style="text-align:right;' + (df.qty || qtyBlank ? Y : '') + '" onchange="portalExtractItems[' + idx + '].qty=this.value===\'\'?\'\':(parseFloat(this.value)||0);portalExtractItems[' + idx + '].amount=0;renderPortalExtractTable();" /></td>' +
+'<td><input type="text" inputmode="decimal" class="ex-qty" value="' + (qtyBlank ? '' : (Number(it.qty) || 0)) + '" placeholder="확인" style="text-align:right;' + (df.qty || qtyBlank ? Y : '') + '" onchange="portalExtractItems[' + idx + '].qty=this.value===\'\'?\'\':(parseFloat(this.value.replace(/,/g,\'\'))||0);portalExtractItems[' + idx + '].amount=0;renderPortalExtractTable();" /></td>' +
 '<td><input type="text" inputmode="numeric" value="' + (Number(it.unitPrice) || 0).toLocaleString() + '" style="text-align:right;' + (df.unitPrice ? Y : '') + '" onchange="portalExtractItems[' + idx + '].unitPrice=parseFloat(this.value.replace(/[^0-9.-]/g,\'\'))||0;portalExtractItems[' + idx + '].amount=0;renderPortalExtractTable();" /></td>' +
 '<td style="text-align:right; font-weight:bold; padding-right:6px;">' + amt.toLocaleString() + '</td>' +
 '<td style="text-align:center;"><button type="button" onclick="portalExtractItems.splice(' + idx + ',1);renderPortalExtractTable();" style="background:#FEE2E2; color:#B91C1C; border:none; border-radius:4px; padding:4px 6px; font-weight:bold; cursor:pointer;">✕</button></td>';
