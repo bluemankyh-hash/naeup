@@ -566,6 +566,7 @@ function calcItems(R) {
     if (!k) return;
     designMap.set(k, {
       위치: pick(r, ['위치']),
+      설계사확정: !!pick(r, ['설계사']) && !/입찰|진행|미정|확인/.test(pick(r, ['설계사'])),
       설계기간: pick(r, ['설계기간(착수~납품)']),
       납품예정일: N.ymd(N.date(pick(r, ['납품예정일']))),
       예상공사금액억: pickAmt(r, ['예상공사금액(원)']),
@@ -622,7 +623,7 @@ function calcItems(R) {
       개찰일 = N.ymd(dl);
     }
     var designInfo = designMap.get(bn) || null;
-    if (!준공예정일 && designInfo && designInfo.납품예정일) 준공예정일 = designInfo.납품예정일;
+    if (!준공예정일 && designInfo && designInfo.설계사확정 && designInfo.납품예정일) 준공예정일 = designInfo.납품예정일;
     var finalAmt = amt != null ? amt : wInfo.amt;
     var noiseReason = end ? '' : excludeReason(o.사업명, o.수요기관);
     // 건설사업관리(감리) 용역은 추진관 확인에서 제외 (2026-12-17 부장님 지시)
@@ -979,9 +980,12 @@ function calcProjects(items, fixes, contacts) {
     if (!건설사업단 && parsedAside.cm && parsedAside.cm.name) 건설사업단 = parsedAside.cm.name;
     var dsList = list.map(function (i) { return i.설계상세; }).filter(Boolean);
     var pickDs = function (k) { for (var d = 0; d < dsList.length; d++) if (dsList[d][k]) return dsList[d][k]; return ''; };
-    var 납품예정일 = (yongDesign && yongDesign.준공예정일) || pickDs('납품예정일') || (list.filter(function (i) { return i.세부종류 === '설계' && i.준공예정일; })[0] || {}).준공예정일 || '';
+    var pickDsOk = function (k) { for (var d = 0; d < dsList.length; d++) if (dsList[d].설계사확정 && dsList[d][k]) return dsList[d][k]; return ''; };
+    // 설계납품은 설계 계약이 된 뒤(설계기간 종료일)에만 — 입찰 중인 용역의 마감일을 '납품'으로 쓰지 않음
+    var 설계계약됨 = !!(yongDesign && yongDesign.단계 === '설계계약');
+    var 납품예정일 = 설계계약됨 ? ((yongDesign.준공예정일) || pickDsOk('납품예정일') || '') : '';
     var 납품남은일 = 납품예정일 && N.date(납품예정일) ? N.days(N.date(납품예정일)) : null;
-    var 설계기간 = pickDs('설계기간') || (yongDesign && (yongDesign.착수일 || yongDesign.준공예정일 || yongDesign.계약기간)
+    var 설계기간 = pickDsOk('설계기간') || (설계계약됨 && yongDesign && (yongDesign.착수일 || yongDesign.준공예정일 || yongDesign.계약기간)
       ? ((yongDesign.착수일 || yongDesign.개찰일 || '?') + ' ~ ' + (yongDesign.준공예정일 || '미기재') + (yongDesign.계약기간 ? ' (' + yongDesign.계약기간 + ')' : '')) : '');
     var 예상공사금액억 = (gong && gong.금액억) || pickDs('예상공사금액억') || null;
     var 자재예상금액억 = (jaList.length ? Math.round(jaList.reduce(function (s, j) { return s + (j.금액억 || 0); }, 0) * 100) / 100 : null) || pickDs('자재예상금액억') || null;
@@ -1182,7 +1186,7 @@ function buildDossier(p) {
     var mkFirmInline = function (info, emptyTxt) {
       if (!info || (!info.업체 && !info.단계)) return N.el('span', 'dosSub', emptyTxt || '확인 전');
       var wrap = N.el('span');
-      var titleTxt = info.업체 || info.단계;
+      var titleTxt = info.업체 || (/입찰|용역$/.test(info.단계 || '') ? '입찰 중' : info.단계);
       if (info.링크 && /^https?:\/\//i.test(info.링크)) wrap.append(N.link(info.링크, titleTxt));
       else wrap.append(N.el('b', null, titleTxt));
       var subParts = [];
