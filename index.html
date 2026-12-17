@@ -289,7 +289,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261216-1701';
+var APP_BUILD = '20261217-0941';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -5736,6 +5736,9 @@ function hqInvPreviewSync_(type) {
   }
   try { updateSheetScale(); } catch (eSc) {}
 }
+function hqInvKey_() {   // 같은 송장인지: 이 화면에서 같은 공사명·같은 날짜
+  return String((document.getElementById('fieldProject') || {}).innerText || '').trim() + '|' + String((document.getElementById('fieldDate') || {}).value || '');
+}
 function hqInvSetProject_(v) {   // 위 칸에 적은 공사명 → 서류의 공사명 칸 (저장·PDF·확인할 것 모두 이 값)
   var fp = document.getElementById('fieldProject'); if (!fp) return;
   fp.innerText = v;
@@ -5760,12 +5763,15 @@ function hqInvPreviewRender_() {
   if (!fr) {
     fr = document.createElement('iframe'); fr.title = '송장 미리보기';
     fr.style.cssText = 'width:100%; border:0; display:block; background:#fff; height:1123px;';
-    fr.addEventListener('load', function() { try { fr.style.height = (fr.contentDocument.documentElement.scrollHeight + 2) + 'px'; updateSheetScale(); } catch (e) {} });
+    fr.addEventListener('load', function() { try { var hh = (fr.contentDocument.documentElement.scrollHeight + 2) + 'px'; if (fr.style.height !== hh) { fr.style.height = hh; updateSheetScale(); } } catch (e) {} });
     pv.appendChild(fr);
   }
   var w = pv.clientWidth || 774, pad = Math.max(6, Math.round((w - 698) / 2));   // PDF와 같은 글자 폭(698px)으로
-  var html = buildHqInvoiceHtml_().split('__SPF_SEAL__').join(st.seal || blank).split('__SPF_CHK__').join(st.chk || blank)
+  var lastNo = (window.__hqInvLast && window.__hqInvLast.key === hqInvKey_()) ? ((String(window.__hqInvLast.fileName).match(/-(\d+)\.pdf$/) || [])[1] || '') : '';
+  var html = buildHqInvoiceHtml_().split('__INVNO__').join(lastNo || '자동').split('__SPF_SEAL__').join(st.seal || blank).split('__SPF_CHK__').join(st.chk || blank)
     .replace('</head>', '<style>body{padding:' + pad + 'px ' + pad + 'px 16px;background:#fff;}.pg+.pg{margin-top:30px;border-top:2px dashed #CBD5E1;padding-top:20px;}</style></head>');
+  if (pv.__lastHtml === html) return;   // 바뀐 게 없으면 그대로 (다시 그리면 화면이 흔들림)
+  pv.__lastHtml = html;
   fr.srcdoc = html;
 }
 function toggleSealStamp() {
@@ -5815,6 +5821,7 @@ sheet.style.marginRight = '0px';
 function openDocWriterNew() {
 currentWorkspaceApp = 'doc';
 try { __activeContract = null; loadContractSites_(false, function() { renderContractSelect_(); contractAutoQueue_(); }); } catch (eCt) {}
+window.__hqInvLast = null;   // 다른 문서를 열면 '방금 만든 송장' 기억을 지움 (다른 송장을 덮어쓰지 않게)
 if (typeof setActiveDockTab === 'function') setActiveDockTab('doc');
 const mainCont = document.getElementById('mainContainer');
 const docSection = document.getElementById('docWriterSection');
@@ -5865,6 +5872,7 @@ console.error("문서 초기화 경고:", err);
 function openDocWriterFromSaved(docId) {
 currentWorkspaceApp = 'doc';
 try { __activeContract = null; loadContractSites_(false, function() { renderContractSelect_(); contractAutoQueue_(); }); } catch (eCt) {}
+window.__hqInvLast = null;   // 다른 문서를 열면 '방금 만든 송장' 기억을 지움 (다른 송장을 덮어쓰지 않게)
 if (typeof setActiveDockTab === 'function') setActiveDockTab('doc');
 const modal = document.getElementById('docHistoryModal');
 if (modal) modal.style.display = 'none';
@@ -6410,7 +6418,7 @@ inp.__mirror = m;
 inp.classList.add('has-mirror');
 }
 var v = inp.__qtyComma ? qtyFmt_(inp.value) : inp.value;   // 수량은 1,000 단위 쉼표로 보이게
-m.textContent = v || inp.placeholder || '';
+var mTxt = v || inp.placeholder || ''; if (m.textContent !== mTxt) m.textContent = mTxt;   // 같은 글자면 건드리지 않음 (송장 미리보기가 1.5초마다 다시 그려져 화면이 움직이던 원인)
 m.classList.toggle('is-ph', !v);
 var cs = getComputedStyle(inp);
 m.style.justifyContent = cs.textAlign === 'right' || cs.textAlign === 'end' ? 'flex-end' : (cs.textAlign === 'center' ? 'center' : 'flex-start');
@@ -7294,7 +7302,10 @@ function reuseSameDocId_() {
     var hit = (window.allDocRecords || []).filter(function(r) {
       return r && String(r.docType) === String(t) && String(r.date || '') === String(d) && n(r.project) === pj && (!co || !n(r.recvCompany) || n(r.recvCompany) === co || n(r.recvCompany).indexOf(co) >= 0 || co.indexOf(n(r.recvCompany)) >= 0);
     })[0];
-    if (hit) { currentEditingDocId = hit.id; showToast('♻️ 같은 서류가 있어서 새로 만들지 않고 그 서류를 고쳐 저장해요'); }
+    if (hit && t !== 'INV') {   // 송장은 출고마다 따로라서 절대 합치지 않음 · 나머지는 내가 고르게
+      var lbl = { EST: '견적서', TAX: '거래명세서', PO: '발주서' }[t] || '서류';
+      if (confirm('같은 날짜·공사명·거래처의 ' + lbl + '가 이미 있어요.\n[' + (hit.project || '') + '] ' + (hit.date || '') + '\n\n확인 = 그 서류를 고쳐서 저장\n취소 = 새 서류로 따로 저장')) { currentEditingDocId = hit.id; showToast('♻️ 있던 ' + lbl + '를 고쳐 저장해요'); }
+    }
   } catch (e) {}
 }
 function saveCurrentDocument(isSilent = false) {
@@ -7666,7 +7677,7 @@ hqCopy: !!window.docHqCopy,
 revision: (function() { try { var r = currentEditingDocId && (window.allDocRecords || []).filter(function(x) { return String(x.id) === String(currentEditingDocId); })[0]; return r ? { date: r.date || '', project: r.project || '', recvCompany: r.recvCompany || '', mainContractor: r.mainContractor || '' } : null; } catch (eRv) { return null; } })(),
 htmlString: (currentDocType === 'INV') ? buildHqInvoiceHtml_() : ('<!DOCTYPE html><html><head><meta charset="UTF-8"><style>' + pdfFixedCss + '</' + 'style></' + 'head><body>' + finalPrintHtml + '</' + 'body></' + 'html>'),
 hqInv: currentDocType === 'INV',   // 송장(H송장 양식) → 스페이스프로 › 송장(H) 폴더에 저장
-invNo: (currentDocType === 'INV') ? (window.__hqInvNo || 1) : ''
+invReuse: (currentDocType === 'INV' && window.__hqInvLast && window.__hqInvLast.key === hqInvKey_()) ? window.__hqInvLast.fileName : ''   // 이 화면에서 방금 만든 송장을 다시 만들 때만 같은 파일
 };
 // 쪽 번호: 서버가 만든 PDF를 먼저 받아서 2장 이상이면 각 쪽 아래 가운데에 '1 / 2'를 찍은 뒤 저장
 var savePdfFinal_ = function(payload) { google.script.run
@@ -7674,6 +7685,7 @@ var savePdfFinal_ = function(payload) { google.script.run
 if (overlay) overlay.style.display = 'none';
 if (res && res.success && res.pdfUrl) {
 lastGeneratedPdfUrl = res.pdfUrl;
+if (payload.hqInv && res.fileName) { window.__hqInvLast = { key: hqInvKey_(), fileName: res.fileName }; try { hqInvPreviewRender_(); } catch (eHr) {} }
 window.lastPdfMeta = { project: (document.getElementById('fieldProject').innerText || '').trim(), hq: !!window.docHqCopy, name: res.fileName || '', revised: !!(res.revised || payload.revision) };
 localStorage.setItem('last_saved_pdf_url', res.pdfUrl);
 const targetFolderLabel = res.folderName || ('영업문서_' + (res.docCategory || 'PDF'));
@@ -7695,7 +7707,7 @@ if (r0 && r0.success && r0.pdfUrl) { savePdfFinal_ = null; lastGeneratedPdfUrl =
   window.lastPdfMeta = { project: (document.getElementById('fieldProject').innerText || '').trim(), hq: !!window.docHqCopy, name: r0.fileName || '', revised: false };
   if (window.__pdfThenMail) { window.__pdfThenMail = false; setTimeout(sendClientEmail, 300); return; } showToast('☁️ PDF가 저장되었습니다.'); openGeneratedPdf(); return; }   // 예전 서버(쪽 번호 기능 전)
 if (!r0 || !r0.success || !r0.pdfBase64) { if (overlay) overlay.style.display = 'none'; showCustomAlert((r0 && (r0.message || r0.error)) || 'PDF 생성을 완료하지 못했습니다.', '구글 PDF 저장 안내'); return; }
-var sendBack = function(b64) { var p2 = Object.assign({}, p); delete p2.htmlString; delete p2.returnBytes; p2.pdfBase64 = b64; savePdfFinal_(p2); };
+var sendBack = function(b64) { var p2 = Object.assign({}, p); delete p2.htmlString; delete p2.returnBytes; p2.pdfBase64 = b64; if (r0.invFileName) p2.invFileName = r0.invFileName; savePdfFinal_(p2); };
 addPdfPageNumbers_(r0.pdfBase64).then(sendBack).catch(function() { sendBack(r0.pdfBase64); });   // 쪽 번호를 못 찍어도 저장은 그대로
 })
 .withFailureHandler(function(err) { if (overlay) overlay.style.display = 'none'; showCustomAlert("서버 통신 오류: " + err.message, "오류 안내"); })
@@ -7734,9 +7746,8 @@ function buildHqInvoiceHtml_() {
     return { name: nameEl ? nameEl.value.trim() : '', unit: ins[1] ? ins[1].value.trim() : '', qty: qEl ? qEl.value : '', note: nEl ? splitAutoNote_(nEl.value).user : '' };
   }).filter(function(it) { return it.name; });
   // 명세서번호: 날짜 - 그날 송장 순번
-  var d8 = date.replace(/-/g, ''), same = (window.allDocRecords || []).filter(function(r) { return r && r.docType === 'INV' && r.date === date; }).map(function(r) { return String(r.id); }).sort();
-  var cur = (typeof currentEditingDocId !== 'undefined' && currentEditingDocId) ? String(currentEditingDocId) : '', ix = cur ? same.indexOf(cur) : -1;
-  var invNo = ix >= 0 ? ix + 1 : same.length + 1, serial = d8 + ' - ' + invNo; window.__hqInvNo = invNo;
+  // 명세서번호: 날짜 - 번호. 번호는 PDF를 저장할 때 서버가 드라이브 송장(H) 폴더를 보고 정함(같은 현장·날짜 송장이 있으면 다음 번호)
+  var d8 = date.replace(/-/g, ''), serial = d8 + ' - __INVNO__';
   var stamp = hqInspectStamp_(date.replace(/-/g, '.'));
   var sup = { no: '611-85-03686', name: '㈜스페이스프로 함양공장', fixFs: 9.5, ceo: '최 용 균', addr: '경남 함양군 수동명 산업단지길 76',
     seal: '<img src="__SPF_SEAL__" style="position:absolute;right:4px;top:50%;margin-top:-22px;width:52px;height:44px;" />' };
