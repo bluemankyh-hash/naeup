@@ -529,6 +529,12 @@ function excludeReason(title, org) {
   }
   return '';
 }
+// v2.19: 관급자재는 관·맨홀·추진관 자재만 남김 (방문건강관리 의료물품·모래·석분·슬래그·강관파일 등 제외, 2026-12-21 부장님 지시)
+function isPipeMaterial(title) {
+  var t = String(title || '');
+  if (/방문\s*건강|건강\s*관리|의료|영양제|파스|디바이스|실험|시뮬레이터|PET\s*병|필터|여지|후두경|해수파이프|추락\s*방지|보조물|보조기층|석분|슬래그|모래|자갈|레미콘|아스콘|계장|제어\s*장치|파일|말뚝|거더|일반\s*구조용|스마트팜|코팅지|지수판|입간판|줄자|저온\s*저장/i.test(t)) return false;
+  return /맨홀|추진관(?!련)|흄관|주철관|덕타일|피복\s*강관|(?<!건)강관|PE\s*(다중벽|이중벽)?관|PVC\s*(이중벽|하수)?관|PFP|GRP|유리섬유\s*(복합|강화)|원심력|레진|다중벽관|이중벽관|하수관|상수관|상수도관|수도관|오수관|이음관|이음재|관이음/i.test(t);
+}
 function isLikelyJacking(title, amtEok, asideText, inBigTabs) {
   var t = String(title || '');
   var a = String(asideText || '');
@@ -645,6 +651,7 @@ function calcItems(R) {
     if (!준공예정일 && designInfo && designInfo.설계사확정 && designInfo.납품예정일) 준공예정일 = designInfo.납품예정일;
     var finalAmt = amt != null ? amt : wInfo.amt;
     var noiseReason = end ? '' : excludeReason(o.사업명, o.수요기관);
+    if (!noiseReason && !end && o.종류 === '자재' && !isPipeMaterial(o.사업명)) noiseReason = '관로·맨홀 자재 아님';
     // 건설사업관리(감리) 용역은 추진관 확인에서 제외 (2026-12-17 부장님 지시)
     var isChu = (noiseReason || (o.종류 === '용역' && isCMService(o.사업명))) ? false : isLikelyJacking(o.사업명, finalAmt, asideInfo ? asideInfo.text : '', chuSet.has(bn));
     if (noiseReason) { isEnv = false; isUrban = false; }
@@ -734,7 +741,7 @@ function calcItems(R) {
       수요기관: s.indexOf('^') >= 0 ? (s.replace(/^\[|\]$/g, '').split('^')[2] || '').trim() : s,
       종류: '자재',
       마감: pick(r, ['계약/개찰일', '공고/개찰일시']),
-      금액억: pickAmt(r, ['계약금액', '계약·낙찰금액(억원)', '추정가격']),
+      금액억: pickAmt(r, ['계약·낙찰금액(억원)', '계약금액', '추정가격']),
       링크: pick(r, ['원문링크', '상세링크']),
       낙찰: /낙찰|계약/.test(pick(r, ['상태', '진행상태'])),
       업체: v1 || v2
@@ -893,7 +900,9 @@ function calcProjects(items, fixes, contacts) {
       .replace(/\((재공고|취소공고|긴급|총괄분?|전체분[^)]*|[\d,]+차[\d,]*회?분?|토목[^)]*|기계[^)]*|건축[^)]*|소방|전기|통신|CM|PQ[^)]*|가격입찰[^)]*)\)/g, '')
       .replace(/[-·]\s*(GRP|PE|PVC|PFP|유리섬유|추진관|맨홀|이중벽관|다중벽관)[^\s]*/gi, '')
       .replace(/감독\s*권한\s*대행\s*(등\s*)?(통합\s*)?건설\s*사업\s*관리\s*용역|(시공\s*단계\s*)?(통합\s*)?건설\s*사업\s*관리\s*용역|건설\s*사업단\s*용역|(기본\s*및\s*)?실시\s*설계\s*용역|기본\s*설계\s*용역|책임\s*감리\s*용역|통합\s*감리\s*용역|감리\s*용역|설계\s*용역|실시\s*설계|기본\s*설계|용역|관급자재|제조\s*구매|구매|구입|입찰\s*공고|공사|사업/g, '')
-      .replace(/[\s·,.\-()~\[\]'"]/g, '');
+      // v2.19: 'PQ 후 가격입찰'·'기본 및'·'제조'·'(사업소)'·'토목·기계'·'(n공구)'·'총괄분' 글자 때문에 같은 사업이 갈라지던 문제 보완
+      .replace(/기본\s*및|제조|\d+\s*(공구|구역)|공구|P\.?\s*Q\s*후\s*가격\s*입찰|가격\s*입찰\s*후\s*P\.?\s*Q|가격\s*입찰|사업소|토목|기계|총괄분?|전체분/gi, '')
+      .replace(/[\s·,.\-()~\[\]'"_\/]/g, '');
   };
   var STAGE_RANK = { 사전규격: 1, 설계용역: 2, 설계계약: 3, 건설사업단입찰: 4, 건설사업단계약: 5, 시공입찰: 6, 시공계약: 7, 자재입찰: 8, 자재계약: 9, 대금청구: 10 };
   var rankOf = function (i) { return STAGE_RANK[i.단계] || 1; };
