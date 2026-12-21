@@ -367,7 +367,8 @@ var TABS = {
   sangsu: '상수_입찰공고!A1:Z', hasu: '하수_입찰공고!A1:Z', big50: '추진관_예상공사_50억이상!A1:Z', big10: '추진관_예상용역_10억이상!A1:Z',
   prespec: '사전규격!A1:Z', bidres: '개찰결과!A1:Z', envcorp: '환경공단_도시침수!A1:Z', material: '관급자재_계약!A1:Z',
   ended: '사업종료!A1:K', fixes: '분류수정!A1:F', contacts: '업체연락처!A1:J', progress: '사업별_진행현황!A1:Z', aside: '어사이드_확인목록!A1:P',
-  design: '설계용역_상세현황!A1:R'
+  design: '설계용역_상세현황!A1:R',
+  kwBid: '수자원공사_입찰공고!A1:Z', kwRes: '수자원공사_입찰결과!A1:Z', kwPre: '수자원공사_사전규격!A1:Z' // v2.27
 };
 function toRows(values) {
   var v = Array.isArray(values) ? values : [];
@@ -480,6 +481,8 @@ N.link = function (url, text, cls) {
 };
 
 /* ===== 계산 1: 공고 하나 = 한 줄 (전국 2억+/10억+ · 구/신 열 통합 · 어사이드 연동) ===== */
+var KW_PIPE_RX = /관로|관망|상수관|하수관|오수관|우수관|노후관|도수관|송수관|배수관로|급수관|관\s*(부설|매설|교체|개량|이설|정비|복선화)|추진|맨홀|하수도|상수도|광역상수|공업용수|용수공급|물\s*공급|맑은물|비상공급|연결관|분기관|복선화|GRP|흄관|강관/;
+var KW_NOT_RX = /폐기물|처리용역|폐합성|폐콘|유지관리|수도미터|유량계실|전기방식|water-NET|GIS|D\/?B\s*구축|누수탐사|안전감시|무인경비|기술지도|비파괴|문화재|안전진단|안전점검|성능평가|교정|검침|IoT|수질모니터링|지하안전|지하공동|유지보수|유지관리시스템|마스터플랜|투자방안|태국|골재|잡석|센서|S\/W|수배전반|사다리|태양광|유량감시|전기감리|전기시설|전기공사|통신공사|정보통신|소방|조명|CCTV|Security|보안|도색|계측기|측정기|건축|증축|리모델링|문비|수문|교량|도로포장|아스콘|조경|청소|위탁|이러닝|교육|홍보|연구|전산|시스템\s*(구축|개선)/i;
 function baseNo(s) {
   var t = String(s == null ? '' : s).trim();
   return t ? t.split('-')[0].trim() : '';
@@ -581,6 +584,14 @@ function calcItems(R) {
     var w = cleanWinner(pick(r, ['낙찰업체', '계약업체', '계약·낙찰업체']));
     if (!resMap.has(k) || (w.name && !cleanWinner(pick(resMap.get(k), ['낙찰업체', '계약업체'])).name)) resMap.set(k, r);
   });
+  // v2.27 수자원공사 전자조달 입찰결과 → 낙찰업체·낙찰금액
+  var kwD = function (v) { var m = String(v || '').match(/^(\d{4})(\d{2})(\d{2})(\d{2})?(\d{2})?/); return m ? m[1] + '-' + m[2] + '-' + m[3] + (m[4] ? ' ' + m[4] + ':' + (m[5] || '00') : '') : ''; };
+  (R.kwRes || []).forEach(function (r) {
+    var k = baseNo(pick(r, ['tndrPbanno'])), w = pick(r, ['entrpsNm']);
+    if (!k || !w) return;
+    if (!resMap.has(k) || !cleanWinner(pick(resMap.get(k), ['낙찰업체', '계약업체'])).name)
+      resMap.set(k, { 낙찰업체: w, 낙찰금액: pick(r, ['scsbidAmt']), 개찰일: kwD(pick(r, ['cardPrcsDt']) || pick(r, ['tndrPblancDe'])) });
+  });
   // 계약 줄(용역계약·공사계약)의 착수일·준공예정일·계약기간을 공고번호별로 모음 (개찰 줄과 따로 있어도 연결)
   var ctMap = new Map();
   (R.bidres || []).forEach(function (r) {
@@ -677,6 +688,9 @@ function calcItems(R) {
     var finalAmt = amt != null ? amt : wInfo.amt;
     var noiseReason = end ? '' : excludeReason(o.사업명, o.수요기관);
     if (!end && cancelSet.has(bn)) noiseReason = '취소공고';
+    // v2.27 수자원공사: 전기·통신·건축·설비 공사가 많아서 관로·상하수도 사업만 남김
+    if (!noiseReason && !end && isKw && !KW_PIPE_RX.test(o.사업명 || '')) noiseReason = '수자원공사 관로 무관';
+    if (!noiseReason && !end && isKw && KW_NOT_RX.test(o.사업명 || '')) noiseReason = '수자원공사 관로 무관';
     if (!noiseReason && !end && o.종류 === '자재' && !isPipeMaterial(o.사업명)) noiseReason = '관로·맨홀 자재 아님';
     // 건설사업관리(감리) 용역은 추진관 확인에서 제외 (2026-12-17 부장님 지시)
     var isChu = (noiseReason || (o.종류 === '용역' && isCMService(o.사업명))) ? false : isLikelyJacking(o.사업명, finalAmt, asideInfo ? asideInfo.text : '', chuSet.has(bn));
@@ -688,7 +702,7 @@ function calcItems(R) {
 
     // 전국 표시 규칙: 엉뚱한 공고 자동 제외 + 부울경 전수 + 환경공단 전수 + 도시·개발공사 전수 + 추진관 전수 + 전국 용역 2억+ + 전국 공사 10억+ + 사전규격/자재
     var 제외사유 = noiseReason;
-    if (!제외사유 && !home && !isEnv && !isUrban && !isChu && o.종류 !== '자재' && !o.사전규격 && !end) {
+    if (!제외사유 && !home && !isEnv && !isKw && !isKrc && !isUrban && !isChu && o.종류 !== '자재' && !o.사전규격 && !end) {
       if (o.종류 === '용역' && (finalAmt == null || finalAmt < 2)) 제외사유 = '타지역 소액·금액미상 용역(2억 미만)';
       else if (o.종류 === '공사' && (finalAmt == null || finalAmt < 10)) 제외사유 = '타지역 소액·금액미상 공사(10억 미만)';
     }
@@ -760,6 +774,34 @@ function calcItems(R) {
       마감: N.date(mCand) ? mCand : pick(r, ['공고/개찰일시', '공고일']),
       금액억: pickAmt(r, ['추정가격', '추정·낙찰금액(억원)', '배정예산']),
       링크: pick(r, ['원문링크', '상세링크', '상세/규격링크'])
+    });
+  });
+  // v2.27 수자원공사 전자조달 (입찰공고 → 사전규격 → 입찰결과만 있는 건)
+  var KW_URL = 'https://ebid.kwater.or.kr';
+  var kwKind = function (v) { return /내자|외자|물품/.test(v || '') ? '자재' : kindOf(v); };
+  var kwOrg = function (d) { return '한국수자원공사' + (d ? ' ' + d : ''); };
+  var kwAmt = function (v) { var n = +String(v || '').replace(/[^\d]/g, ''); return n > 0 ? Math.round(n / 1e6) / 100 : null; };
+  (R.kwBid || []).forEach(function (r) {
+    var en = pick(r, ['tndrPblancEnddt']);
+    add(pick(r, ['tndrPbanno']), {
+      사업명: pick(r, ['tndrPblancNm']), 수요기관: kwOrg(pick(r, ['cntrctDeptNm'])), 공고기관: '한국수자원공사',
+      종류: kwKind(pick(r, ['cntrctDivNm', '구분'])) || '공사',
+      마감: kwD(en) || kwD(pick(r, ['tndrPblancDe'])), 금액억: kwAmt(pick(r, ['tndrPlnprc'])), 링크: KW_URL
+    });
+  });
+  (R.kwPre || []).forEach(function (r) {
+    add(pick(r, ['키']).replace(/^[^|]*\|/, 'KWP_').replace(/-/g, '_'), {
+      사업명: pick(r, ['tndrKndnm', 'bsnsNm', 'prdctClsfcNoNm']), 수요기관: kwOrg(pick(r, ['dept', 'cntrctDeptNm'])), 공고기관: '한국수자원공사',
+      사전규격: true, 종류: kwKind(pick(r, ['cntrctDivNm', '구분'])) || '용역',
+      마감: kwD(pick(r, ['othbcClosDe'])), 금액억: kwAmt(pick(r, ['ordgAmt'])), 링크: KW_URL
+    });
+  });
+  (R.kwRes || []).forEach(function (r) {
+    var w = pick(r, ['entrpsNm']);
+    add(pick(r, ['tndrPbanno']), {
+      사업명: pick(r, ['tndrPblancNm']), 수요기관: kwOrg(pick(r, ['dept'])), 공고기관: '한국수자원공사',
+      종류: kwKind(pick(r, ['cntrctDivNm', '구분'])) || '공사', 낙찰: !!w, 업체: w,
+      마감: kwD(pick(r, ['cardPrcsDt'])) || kwD(pick(r, ['tndrPblancDe'])), 금액억: kwAmt(pick(r, ['scsbidAmt'])), 링크: KW_URL
     });
   });
   (R.big50 || []).forEach(function (r) { add(no(r), bidRow(r, { 종류: '공사' })); });
