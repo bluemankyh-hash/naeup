@@ -743,7 +743,7 @@ function calcItems(R) {
       마감: pick(r, ['계약/개찰일', '공고/개찰일시']),
       금액억: pickAmt(r, ['계약·낙찰금액(억원)', '계약금액', '추정가격']),
       링크: pick(r, ['원문링크', '상세링크']),
-      낙찰: /낙찰|계약/.test(pick(r, ['상태', '진행상태'])),
+      낙찰: /낙찰|계약/.test(pick(r, ['상태', '진행상태'])) || !!(v1 || v2), // v2.21: '개찰완료'라도 낙찰업체가 있으면 자재계약
       업체: v1 || v2
     });
   });
@@ -915,13 +915,14 @@ function calcProjects(items, fixes, contacts) {
   var rankOf = function (i) { return STAGE_RANK[i.단계] || 1; };
   var stageOf = function (r) { return N.STAGES[Math.max(0, Math.min(N.STAGES.length - 1, (r || 1) - 1))]; };
   var PRI = ['환경공단', '도시·개발공사', '하수', '상수', '상수·하수'];
-  var fixRow = new Map(), ourRow = new Map(), chuRow = new Map();
+  var fixRow = new Map(), ourRow = new Map(), chuRow = new Map(), conRow = new Map();
   (fixes || []).forEach(function (r, k) {
     var bn = baseNo(r['공고번호']), t = String(r['처리'] || '').trim();
     if (!bn) return;
     if (t === '삭제' || t === '옮기기' || t === '원래대로') fixRow.set(bn, { k: k, r: r });
     if (t === '당사계약' || t === '당사취소') ourRow.set(bn, { k: k, t: t });
     if (t === '추진관지정' || t === '추진관해제') chuRow.set(bn, { k: k, t: t });
+    if (t === '시공사수정') conRow.set(bn, { k: k, v: String(r['바꿀분야'] || '').trim() }); // v2.21: 부장님이 직접 고친 시공사
   });
 
   var nmReg = new Map();
@@ -1013,6 +1014,8 @@ function calcProjects(items, fixes, contacts) {
     var 설계사 = yongDesign ? yongDesign.업체 : '';
     var 건설사업단 = yongCM ? yongCM.업체 : '';
     var 시공사 = gong ? gong.업체 : '';
+    var conFix = null; list.forEach(function (i) { var f = conRow.get(i.기본번호); if (f && (!conFix || f.k > conFix.k)) conFix = f; });
+    if (conFix) 시공사 = conFix.v;
     var 자재업체 = jaWin ? jaWin.업체 : '';
     var endItem = list.filter(function (i) { return i.단계 === '대금청구'; })[0];
     var 종료사유 = endItem ? (endItem.비고 || '') : '';
@@ -1090,6 +1093,7 @@ function calcProjects(items, fixes, contacts) {
     // 시공사는 시공(공사) 계약에서 확인된 업체만 표시 — 어사이드 '개찰1순위'는 용역 낙찰자일 수 있어 시공사로 쓰지 않음
     var flowConst = stepInfo(gong);
     if (flowConst && flowConst.단계 !== '시공계약') flowConst.업체 = '';
+    if (conFix) { if (!flowConst) flowConst = { 단계: '시공계약', 업체: '', 연락처: null }; flowConst.업체 = conFix.v; flowConst.연락처 = contactOf(conFix.v); }
 
     out.push({
       사업키: key, 대표공고번호: top.공고번호, 기본번호: top.기본번호, 사업명: (gong || yongCM || yongDesign || top).사업명, 수요기관: top.수요기관,
@@ -1442,6 +1446,12 @@ function actions(p) {
     ['하수', '상수', '환경공단', '도시·개발공사'].forEach(function (v) { mv.append(new Option(v, v)); });
     mv.value = ['하수', '상수', '환경공단', '도시·개발공사'].indexOf(p.분야) >= 0 ? p.분야 : '하수';
     box.append(mv, twoTap('옮기기', function () { write(box, [fixRowOf(p, '옮기기', mv.value)]); }), twoTap('삭제', function () { write(box, [fixRowOf(p, '삭제')]); }));
+    var con = N.el('input', 'rtxt'); con.type = 'text'; con.placeholder = '시공사'; con.value = p.시공사 || '';
+    var conRowEl = N.el('div', 'act'); conRowEl.append(con, twoTap('시공사 고치기', function () {
+      var v = con.value.trim(); if (!v) { box.querySelector('.msg').textContent = '시공사 이름을 적어 주세요'; return; }
+      write(box, [fixRowOf(p, '시공사수정', v)]);
+    }));
+    box.append(conRowEl);
     var reasons = N.el('div', 'reasons'), picked = '';
     var txt = N.el('input', 'rtxt'); txt.type = 'text'; txt.placeholder = '종료 사유'; txt.hidden = true;
     ['대금청구(공사종료)', '당사 수주', '타사 수주', '당사제품 설계 미반영', '타 관종(PC맨홀·주철관 등)', '비관로·소규모 공사', '사업 취소·보류', '직접 입력'].forEach(function (v) {
