@@ -882,6 +882,7 @@ function parseResearchText(raw) {
   return res;
 }
 /* ===== 계산 2: 같은 사업 묶기 · 10단계 풀 파이프라인(사전규격→대금청구·종료) ===== */
+var WATER_RX = /상수|하수|수도(?!권)|관로|관거|관망|오수|우\s*오수|우수\s*(관|저류|받이|박스|토구|펌프|배제|유출|시설|분리|맨홀|배수)|배수|급수|송수(?!신)|도수관|정수|취수|맨홀|침수|저류|차집|처리장|처리시설|처리구역|분구|추진관|추진공|비굴착|가압장|배수지|양수장|물재이용|용수|빗물|물순환|관\s*(교체|개량|정비|부설|매설|이설)|GRP|PFP|PE\s*관|PVC|흄관|이음관|유리섬유|강관|피복/i;
 function calcProjects(items, fixes, contacts) {
   var cname = function (s) { return String(s || '').split('^')[0].replace(/주식회사|유한회사|합자회사|\((주|유|합)\)|㈜|\s/g, ''); };
   var book = new Map();
@@ -893,6 +894,12 @@ function calcProjects(items, fixes, contacts) {
   var contactOf = function (name) { return name ? book.get(cname(name)) || null : null; };
   var norm = function (s) {
     return String(s || '')
+      // v2.20: 공고 꼬리말(PQ·가격입찰·지명경쟁·긴급·사전규격 공개·전자입찰 공고·평가서 제출 안내·전화번호) 정리 → 같은 사업이 단계마다 갈라지지 않게
+      .replace(/[［〔【]/g, '[').replace(/[］〕】]/g, ']').replace(/[（]/g, '(').replace(/[）]/g, ')').replace(/[「」『』《》<>]/g, ' ')
+      .replace(/[\[(][^\[\]()]*(P\.?\s*Q|가격|입찰|긴급|지명|경쟁|공고|평가|수정|새로|사전\s*규격|수의|협상|적격|전자|\d{2,4}-\d{3,4}-\d{4})[^\[\]()]*[\])]/gi, ' ')
+      .replace(/[\[(][^\[\]()]*(P\.?\s*Q|가격|입찰|긴급|지명|경쟁|공고|평가|수정|새로|사전\s*규격|수의|협상|적격|전자|\d{2,4}-\d{3,4}-\d{4})[^\[\]()]*[\])]/gi, ' ')
+      .replace(/사업\s*수행\s*능력\s*평가서?\s*(\(?\s*P\.?\s*Q\s*\)?)?\s*(제출)?\s*(안내)?\s*(공고)?\s*-?|사업\s*집행\s*계획\s*(및)?|전자\s*입찰\s*(공고)?|가격\s*입찰\s*공고|입찰\s*공고|지명\s*경쟁\s*(입찰)?|사전\s*규격\s*(공개)?|P\.?\s*Q\s*(후)?|새로\s*공고|긴급|외\s*\d+\s*건/gi, ' ')
+      .replace(/감독\s*권한\s*대행\s*(등)?|(시공\s*단계\s*)?(통합\s*)?건설\s*사업\s*관리(?!\s*용역)/g, ' ')
       .replace(/용역사업\s*집행계획\s*(및\s*사업수행능력평가서\s*제출\s*안내\s*공고)?/g, '')
       .replace(/\[?\s*사업수행능력평가서\s*제출\s*안내\s*(공고)?\s*\]?/g, '')
       .replace(/\[(긴급|재공고|취소공고|타절[^\]]*|변경[^\]]*|장기계속[^\]]*|계속비[^\]]*|종합평가[^\]]*)\]/g, '')
@@ -900,7 +907,7 @@ function calcProjects(items, fixes, contacts) {
       .replace(/\((재공고|취소공고|긴급|총괄분?|전체분[^)]*|[\d,]+차[\d,]*회?분?|토목[^)]*|기계[^)]*|건축[^)]*|소방|전기|통신|CM|PQ[^)]*|가격입찰[^)]*)\)/g, '')
       .replace(/[-·]\s*(GRP|PE|PVC|PFP|유리섬유|추진관|맨홀|이중벽관|다중벽관)[^\s]*/gi, '')
       .replace(/감독\s*권한\s*대행\s*(등\s*)?(통합\s*)?건설\s*사업\s*관리\s*용역|(시공\s*단계\s*)?(통합\s*)?건설\s*사업\s*관리\s*용역|건설\s*사업단\s*용역|(기본\s*및\s*)?실시\s*설계\s*용역|기본\s*설계\s*용역|책임\s*감리\s*용역|통합\s*감리\s*용역|감리\s*용역|설계\s*용역|실시\s*설계|기본\s*설계|용역|관급자재|제조\s*구매|구매|구입|입찰\s*공고|공사|사업/g, '')
-      // v2.19: 'PQ 후 가격입찰'·'기본 및'·'제조'·'(사업소)'·'토목·기계'·'(n공구)'·'총괄분' 글자 때문에 같은 사업이 갈라지던 문제 보완
+      // v2.19(v2.20 보완): 'PQ 후 가격입찰'·'기본 및'·'제조'·'(사업소)'·'토목·기계'·'(n공구)'·'총괄분' 글자 때문에 같은 사업이 갈라지던 문제 보완
       .replace(/기본\s*및|제조|\d+\s*(공구|구역)|공구|P\.?\s*Q\s*후\s*가격\s*입찰|가격\s*입찰\s*후\s*P\.?\s*Q|가격\s*입찰|사업소|토목|기계|총괄분?|전체분/gi, '')
       .replace(/[\s·,.\-()~\[\]'"_\/]/g, '');
   };
@@ -930,6 +937,38 @@ function calcProjects(items, fixes, contacts) {
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(i);
   });
+  // v2.20: 이름이 다른 사업 이름에 통째로 들어 있으면(같은 지역, 들어갈 곳이 딱 한 곳일 때만) 한 사업으로 합침
+  //        예) '옥천군 청성 등 4개소 농어촌마을하수도 기본 및 실시설계' → '… 설치사업 기본 및 실시설계(1차분)'
+  (function () {
+    var keys = Array.from(groups.keys()).filter(function (k) { return k.indexOf('NO|') !== 0; });
+    var byReg = new Map();
+    keys.forEach(function (k) { var r = k.split('|')[0]; if (!byReg.has(r)) byReg.set(r, []); byReg.get(r).push(k); });
+    var orgsOf = function (k) { var o = new Set(); groups.get(k).forEach(function (i) { if (i.수요기관) o.add(String(i.수요기관).replace(/\s/g, '')); }); return o; };
+    var moves = [];
+    byReg.forEach(function (ks) {
+      ks.forEach(function (a) {
+        var na = a.slice(a.indexOf('|') + 1);
+        if (na.length < 8) return;
+        var oa = orgsOf(a);
+        var hits = ks.filter(function (b) {
+          if (b === a) return false;
+          var nb = b.slice(b.indexOf('|') + 1);
+          if (nb.length <= na.length || nb.indexOf(na) < 0) return false;
+          if (na.length >= 12) return true;
+          var ob = orgsOf(b), same = false; oa.forEach(function (o) { if (ob.has(o)) same = true; });
+          return same;
+        });
+        if (hits.length === 1) moves.push([a, hits[0]]);
+      });
+    });
+    var target = function (k) { var seen = 0; while (seen++ < 20) { var m = moves.filter(function (x) { return x[0] === k; })[0]; if (!m) break; k = m[1]; } return k; };
+    moves.forEach(function (m) {
+      var to = target(m[1]);
+      if (to === m[0] || !groups.has(m[0]) || !groups.has(to)) return;
+      groups.set(to, groups.get(to).concat(groups.get(m[0])));
+      groups.delete(m[0]);
+    });
+  })();
   var dk = function (i) { return String(i.개찰일 || i.마감); };
   var stepInfo = function (it) {
     return it ? {
@@ -961,6 +1000,8 @@ function calcProjects(items, fixes, contacts) {
     var 분야 = isEnv ? '환경공단' : (isUrban ? '도시·개발공사' : (PRI.filter(function (f) { return list.some(function (i) { return i.분야 === f; }); })[0] || top.분야));
 
     var 제외사유 = ok.length ? '' : (list[0].제외사유 || '');
+    // v2.20: 상하수도·관로 낱말이 한 공고에도 없으면 무관 사업(위성·은행·IT·교육·철도 등)
+    if (!제외사유 && !list.some(function (i) { return WATER_RX.test(i.사업명 || ''); })) 제외사유 = '상하수도·관로 무관 공고';
     var fx = null; list.forEach(function (i) { var f = fixRow.get(i.기본번호); if (f && (!fx || f.k > fx.k)) fx = f; });
     var 수정 = '';
     if (fx) {
