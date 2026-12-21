@@ -600,6 +600,12 @@ function calcItems(R) {
     });
   });
   var envSet = new Set((R.envcorp || []).map(function (r) { return baseNo(no(r)); }).filter(Boolean));
+  // v2.22: 취소된 공고(시트 상태 '취소' 또는 어사이드 [취소] 태그) → 그 공고만 빼고, 같은 사업의 새 공고로 흐름 이어 감
+  var cancelSet = new Set();
+  ['sangsu', 'hasu', 'big50', 'big10', 'prespec', 'material', 'envcorp', 'design'].forEach(function (k) {
+    (R[k] || []).forEach(function (r) { if (/취소/.test(String(r['상태'] || r['진행상태'] || r['단계'] || ''))) { var b = baseNo(no(r)); if (b) cancelSet.add(b); } });
+  });
+  (R.aside || []).forEach(function (r) { if (/\[\s*취소\s*\]/.test(String(r['어사이드_확인결과(관종·관경·담당자)'] || ''))) { var b = baseNo(no(r)); if (b) cancelSet.add(b); } });
   var chuSet = new Set((R.big50 || []).concat(R.big10 || []).map(function (r) { return baseNo(no(r)); }).filter(Boolean));
   var docMap = new Map();
   var isUrl = function (v) { return /^https?:\/\//i.test(v); };
@@ -651,6 +657,7 @@ function calcItems(R) {
     if (!준공예정일 && designInfo && designInfo.설계사확정 && designInfo.납품예정일) 준공예정일 = designInfo.납품예정일;
     var finalAmt = amt != null ? amt : wInfo.amt;
     var noiseReason = end ? '' : excludeReason(o.사업명, o.수요기관);
+    if (!end && cancelSet.has(bn)) noiseReason = '취소공고';
     if (!noiseReason && !end && o.종류 === '자재' && !isPipeMaterial(o.사업명)) noiseReason = '관로·맨홀 자재 아님';
     // 건설사업관리(감리) 용역은 추진관 확인에서 제외 (2026-12-17 부장님 지시)
     var isChu = (noiseReason || (o.종류 === '용역' && isCMService(o.사업명))) ? false : isLikelyJacking(o.사업명, finalAmt, asideInfo ? asideInfo.text : '', chuSet.has(bn));
@@ -671,6 +678,15 @@ function calcItems(R) {
     var isCM = o.종류 === '용역' && isCMService(o.사업명);
     var 세부종류 = o.종류 === '용역' ? (isCM ? '건설사업단' : '설계') : (o.종류 || '공사');
     var hasWinner = (res && wInfo.name) || o.낙찰;
+    // v2.22: 조달청 개찰결과가 아직 안 들어왔어도 어사이드가 개찰 1순위를 확인했으면 그 업체로 다음 단계(계약)로 넘김
+    if (!hasWinner && !end && !o.사전규격 && asideInfo && asideInfo.text && (days == null || days < 0)) {
+      var ap = parseResearchText(asideInfo.text);
+      var af = o.종류 === '공사' ? ap.contractor : (o.종류 === '용역' ? (isCM ? ap.cm : ap.designer) : null);
+      var an = af && af.name ? String(af.name).replace(/\s*[\d,]+\s*원.*$/, '').replace(/\s*\(?\s*대표.*$/, '').replace(/\s*\(\s*(투찰|낙찰).*$/, '').trim() : '';
+      if (an && an.length <= 30 && /주식회사|\(주\)|㈜|\(유\)|건설|산업|엔지니어링|기술|토건|개발|이엔씨|엔씨|씨앤|건축|컨설|종합|공영|ENG|E&C/i.test(an) && !/없음|표시|개찰|확인|미정|예정|입찰|결과|조회/.test(an)) {
+        wInfo = { name: an, amt: wInfo.amt, rate: wInfo.rate }; hasWinner = true; 비고 = '어사이드 확인';
+      }
+    }
     if (end || endFix.get(bn) === '종료' || endFix.get(bn) === '대금청구') {
       단계 = '대금청구';
       비고 = (end && pick(end, ['종료사유'])) || (endFix.get(bn) === '대금청구' ? '대금청구(공사종료)' : '종료 처리');
@@ -775,9 +791,25 @@ function calcItems(R) {
   return Array.from(out.values());
 }
 
+// v2.22: 어사이드 결과의 빈말(판독 불가·미판독·미기재·조회 필요·개찰결과 없음·'용역 건(시공 자재 아님)')을 덜어 내고, 남는 내용이 없는 태그는 통째로 숨김
+var JUNK_RX = /판독\s*불가|미판독|시공\s*자재\s*아님|미기재|미확인|확인\s*(전|필요)|조회\s*필요|미실시|결과\s*없음|정보\s*없음|자료\s*없음|해당\s*없음|미개찰/;
+function cleanResearch(raw) {
+  var s = String(raw || '').trim();
+  if (!s || !/\[[^\]]+\]/.test(s)) return JUNK_RX.test(s) && s.length < 80 ? '' : s;
+  var out = [], re = /\[([^\]]+)\]\s*([^[]*)/g, m;
+  var head = s.slice(0, s.indexOf('[')).trim();
+  if (head && !JUNK_RX.test(head)) out.push(head);
+  while ((m = re.exec(s)) !== null) {
+    var tag = m[1].trim(), val = m[2].trim().replace(/^용역\s*건\s*\(시공\s*자재\s*아님\)\s*:?\s*/, '');
+    if (/위치|공기/.test(tag)) val = val.replace(/\s*[『「].*?(?=\/|$)|\s*(사업\s*집행|사업\s*수행|입찰\s*공고|사업수행능력).*?(?=\/|$)/g, '');
+    var parts = val.split(/\s*(?:\/|;|—|–)\s*/).filter(function (x) { return x && !JUNK_RX.test(x); });
+    if (parts.length) out.push('[' + tag + '] ' + parts.join(' / '));
+  }
+  return out.join(' ');
+}
 function parseResearchText(raw) {
   var res = { hasData: false, pipeShort: '', pipeBullets: [], location: '', period: '', designer: null, cm: null, contractor: null, owner: '', extra: [] };
-  var s = String(raw || '').trim().replace(/^🔍?\s*어사이드\s*(검색|확인)\s*(\([^)]*\))?\s*:?\s*/, '');
+  var s = cleanResearch(String(raw || '').trim().replace(/^🔍?\s*어사이드\s*(검색|확인)\s*(\([^)]*\))?\s*:?\s*/, ''));
   if (!s) return res;
   res.hasData = true;
   var extractTel = function (t) { var m = String(t || '').match(/(0\d{1,2}-\d{3,4}-\d{4})/); return m ? m[1] : ''; };
@@ -835,7 +867,8 @@ function parseResearchText(raw) {
     while ((mm = re.exec(s)) !== null) {
       var tag = mm[1].trim(), val = mm[2].trim();
       if (!val) continue;
-      if (/관종|관경|자재|내역/.test(tag)) addPipeParts(val);
+      if (/취소/.test(tag)) res.cancel = val;
+      else if (/관종|관경|자재|내역/.test(tag)) addPipeParts(val);
       else if (/위치|공기/.test(tag)) {
         var lp = val.split(/\s*\/\s*/);
         res.location = lp[0] ? lp[0].trim() : '';
@@ -1041,13 +1074,14 @@ function calcProjects(items, fixes, contacts) {
     var 열림 = !!openItem;
     var 남은일 = openItem ? openItem.남은일 : null;
     var 공고 = list.slice().sort(function (a, b) { return rankOf(a) - rankOf(b) || String(a.마감).localeCompare(String(b.마감)); }).map(function (i) {
-      return { 공고번호: i.공고번호, 종류: i.세부종류 || i.종류, 단계: i.단계, 공고명: i.사업명, 날짜: i.개찰일 || i.마감, 업체: i.업체, 낙찰률: i.낙찰률, 금액억: i.금액억, 링크: i.링크 };
+      return { 공고번호: i.공고번호, 종류: i.세부종류 || i.종류, 단계: i.단계, 공고명: i.사업명, 날짜: i.개찰일 || i.마감, 업체: i.업체, 낙찰률: i.낙찰률, 금액억: i.금액억, 링크: i.링크, 취소: i.제외사유 === '취소공고' };
     });
     var amts = list.map(function (i) { return i.금액억; }).filter(function (v) { return v != null && v > 0; });
     var 연락대상 = 단계 === '설계계약' ? 설계사 : 단계 === '건설사업단계약' ? 건설사업단 : 단계 === '시공계약' ? 시공사 : 단계 === '자재계약' ? 자재업체 : (시공사 || 건설사업단 || 설계사 || 자재업체);
     var asideItems = list.filter(function (i) { return i.어사이드; });
     var asideItem = asideItems[0] || null;
     var parsedAside = parseResearchText(asideItem ? asideItem.어사이드 : '');
+    if (!parsedAside.cancel) asideItems.some(function (i) { var c = parseResearchText(i.어사이드).cancel; if (c) { parsedAside.cancel = c; parsedAside.hasData = true; } return !!c; });
     if (!설계사 && parsedAside.designer && parsedAside.designer.name) 설계사 = parsedAside.designer.name;
     if (!건설사업단 && parsedAside.cm && parsedAside.cm.name) 건설사업단 = parsedAside.cm.name;
     var dsList = list.map(function (i) { return i.설계상세; }).filter(Boolean);
@@ -1074,7 +1108,8 @@ function calcProjects(items, fixes, contacts) {
     var 자재예상금액억 = (jaList.length ? Math.round(jaList.reduce(function (s, j) { return s + (j.금액억 || 0); }, 0) * 100) / 100 : null) || pickDs('자재예상금액억') || null;
     var 위치 = parsedAside.location || pickDs('위치') || [top.지역, top.수요기관].filter(Boolean).join(' · ');
     var 시군 = N.city(top.수요기관, (gong || yongCM || yongDesign || top).사업명, 위치, top.지역);
-    var 과업지시내용 = pickDs('과업지시내용') || '';
+    // v2.22: 과업지시 칸에는 과업 내용만 — 위치·발주처는 위쪽 줄에 이미 있으니 빼고, 남는 게 없으면 줄을 숨김
+    var 과업지시내용 = cleanResearch(pickDs('과업지시내용') || '').replace(/\[(위치|공기|위치·공기|발주처|담당)[^\]]*\][^[]*/g, '').trim();
     var 파이프맨홀 = ''; // 설계검토 문장 표시 안 함
     var 과업지시서링크 = pickDs('과업지시서링크') || '';
     var 상세연락처 = pickDs('연락처상세') || parsedAside.owner || '';
@@ -1354,6 +1389,7 @@ function buildDossier(p) {
       addRow('관종·자재', N.el('span', 'dosSub', '내역서 확인 전'));
     }
 
+    if (pr.cancel) addRow('취소', pr.cancel);
     if (p.과업지시내용) {
       var scopeWrap = N.el('span');
       scopeWrap.append(document.createTextNode(p.과업지시내용));
@@ -1384,7 +1420,7 @@ function buildDossier(p) {
       var ul = N.el('ul', 'dosList');
       p.공고.forEach(function (g) {
         var li = N.el('li');
-        li.append(N.el('b', null, '[' + g.단계 + '] '));
+        li.append(N.el('b', null, '[' + (g.취소 ? '취소' : g.단계) + '] '));
         li.append(N.link(g.링크, g.공고명));
         var extra = [g.날짜, g.업체, g.낙찰률 != null ? g.낙찰률 + '%' : '', g.금액억 != null ? N.fmt(g.금액억, 'eok') + '억' : ''].filter(Boolean).join(' · ');
         if (extra) li.append(document.createTextNode(' — ' + extra));
