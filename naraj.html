@@ -883,6 +883,7 @@ function parseResearchText(raw) {
       var tag = mm[1].trim(), val = mm[2].trim();
       if (!val) continue;
       if (/취소/.test(tag)) res.cancel = val;
+      else if (/추적/.test(tag)) res.track = val;
       else if (/관종|관경|자재|내역/.test(tag)) addPipeParts(val);
       else if (/위치|공기/.test(tag)) {
         var lp = val.split(/\s*\/\s*/);
@@ -1126,6 +1127,17 @@ function calcProjects(items, fixes, contacts) {
       return N.ymd(d);
     };
     var 납품예정일 = 설계계약됨 ? (calcEnd(yongDesign) || pickDsOk('납품예정일') || '') : '';
+    // v2.24: 계약 내역에 기간이 없으면 과업지시·어사이드의 '착수일로부터 N개월/N일'로 추정(계약일·개찰일 기준)
+    if (설계계약됨 && !납품예정일) {
+      var perTxt = [parsedAside.period, pickDs('과업지시내용'), pickDs('설계기간(착수~납품)')].concat(asideItems.map(function (i) { return i.어사이드; })).join(' ');
+      var pm = perTxt.match(/(\d{1,3})\s*개월/), pd = String(parsedAside.period || '').match(/(\d{2,4})\s*일/) || perTxt.match(/(?:착수|계약|용역\s*기간|과업\s*기간)[^\d]{0,12}(\d{2,4})\s*일/);
+      var st0 = yongDesign.착수일 || yongDesign.계약일 || yongDesign.개찰일;
+      if (st0 && N.date(st0) && (pm || pd)) {
+        var d0 = N.date(st0);
+        if (pm) d0.setMonth(d0.getMonth() + Number(pm[1])); else d0.setDate(d0.getDate() + Number(pd[1]) - 1);
+        납품예정일 = N.ymd(d0); 종료추정 = true;
+      }
+    }
     var 납품남은일 = 납품예정일 && N.date(납품예정일) ? N.days(N.date(납품예정일)) : null;
     var 설계시작 = 설계계약됨 ? (yongDesign.착수일 || yongDesign.계약일 || yongDesign.개찰일 || '') : '';
     var 설계기간 = 설계계약됨 ? ((설계시작 || '?') + ' ~ ' + (납품예정일 || '미확인') + (종료추정 ? ' (계약일 기준)' : '')) : '';
@@ -1385,7 +1397,7 @@ function buildDossier(p) {
 
     // v2.23: 사전규격 → 설계 → 건설사업단 → 시공 → 자재 → 대금청구를 한 줄씩(지난 단계는 내용, 아직 안 온 단계는 흐리게)
     var tl = N.el('div', 'tl');
-    var RANK = { 사전규격: 1, 설계용역: 2, 설계계약: 2, 건설사업단입찰: 3, 건설사업단계약: 3, 시공입찰: 4, 시공계약: 4, 자재입찰: 5, 자재계약: 5, 대금청구: 6 };
+    var RANK = { 사전규격: 1, 설계용역: 2, 설계계약: 2, 건설사업단입찰: 3, 건설사업단계약: 3, 시공입찰: 4, 시공계약: 4, 자재입찰: 5, 자재계약: 6, 대금청구: 6 };
     var curR = RANK[p.단계] || 1;
     var step = function (n, label, has, fill) {
       var cls = n === curR ? 'cur' : (has ? 'done' : 'off');
@@ -1414,6 +1426,7 @@ function buildDossier(p) {
     step(3, '건설사업단', !!fl.건설사업단, function (v) { line(v, mkFirmInline(fl.건설사업단)); });
     step(4, '시공', !!fl.시공, function (v) {
       line(v, mkFirmInline(fl.시공));
+      if (!(pr.pipeBullets && pr.pipeBullets.length) && p.단계 === '시공입찰') line(v, N.el('span', 'dosSub', '내역 확인 전'));
       if (pr.pipeBullets && pr.pipeBullets.length) {
         var bul = N.el('ul', 'dosBullets');
         pr.pipeBullets.forEach(function (it) { var li = N.el('li'); if (it.k) li.append(N.el('b', null, it.k)); li.append(document.createTextNode(it.v)); bul.append(li); });
@@ -1429,7 +1442,8 @@ function buildDossier(p) {
         line(v, w);
       });
     });
-    step(6, '대금청구', p.단계 === '대금청구', function (v) { line(v, p.종료사유 || '대금청구(공사 종료)'); });
+    step(6, '종료', /자재계약|대금청구/.test(p.단계), function (v) { line(v, p.단계 === '대금청구' ? (p.종료사유 || '대금청구(공사 종료)') : '맨홀·관 자재 계약'); });
+    if (pr.track) { var trk = N.el('div', 'tlStep done'); trk.append(N.el('span', 'tlDot'), N.el('span', 'tlK', '추적'), N.el('div', 'tlV', pr.track)); tl.append(trk); }
     body.append(rows);
     body.append(tl);
     if (typeof tail !== 'undefined') body.append(tail);
@@ -1583,12 +1597,14 @@ function render() {
   document.querySelectorAll('.seg button').forEach(function (x) { x.setAttribute('aria-pressed', String(x.dataset.sort === S.sort)); });
 
   // v2.23: 단계 칸·분야×단계 표 없앰 → 할 일 필터 + 사업 하나에 카드 하나(펼치면 사전규격→대금청구 흐름)
+  // v2.24: 부장님 기준 — 영업은 설계(납품 3개월 전)와 시공입찰(내역 확인)까지, 시공계약 뒤는 진행만 보기, 맨홀·관 자재계약이면 종료
   var TODOS = [
-    { k: 'all', t: '전체', f: function (x) { return x.단계 !== '대금청구' || !!S.q; } },
-    { k: 'ja', t: '자재 영업 대상', f: function (x) { return x.단계 === '시공계약' || x.단계 === '자재입찰'; } },
-    { k: 'gong', t: '곧 시공 입찰', f: function (x) { return x.단계 === '시공입찰' || (/설계계약|건설사업단/.test(x.단계) && x.납품남은일 != null && x.납품남은일 <= 90); } },
+    { k: 'all', t: '전체', f: function (x) { return !/자재계약|대금청구/.test(x.단계) || !!S.q; } },
+    { k: 'design', t: '설계 영업', f: function (x) { return /설계계약|건설사업단/.test(x.단계) && x.납품남은일 != null && x.납품남은일 <= 90; } },
+    { k: 'gong', t: '시공입찰 내역 확인', f: function (x) { return x.단계 === '시공입찰'; } },
+    { k: 'watch', t: '진행 보기', f: function (x) { return x.단계 === '시공계약' || x.단계 === '자재입찰'; } },
     { k: 'stuck', t: '멈춘 사업', f: function (x) { return x.멈춤; } },
-    { k: 'end', t: '종료', f: function (x) { return x.단계 === '대금청구'; } }
+    { k: 'end', t: '종료', f: function (x) { return /자재계약|대금청구/.test(x.단계); } }
   ];
   if (!TODOS.some(function (t) { return t.k === S.todo; })) S.todo = 'all';
   var fn = $('funnel'); fn.replaceChildren();
