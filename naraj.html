@@ -309,6 +309,12 @@ function handleAuthCallback() {
       method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ action: 'oauthExchange', code: code, redirect_uri: NARAJ_AUTH.redirectUri })
     }).then(function (r) { return r.json(); }).then(function (r) {
+      if (r && r.pending) {
+        tok = null; tokExp = 0; ls(NARAJ_AUTH.AT, null); ls(NARAJ_AUTH.RT, null);
+        var pe = new Error('⏳ 관리자 사용 승인 대기 중' + (r.email ? ' (' + r.email + ')' : '') + '\n' + (r.desc || '강영환 부장님 메일로 승인 요청을 보냈습니다. 승인 완료 후 다시 로그인해 주세요.'));
+        pe.pending = true;
+        throw pe;
+      }
       if (!r || !r.ok) throw new Error((r && (r.desc || r.error)) || '로그인 교환 실패');
       if (r.refresh_token) ls(NARAJ_AUTH.RT, r.refresh_token);
       tok = r.access_token; tokExp = Date.now() + (Number(r.expires_in || 3600) - 120) * 1000;
@@ -340,6 +346,12 @@ function getToken(force) {
       .then(function (r) { return r.json(); })
       .then(function (r) {
         refreshing = null;
+        if (r && r.pending) {
+          tok = null; tokExp = 0; ls(NARAJ_AUTH.AT, null); ls(NARAJ_AUTH.RT, null);
+          var pe = new Error('⏳ 관리자 사용 승인 대기 중' + (r.email ? ' (' + r.email + ')' : '') + '\n' + (r.desc || '강영환 부장님 메일로 승인 요청을 보냈습니다. 승인 완료 후 다시 로그인해 주세요.'));
+          pe.pending = true;
+          throw pe;
+        }
         if (!r || !r.ok) { if (r && (r.error === 'invalid_grant' || r.error === 'unauthorized_client')) { ls(NARAJ_AUTH.RT, null); throw loginErr(); } throw new Error('로그인 갱신 실패: ' + ((r && (r.desc || r.error)) || '')); }
         tok = r.access_token; tokExp = Date.now() + (Number(r.expires_in || 3600) - 120) * 1000;
         ls(NARAJ_AUTH.AT, JSON.stringify({ t: tok, exp: tokExp }));
