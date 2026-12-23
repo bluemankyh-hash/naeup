@@ -380,7 +380,8 @@ var TABS = {
   prespec: '사전규격!A1:Z', bidres: '개찰결과!A1:Z', envcorp: '환경공단_도시침수!A1:Z', material: '관급자재_계약!A1:Z',
   ended: '사업종료!A1:K', fixes: '분류수정!A1:F', contacts: '업체연락처!A1:J', progress: '사업별_진행현황!A1:Z', aside: '어사이드_확인목록!A1:P',
   design: '설계용역_상세현황!A1:R',
-  kwBid: '수자원공사_입찰공고!A1:Z', kwRes: '수자원공사_입찰결과!A1:Z', kwPre: '수자원공사_사전규격!A1:Z' // v2.27
+  kwBid: '수자원공사_입찰공고!A1:Z', kwRes: '수자원공사_입찰결과!A1:Z', kwPre: '수자원공사_사전규격!A1:Z', // v2.27
+  kwCon: '수자원공사_계약현황!A1:Z' // v2.30
 };
 function toRows(values) {
   var v = Array.isArray(values) ? values : [];
@@ -494,7 +495,7 @@ N.link = function (url, text, cls) {
 
 /* ===== 계산 1: 공고 하나 = 한 줄 (전국 2억+/10억+ · 구/신 열 통합 · 어사이드 연동) ===== */
 var KW_PIPE_RX = /관로|관망|상수관|하수관|오수관|우수관|노후관|도수관|송수관|배수관로|급수관|관\s*(부설|매설|교체|개량|이설|정비|복선화)|추진|맨홀|하수도|상수도|광역상수|공업용수|용수공급|물\s*공급|맑은물|비상공급|연결관|분기관|복선화|GRP|흄관|강관/;
-var KW_NOT_RX = /폐기물|처리용역|폐합성|폐콘|유지관리|수도미터|유량계실|전기방식|water-NET|GIS|D\/?B\s*구축|누수탐사|안전감시|무인경비|기술지도|비파괴|문화재|안전진단|안전점검|성능평가|교정|검침|IoT|수질모니터링|지하안전|지하공동|유지보수|유지관리시스템|마스터플랜|투자방안|태국|골재|잡석|센서|S\/W|수배전반|사다리|태양광|유량감시|전기감리|전기시설|전기공사|통신공사|정보통신|소방|조명|CCTV|Security|보안|도색|계측기|측정기|건축|증축|리모델링|문비|수문|교량|도로포장|아스콘|조경|청소|위탁|이러닝|교육|홍보|연구|전산|시스템\s*(구축|개선)/i;
+var KW_NOT_RX = /\((정|가|취|배)\)|역세척|여과지|차염|희석수|약품|염소|모니터링|관망운영|기술진단|법정보호종|폐기물|처리용역|폐합성|폐콘|유지관리|수도미터|유량계실|전기방식|water-NET|GIS|D\/?B\s*구축|누수탐사|안전감시|무인경비|기술지도|비파괴|문화재|안전진단|안전점검|성능평가|교정|검침|IoT|수질모니터링|지하안전|지하공동|유지보수|유지관리시스템|마스터플랜|투자방안|태국|골재|잡석|센서|S\/W|수배전반|사다리|태양광|유량감시|전기감리|전기시설|전기공사|통신공사|정보통신|소방|조명|CCTV|Security|보안|도색|계측기|측정기|건축|증축|리모델링|문비|수문|교량|도로포장|아스콘|조경|청소|위탁|이러닝|교육|홍보|연구|전산|시스템\s*(구축|개선)/i;
 function baseNo(s) {
   var t = String(s == null ? '' : s).trim();
   return t ? t.split('-')[0].trim() : '';
@@ -613,6 +614,15 @@ function calcItems(R) {
     var c = ctMap.get(k) || { 착수일: '', 준공예정일: '', 계약기간: '', 계약일: '' };
     c.착수일 = c.착수일 || st; c.준공예정일 = c.준공예정일 || en; c.계약기간 = c.계약기간 || pr;
     c.계약일 = c.계약일 || N.ymd(N.date(pick(r, ['개찰일', '개찰일시'])));
+    ctMap.set(k, c);
+  });
+  // v2.30 수자원공사 계약현황: 계약일·착공~준공(strwrkDe '20261210~20280304')
+  (R.kwCon || []).forEach(function (r) {
+    var k = baseNo(pick(r, ['ordgNo'])); if (!k) return;
+    var se = String(pick(r, ['strwrkDe']) || '').split(/[~∼]/);
+    var c = ctMap.get(k) || { 착수일: '', 준공예정일: '', 계약기간: '', 계약일: '' };
+    c.착수일 = c.착수일 || kwD(se[0]); c.준공예정일 = c.준공예정일 || kwD(se[1]);
+    c.계약일 = c.계약일 || kwD(pick(r, ['cntrctDe']));
     ctMap.set(k, c);
   });
   var asideMap = new Map();
@@ -814,6 +824,17 @@ function calcItems(R) {
       사업명: pick(r, ['tndrPblancNm']), 수요기관: kwOrg(pick(r, ['dept'])), 공고기관: '한국수자원공사',
       종류: kwKind(pick(r, ['cntrctDivNm', '구분'])) || '공사', 낙찰: !!w, 업체: w,
       마감: kwD(pick(r, ['cardPrcsDt'])) || kwD(pick(r, ['tndrPblancDe'])), 금액억: kwAmt(pick(r, ['scsbidAmt'])), 링크: KW_URL
+    });
+  });
+  // v2.30 수자원공사 계약현황(공사·용역·내자): 계약된 업체로 시공계약·설계계약·자재계약 단계
+  (R.kwCon || []).forEach(function (r) {
+    var w = String(pick(r, ['cntrctEntrpsNm']) || '').trim();
+    var viaPps = /^[-–—]?$/.test(w) && /조달/.test(pick(r, ['ordgTit'])); // '(조달)' 위탁계약은 업체가 '-'로 옴 → 업체 칸 비움
+    if (/^[-–—]$/.test(w)) w = '';
+    add(pick(r, ['ordgNo']), {
+      사업명: pick(r, ['ordgTit']), 수요기관: kwOrg(pick(r, ['cntrctDeptNm'])), 공고기관: '한국수자원공사',
+      종류: kwKind(pick(r, ['cntrctDivNm', '구분'])) || '공사', 낙찰: !!w || viaPps, 업체: w,
+      마감: kwD(pick(r, ['cntrctDe'])), 금액억: kwAmt(pick(r, ['lastCtramt'])), 링크: KW_URL
     });
   });
   (R.big50 || []).forEach(function (r) { add(no(r), bidRow(r, { 종류: '공사' })); });
