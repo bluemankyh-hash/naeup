@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-나의 입찰 — 나라장터 내역서·과업지시서 자동 파서 (parse_g2b_boq.py v1.0, 2026-12-23 클로드)
+나의 입찰 — 나라장터 내역서·과업지시서 자동 파서 (parse_g2b_boq.py v1.1, 2026-12-24 클로드)
+[v1.1] 실전 40건 점검 반영: ① 공고 첨부를 1번 파일만 받던 것 → 같은 공고의 첨부 1~10번을 모두 받아 내역서를 찾음
+        ② 공고문 글에서만 읽은 공사범위는 [공사범위(공고문)]으로 따로 표시하고 '수동확인필요(내역서 없음)'로 남겨 7일 뒤 다시 시도
+        ③ 청렴계약 같은 앞 문장·영문 줄 제거 ④ 자재 줄 없이 시공(접합·부설) 줄만 있는 관은 수량 대신 관경만 표시(접합 개소를 관 수량으로 오해하지 않게)
 
 [하는 일]
   시공입찰 내역서(xlsx/xls/zip)와 설계용역 과업지시서(hwpx/hwp/pdf)를 읽어서
@@ -33,7 +36,7 @@ import zipfile
 import zlib
 from datetime import datetime
 
-VERSION = '1.0'
+VERSION = '1.1'
 HERE = os.path.dirname(os.path.abspath(__file__))
 MAX_FILE_BYTES = 80 * 1024 * 1024
 MAX_ZIP_DEPTH = 3
@@ -413,15 +416,20 @@ def summarize_items(items, jack, has_gwan=False):
         q = []
         if length:
             q.append('L=%sm' % fmt_qty(length))
+        labor_only = not any(not x['labor'] for x in use)
         if '맨홀' in t:
             q += ['%s%s' % (fmt_qty(v), '개소' if k == '개' else k) for k, v in sorted(counts.items(), key=lambda kv: -kv[1])]
+        elif labor_only and not length:
+            if not dias:
+                continue  # 관경도 수량도 없는 시공 줄(맨홀 연결부 등)은 관 항목으로 보지 않음
+            q = []        # 접합·부설 개소/본 수는 관 수량이 아니므로 관경만 표시
         elif not length:
             q += ['%s%s' % (fmt_qty(v), k) for k, v in sorted(counts.items(), key=lambda kv: -kv[1])]
         if any(not x['labor'] for x in use):
             stxt = '/'.join(sup)
         else:
-            stxt = '시공수량, ' + ('관급자재 목록에 없음' if has_gwan else '자재 공급구분 미표기')
-        parts.append('%s%s %s(%s)' % (t, dtxt, ' '.join(q), stxt))
+            stxt = ('시공수량, ' if q else '시공 항목만, ') + ('관급자재 목록에 없음' if has_gwan else '자재 공급구분 미표기')
+        parts.append(re.sub(r'\s+', ' ', '%s%s %s(%s)' % (t, dtxt, ' '.join(q), stxt)))
     jtxt = ''
     if jack:
         dias = sorted({d for j in jack for d in j['dia']})
@@ -480,6 +488,13 @@ def text_pipes(text):
     out = []
     for line in re.split(r'[\n\r]+', text):
         s = re.sub(r'\s+', ' ', line).strip(' -·○◦•※∙ㆍ▪■□▶▷')
+        if not re.search(r'[가-힣]', s):
+            continue  # 영문 병기 줄 제외
+        m = re.search(r'(공사\s*범위|공사\s*내용|사업\s*내용|과업\s*범위|사업\s*규모|공사\s*개요)', s)
+        if m and m.start() > 0:
+            s = s[m.start():]  # '본 계약은 국가계약법…' 같은 앞 문장 잘라냄
+        if re.search(r'청렴계약|국가계약법|지방계약법|입찰참가자격', s) and not re.search(r'L\s*=', s):
+            continue
         if len(s) < 6 or len(s) > 160:
             continue
         has_len = re.search(r'L\s*=\s*[\d,.]+\s*(?:㎞|km|m|M)', s)
@@ -565,10 +580,13 @@ def parse_bundle(paths, kind_hint=''):
                 jtxt = '추진·비굴착 언급: ' + s[:80]
 
     tags = []
+    text_only = False
     if parts:
         tags.append('[관종·관경] ' + ' / '.join(parts))
     elif tpipes:
-        tags.append('[관종·관경] ' + ' / '.join(tpipes[:5]))
+        label = '[관종·관경] ' if kind_hint == '설계' else '[공사범위(공고문)] '
+        tags.append(label + ' / '.join(tpipes[:5]))
+        text_only = kind_hint != '설계'
     if jtxt:
         tags.append('[추진관] ' + jtxt)
     if period:
@@ -577,7 +595,7 @@ def parse_bundle(paths, kind_hint=''):
         tags.append('[예정공사비] ' + cost)
 
     result.update({
-        'pipeTag': tags[0] if tags and tags[0].startswith('[관종') else '',
+        'pipeTag': tags[0] if tags and tags[0].startswith(('[관종', '[공사범위')) else '',
         'jackTag': next((t for t in tags if t.startswith('[추진관]')), ''),
         'period': period,
         'periodDays': period_days(period) if period else None,
@@ -586,14 +604,16 @@ def parse_bundle(paths, kind_hint=''):
         'sheetsUsed': notes,
     })
     want_period = kind_hint == '설계'
-    ok = bool(result['pipeTag'] or result['jackTag']) if not want_period else bool(period)
+    ok = bool(parts) if not want_period else bool(period)
     if not used and not problems:
         result['status'] = '원문미첨부'
     elif ok:
         result['status'] = '자동파싱완료'
     else:
         result['status'] = '수동확인필요'
-        if not problems:
+        if text_only:
+            problems.insert(0, '내역서 없음·공고문 공사범위만 읽음')
+        elif not problems:
             problems.append('원문에서 %s을(를) 찾지 못함' % ('용역기간' if want_period else '관·맨홀 항목'))
     result['reason'] = '; '.join(problems)[:300]
     return result
@@ -659,6 +679,20 @@ def download(url, folder):
     return path
 
 
+def expand_links(links):
+    """나라장터 첨부 링크(fileSeq=1)만 있으면 같은 공고의 2~10번 첨부도 함께 받아요(내역서가 뒤 번호에 있는 경우가 많음)."""
+    out = []
+    for u in links:
+        if u not in out:
+            out.append(u)
+        if re.search(r'UntyAtchFile/downloadFile\.do', u) and re.search(r'fileSeq=\d+', u):
+            for n in range(1, 11):
+                v = re.sub(r'fileSeq=\d+', 'fileSeq=%d' % n, u)
+                if v not in out:
+                    out.append(v)
+    return out[:14]
+
+
 def run(cfg, dry=False, limit=40):
     q = call(cfg, 'getParseQueue', limit=limit)
     if not q.get('ok'):
@@ -670,12 +704,24 @@ def run(cfg, dry=False, limit=40):
         bid, links, kind = it.get('bidNo', ''), [u for u in it.get('links', []) if u], it.get('kind', '')
         folder = tempfile.mkdtemp(prefix='dl')
         paths, dl_err = [], []
+        links = expand_links(links)
+        misses = 0
         for u in links:
+            if misses >= 2 and 'fileSeq=' in u:
+                continue  # 첨부 번호가 끝남
             try:
-                paths.append(download(u, folder))
-                time.sleep(1.5)
+                p = download(u, folder)
+                if sniff(p) in ('html', 'unknown') or os.path.getsize(p) < 200:
+                    misses += 1
+                    os.remove(p)
+                    continue
+                misses = 0
+                paths.append(p)
+                time.sleep(1.0)
             except Exception as e:
-                dl_err.append('내려받기 실패(%s)' % str(e)[:60])
+                misses += 1
+                if 'fileSeq=1' in u or 'fileSeq=' not in u:
+                    dl_err.append('내려받기 실패(%s)' % str(e)[:60])
         if not links:
             res = {'status': '원문미첨부', 'reason': '첨부 링크 없음', 'tags': ''}
         elif not paths:
