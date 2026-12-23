@@ -523,7 +523,7 @@ function cleanWinner(raw) {
   if (p.length >= 5) {
     return { name: p[0].trim(), amt: Math.round(+p[3] / 1e6) / 100, rate: +p[4] };
   }
-  if (/^(주계약업체|도급업체|단독계약|공동수급|분담이행)$/i.test(s)) return { name: '', amt: null, rate: null };
+  if (/^(주계약업체|도급업체|단독계약|공동수급|분담이행)$/i.test(s) || /방식$|수급업체$|^공동이행$|^단독$/.test(s)) return { name: '', amt: null, rate: null }; // v2.29: '혼합방식' 등 계약방식 글자는 업체 아님
   return { name: s.replace(/^\[\d*$/, '').trim(), amt: null, rate: null };
 }
 function isCMService(title) {
