@@ -289,7 +289,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261223-1328';
+var APP_BUILD = '20261223-1331';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -11675,7 +11675,7 @@ var outReinforce = r.outReinforce !== undefined ? String(r.outReinforce) : '';
 var outDancha = (r.outDancha !== undefined && r.outDancha !== '') ? String(r.outDancha) : '0';
 var upDownAngle = r.upDownAngle !== undefined ? String(r.upDownAngle) : '';
 
-var rawOutH = r.rawOutH !== undefined ? parseFloat(r.rawOutH) : 0.03;
+var rawOutH = r.rawOutH !== undefined ? parseFloat(r.rawOutH) : 0;   // OUT 높이 모르면 0 (주문서의 IN 단차 그대로)
 // IN 분기관의 기본값은 OUT 연결구('GRP연결구')가 아니라 일반 관종(GRP 또는 타관)으로 독립 유지!
 var defaultInBase = (outPkindCat === 'GRP연결구') ? 'GRP' : outPkindCat;
 var inBranches = normalizePortalFiveInBranches(r, outDia, rawOutH, defaultInBase, defaultInBase, pkind);
@@ -13016,7 +13016,7 @@ else if (/4\s*호|^4(?:\.0+)?$|1800/.test(hoCell)) lastInner = 1800;
 else if (/5\s*호|^5(?:\.0+)?$|2100/.test(hoCell)) lastInner = 2100;
 
 var hVal = parseFloat(String(rDia[1] || rDia[0] || '').replace(/[Hh]\s*[:=]?/g, '').trim());
-var outD = 0, outA = '0', outBase = 0.03, lad = '90', mh = '';
+var outD = 0, outA = '0', outBase = 0, lad = '90', mh = '';   // OUT 관저 높이(h)가 비어 있으면 0 — 단차 = IN h − OUT h (주문서에 적힌 값 그대로, NO.1처럼 OUT 0이면 IN 값이 곧 단차)
 var inBranchList = [];
 
 for (var c = 2; c < row.length; c++) {
