@@ -289,7 +289,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261223-1331';
+var APP_BUILD = '20261223-1718';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -12485,7 +12485,7 @@ var lastSpaceproRegisteredSlip = null;
 function openSpaceproReviewAfterAutoFill(reviewUrl) {
 var spId = (document.getElementById('portalSpIdInput') && document.getElementById('portalSpIdInput').value.trim()) || '';
 var spPw = (document.getElementById('portalSpPwInput') && document.getElementById('portalSpPwInput').value.trim()) || '';
-var targetUrl = reviewUrl || (lastSpaceproRegisteredSlip && lastSpaceproRegisteredSlip.reviewUrl) || 'https://serv.spacepro.co.kr/home_sp/pipe_manhol/list.asp';
+var targetUrl = 'https://serv.spacepro.co.kr/home_sp/pipe_manhol/login.asp';   // 전표 바로가기는 '비정상적인 경로'로 막혀서 로그인 화면으로
 var win = window.open(targetUrl, '_blank');
 if (!win) {
 location.href = targetUrl;
@@ -12493,11 +12493,7 @@ location.href = targetUrl;
 }
 
 function loginAndOpenSpaceproReview(reviewUrl) {
-var w = spOpenWaitWindow_();
-var targetUrl = reviewUrl || (lastSpaceproRegisteredSlip && lastSpaceproRegisteredSlip.reviewUrl) || 'https://serv.spacepro.co.kr/home_sp/pipe_manhol/list.asp';
-if (w) { spGoToReview_(w, targetUrl); return; }
-submitPortalSpaceproLogin();
-setTimeout(function() { openSpaceproReviewAfterAutoFill(targetUrl); }, 1800);
+openSpaceproReviewAfterAutoFill(reviewUrl);
 }
 
 function cancelSpaceproAutoFillSlip(sdate, slno) {
@@ -12576,20 +12572,8 @@ w.document.close();
 return w;
 }
 function spGoToReview_(w, reviewUrl) {
-var f = document.getElementById('portalHiddenSpLoginForm');
-var idVal = (document.getElementById('portalSpIdInput') && document.getElementById('portalSpIdInput').value.trim()) || '';
-var pwVal = (document.getElementById('portalSpPwInput') && document.getElementById('portalSpPwInput').value.trim()) || '';
-if (f) {
-document.getElementById('portalSpRegiNo').value = idVal;
-document.getElementById('portalSpPass').value = pwVal;
-var oldTarget = f.getAttribute('target');
-f.setAttribute('target', 'spaceproWin');
-try { f.submit(); } catch (e) {}
-f.setAttribute('target', oldTarget || '_blank');
-}
-setTimeout(function() {
-try { w.location.href = reviewUrl; } catch (e) { window.open(reviewUrl, 'spaceproWin'); }
-}, 1800);
+// 스페이스프로가 다른 사이트에서 바로 들어오는 것(자동 로그인·전표 바로가기)을 '비정상적인 경로'로 막아서, 로그인 화면(정상 입구)을 엶
+try { w.location.href = 'https://serv.spacepro.co.kr/home_sp/pipe_manhol/login.asp'; } catch (e) { window.open('https://serv.spacepro.co.kr/home_sp/pipe_manhol/login.asp', 'spaceproWin'); }
 }
 function executePortalAsideOrderNow_(sigInfo) {
 spAutoFillBusy_ = true;
@@ -12647,20 +12631,19 @@ box.style.display = 'block';
 box.innerHTML =
 '<div style="padding:14px; background:#FFFFFF; border:2.5px solid #15803D; border-radius:12px; box-shadow:0 4px 12px rgba(21,128,61,0.15);">' +
 '<div style="font-size:14px; font-weight:900; color:#14532D; margin-bottom:6px;">' +
-'✅ 스페이스프로 전산에 총 ' + (res.count || ordersPayload.length) + '건 자동 기입 완료! (전표번호: ' + res.sdate + ' - ' + res.slno + ')' +
+'✅ 스페이스프로 전산에 총 ' + (res.count || ordersPayload.length) + '건 기입 ' + (res.verified ? '완료 (전산에서 확인됨)' : '보냄') + ' — 전표번호: ' + res.sdate + ' - ' + res.slno +
 '</div>' +
+(res.verified === false ? '<div style="font-size:12.5px; color:#92400E; background:#FFFBEB; border:1px solid #FCD34D; border-radius:8px; padding:8px; margin-bottom:8px; font-weight:800;">⚠ 전산에서 이 전표가 보이는지 확인하지 못했어요. 스페이스프로 주문 목록에서 꼭 확인해 주세요.</div>' : '') +
 '<div style="font-size:12px; color:#334155; margin-bottom:10px; line-height:1.5;">' +
 '• 공사명: <b>' + proj + '</b> | 시공사: <b>' + comp + '</b> | 담당자: <b>' + (cont || '-') + ' (' + (ph || '-') + ')</b><br>' +
-'• 아래 <b>[1. 기입된 스페이스프로 화면 열기]</b>를 눌러 내용을 확인하신 후, 스페이스프로 화면 맨 아래 <b>[등록]</b> 버튼을 누르면 최종 확정 저장됩니다.' +
+'• 아래 버튼으로 스페이스프로를 열고 <b>로그인 → 주문 목록 → 전표 ' + res.sdate + '-' + res.slno + '</b>를 열어 내용 확인 후 맨 아래 <b>[등록]</b>을 누르면 확정돼요.<br>' +
+'• 스페이스프로가 다른 사이트에서 전표로 바로 들어가는 것을 막아서(비정상적인 경로), 로그인 화면부터 열려요.' +
 '</div>' +
 '<div style="display:flex; flex-direction:column; gap:8px;">' +
 '<button type="button" onclick="openSpaceproReviewAfterAutoFill(\'' + res.reviewUrl + '\')" style="width:100%; background:linear-gradient(135deg, #1D4ED8, #1E3A8A); color:#ffffff; border:none; border-radius:9px; padding:13px; font-size:14.5px; font-weight:900; cursor:pointer;">' +
-'📲 1. 기입된 스페이스프로 주문서 화면 열기 (내용 확인 후 하단 [등록] 클릭)' +
+'📲 스페이스프로 열기 (로그인 → 주문 목록 → 전표 ' + res.sdate + '-' + res.slno + ' → [등록])' +
 '</button>' +
-'<div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">' +
-'<button type="button" onclick="loginAndOpenSpaceproReview(\'' + res.reviewUrl + '\')" style="background:#0F766E; color:#ffffff; border:none; border-radius:8px; padding:10px; font-size:12.5px; font-weight:800; cursor:pointer;">' +
-'🔑 로그인 안 되어 있을 때 (자동로그인+열기)' +
-'</button>' +
+'<div style="display:grid; grid-template-columns: 1fr; gap:8px;">' +
 '<button type="button" onclick="cancelSpaceproAutoFillSlip(\'' + res.sdate + '\', \'' + res.slno + '\')" style="background:#FEE2E2; color:#B91C1C; border:1px solid #FCA5A5; border-radius:8px; padding:10px; font-size:12.5px; font-weight:800; cursor:pointer;">' +
 '🗑️ 방금 기입한 전표 취소(삭제)' +
 '</button>' +

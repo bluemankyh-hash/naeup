@@ -1537,8 +1537,9 @@ $('odPortal').onclick = function () {
           toast('⚠️ ' + ((r && r.error) || '전산에 넣지 못했어요')); return;
         }
         OD.cur.portal = '전산 ' + r.slip; var k = OD.list.find(function (x) { return x.id === id; }); if (k) k.portal = OD.cur.portal; ls('sp_orders_v1', JSON.stringify(OD.list));
-        if (w) w.location.href = r.reviewUrl;
-        toast('✅ 전산에 ' + r.count + '개 넣었어요. 전산 화면에서 [등록]을 눌러 주세요');
+        // 스페이스프로가 다른 사이트에서 전표로 바로 들어오는 것을 막아서(비정상적인 경로) 로그인 화면을 엶
+        if (w) w.location.href = 'https://serv.spacepro.co.kr/home_sp/pipe_manhol/login.asp';
+        toast('✅ 전산에 ' + r.count + '개 넣었어요 (전표 ' + r.slip + '). 로그인 → 주문 목록에서 이 전표를 열고 [등록]을 눌러 주세요');
       }).catch(function (err) { if (w) w.close(); fail(err); });
     }, function () { if (w) w.close(); });
   };
