@@ -1,0 +1,6 @@
+requests
+openpyxl
+xlrd
+olefile
+pdfplumber
+pypdf
