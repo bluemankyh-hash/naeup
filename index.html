@@ -289,7 +289,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261217-0941';
+var APP_BUILD = '20261223-1328';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -12944,6 +12944,10 @@ r.readAsArrayBuffer(file);
 var wb = XLSX.read(new Uint8Array(ab), { type: 'array' });
 var extracted = [];
 var metaProj = '', metaComp = '', metaCont = '', metaPhone = '', metaNotes = [];
+// 상호 칸에 담당자·연락처가 같이 적힌 주문서가 있어서 잘라 냄
+var mhCutRe_ = /\s*(?:담\s*당(?:\s*자)?|연\s*락\s*처|전\s*화(?:\s*번\s*호)?|휴\s*대\s*폰|핸\s*드\s*폰|H\.?\s*P|TEL|☎|📞)\s*[:：.]?/i;
+var mhCleanCompany_ = function(x) { return String(x || '').split(mhCutRe_)[0].replace(/\s*(?:01[016789]|0\d{1,2})[.\-\s)]*\d{3,4}[.\-\s]*\d{4}.*$/, '').replace(/[\s:：,·\-\/]+$/, '').replace(/\s{2,}/g, ' ').trim(); };
+var mhCleanPerson_ = function(x) { return String(x || '').split(mhCutRe_)[0].replace(/[\s:：,·\-\/]+$/, '').replace(/\s{2,}/g, ' ').trim(); };
 var cleanFn = String(file.name || '').replace(/\.[^.]+$/, '');
 cleanFn.split(/[-_]/).forEach(function(fp) {
 if (/건설|건업|토건|토목|이엔지|산업|콘텍/.test(fp) && !/스페이스프로|성원산업|영화|예연산업/.test(fp) && !metaComp) {
@@ -12976,11 +12980,11 @@ break;
 }
 if (/상\s*호\s*[:：]/.test(cellTxt)) {
 var mCp = cellTxt.match(/상\s*호\s*[:：]\s*([^/\n|]+)/);
-if (mCp && mCp[1] && !/스페이스프로|성원산업|영화|예연산업/.test(mCp[1])) metaComp = mCp[1].trim();
+if (mCp && mCp[1] && !/스페이스프로|성원산업|영화|예연산업/.test(mCp[1])) metaComp = mhCleanCompany_(mCp[1]);   // '(주)대현토건 담당: 이장호 연락처: 010-…' → 상호만
 }
 if (/담\s*당(?:\s*자)?\s*[:：]/.test(cellTxt)) {
 var mCt = cellTxt.match(/담\s*당(?:\s*자)?\s*[:：]\s*([^/\n|0-9]+)/);
-if (mCt && mCt[1]) metaCont = mCt[1].replace(/연락처/g, '').trim();
+if (mCt && mCt[1]) metaCont = mhCleanPerson_(mCt[1]);   // '이장호 연락처:' → '이장호'
 }
 var mPh = cellTxt.match(/(01[016789][.\-\s]*\d{3,4}[.\-\s]*\d{4}|0\d{1,2}[.\-\s]*\d{3,4}[.\-\s]*\d{4})/);
 if (mPh && !metaPhone) {
@@ -13069,6 +13073,7 @@ contactPhone: metaPhone
 });
 
 if (metaProj && document.getElementById('mhCommonProject')) document.getElementById('mhCommonProject').value = metaProj;
+metaComp = mhCleanCompany_(metaComp); metaCont = mhCleanPerson_(metaCont);
 if (metaComp && document.getElementById('mhCommonCompany')) document.getElementById('mhCommonCompany').value = metaComp;
 if (metaCont && document.getElementById('mhCommonContact')) document.getElementById('mhCommonContact').value = metaCont;
 if (metaPhone && document.getElementById('mhCommonPhone')) document.getElementById('mhCommonPhone').value = metaPhone;
