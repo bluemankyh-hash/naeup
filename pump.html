@@ -755,7 +755,7 @@
         <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:6px; margin-bottom:6px;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; white-space:nowrap;">
             <label class="chk-row">
-              <input type="checkbox" id="c1Active" onchange="onMhInput()">
+              <input type="checkbox" id="c1Active" onchange="onMhInput('c1Active')">
               <span>전선구(C1) 사용</span>
             </label>
             <span style="font-size:10px; color:#475569;">*OUT(0°) 기준 각도</span>
@@ -763,7 +763,7 @@
           <div class="grid-4" style="margin-bottom:0;">
             <div>
               <label class="f-label">관경(mm)</label>
-              <select id="c1Dia" class="f-select" onchange="onMhInput()">
+              <select id="c1Dia" class="f-select" onchange="onMhInput('c1')">
                 <option value="">선택</option>
                 <option value="50">50</option>
                 <option value="80">80</option>
@@ -773,15 +773,15 @@
             </div>
             <div>
               <label class="f-label">수량(EA)</label>
-              <input type="number" id="c1Qty" class="f-input" min="1" value="" placeholder="2" oninput="onMhInput()">
+              <input type="number" id="c1Qty" class="f-input" min="1" value="" placeholder="2" oninput="onMhInput('c1')">
             </div>
             <div>
               <label class="f-label">중심각도(°)</label>
-              <input type="number" id="c1Angle" class="f-input" value="" placeholder="30" oninput="onMhInput()">
+              <input type="number" id="c1Angle" class="f-input" value="" placeholder="30" oninput="onMhInput('c1')">
             </div>
             <div>
               <label class="f-label">높이(mm)</label>
-              <input type="number" id="c1Height" class="f-input" value="" placeholder="3800" oninput="onMhInput()">
+              <input type="number" id="c1Height" class="f-input" value="" placeholder="3800" oninput="onMhInput('c1')">
             </div>
           </div>
         </div>
@@ -789,26 +789,26 @@
         <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:6px;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; white-space:nowrap;">
             <label class="chk-row">
-              <input type="checkbox" id="c2Active" onchange="onMhInput()">
+              <input type="checkbox" id="c2Active" onchange="onMhInput('c2Active')">
               <span>환기구(C2, 1악플랜지) 사용</span>
             </label>
           </div>
           <div class="grid-4" style="margin-bottom:0;">
             <div>
               <label class="f-label">관경(mm)</label>
-              <input type="number" id="c2Dia" class="f-input" value="" placeholder="150" oninput="onMhInput()">
+              <input type="number" id="c2Dia" class="f-input" value="" placeholder="150" oninput="onMhInput('c2')">
             </div>
             <div>
               <label class="f-label">각도(°)</label>
-              <input type="number" id="c2Angle" class="f-input" value="" placeholder="315" oninput="onMhInput()">
+              <input type="number" id="c2Angle" class="f-input" value="" placeholder="315" oninput="onMhInput('c2')">
             </div>
             <div>
               <label class="f-label">높이(mm)</label>
-              <input type="number" id="c2Height" class="f-input" value="" placeholder="4000" oninput="onMhInput()">
+              <input type="number" id="c2Height" class="f-input" value="" placeholder="4000" oninput="onMhInput('c2')">
             </div>
             <div>
               <label class="f-label">KS규격</label>
-              <select id="c2FlangeKS" class="f-select" onchange="onMhInput()">
+              <select id="c2FlangeKS" class="f-select" onchange="onMhInput('c2')">
                 <option value="">선택</option>
                 <option value="KS B 1511 5K">KS B 1511 5K</option>
                 <option value="KS B 1511 10K">KS B 1511 10K</option>
@@ -1211,7 +1211,7 @@
   }
 
   function openInNewFullWindow() {
-    window.open(window.location.href, '_blank', 'noopener,noreferrer');
+    window.open(window.location.href, '_blank');
   }
 
   function applyResponsiveSheetScale() {
@@ -1493,7 +1493,7 @@
     renderAllSheets();
   }
 
-  function onMhInput() {
+  function onMhInput(src) {
     var m = manholes[currentIdx];
     m.mhNo = document.getElementById('mhNo').value;
     m.mhQty = document.getElementById('mhQty').value;
@@ -1517,7 +1517,7 @@
     var c1QtyVal = document.getElementById('c1Qty').value;
     var c1AngVal = document.getElementById('c1Angle').value;
     var c1HVal = document.getElementById('c1Height').value;
-    if ((c1DiaVal !== '' || c1QtyVal !== '' || c1AngVal !== '' || c1HVal !== '') && !document.getElementById('c1Active').checked) {
+    if (src === 'c1' && (c1DiaVal !== '' || c1QtyVal !== '' || c1AngVal !== '' || c1HVal !== '') && !document.getElementById('c1Active').checked) {
       document.getElementById('c1Active').checked = true;
     }
     m.c1Active = document.getElementById('c1Active').checked;
@@ -1530,7 +1530,7 @@
     var c2AngVal = document.getElementById('c2Angle').value;
     var c2HVal = document.getElementById('c2Height').value;
     var c2KsVal = document.getElementById('c2FlangeKS').value;
-    if ((c2DiaVal !== '' || c2AngVal !== '' || c2HVal !== '' || c2KsVal !== '') && !document.getElementById('c2Active').checked) {
+    if (src === 'c2' && (c2DiaVal !== '' || c2AngVal !== '' || c2HVal !== '' || c2KsVal !== '') && !document.getElementById('c2Active').checked) {
       document.getElementById('c2Active').checked = true;
     }
     m.c2Active = document.getElementById('c2Active').checked;
@@ -2561,7 +2561,7 @@
 <!-- ==================== [나의 업무 내장용 추가 기능] 휴대폰 화면 · 드라이브 저장 · 본사 메일 발주 ==================== -->
 <style>
   .mob-draw-wrap { display: none; }
-  .pump-extra-btns { display: none; }
+  .pump-extra-btns { display: inline-flex; align-items: center; gap: 5px; }
   .pump-list-row { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:10px 4px; border-bottom:1px solid #e2e8f0; }
   .pump-list-row b { font-size:13.5px; color:#0f172a; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .pump-list-row small { color:#64748b; font-size:11.5px; display:block; }

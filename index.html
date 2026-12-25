@@ -79,18 +79,17 @@
   function loginError(msg) { var e = new Error(msg || 'LOGIN_REQUIRED'); e.login = true; return e; }
   function getToken() {
     if (at && Date.now() < atExp) return Promise.resolve(at);
+    if (refreshing) return refreshing;
     var rt = ls(RT);
     if (!rt) return Promise.reject(loginError());
-    if (!refreshing) {
-      refreshing = authPost({ action: 'oauthRefresh', refresh_token: rt }).then(function (r) {
-        refreshing = null;
-        if (!r || !r.ok) {
-          if (r && (r.error === 'invalid_grant' || r.error === 'unauthorized_client')) { ls(RT, null); throw loginError(); }
-          throw new Error('로그인 갱신 실패: ' + ((r && (r.desc || r.error)) || '알 수 없음'));
-        }
-        saveAt(r); return at;
-      }, function (e) { refreshing = null; throw new Error('로그인 서버에 연결하지 못했어요 (' + (e.message || e) + ')'); });
-    }
+    refreshing = authPost({ action: 'oauthRefresh', refresh_token: rt }).then(function (r) {
+      refreshing = null;
+      if (!r || !r.ok) {
+        if (r && (r.error === 'invalid_grant' || r.error === 'unauthorized_client')) { ls(RT, null); throw loginError(); }
+        throw new Error('로그인 갱신 실패: ' + ((r && (r.desc || r.error)) || '알 수 없음'));
+      }
+      saveAt(r); return at;
+    }, function (e) { refreshing = null; throw new Error('로그인 서버에 연결하지 못했어요 (' + (e.message || e) + ')'); });
     return refreshing;
   }
   function ready() {
@@ -111,7 +110,7 @@
       return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, j: j }; });
     }).then(function (o) {
       if (o.status === 401 && !retried) { at = null; ls(AT, null); return callScript(fn, args, true); }
-      if (o.status === 403 && /insufficient/i.test(JSON.stringify(o.j))) { ls(RT, null); at = null; ls(AT, null); throw loginError('권한이 바뀌었어요. 다시 로그인해 주세요.'); }
+      if (o.status === 403 && /insufficient/i.test(JSON.stringify(o.j))) { ls(RT, null); at = null; atExp = 0; ls(AT, null); showLogin('권한이 바뀌었어요. 다시 로그인해 주세요.'); throw loginError('권한이 바뀌었어요. 다시 로그인해 주세요.'); }
       var j = o.j || {};
       if (j.error) {
         var d = (j.error.details || [])[0] || {};
@@ -253,7 +252,11 @@
     var el = document.getElementById('naeupLogin'); if (el) el.style.display = 'none';
     var w = loginWaiters; loginWaiters = []; w.forEach(function (r) { r(); });
   }
-  window.naeupLogout = function () { ls(RT, null); ls(AT, null); cacheClear(); at = null; location.href = CFG.redirectUri; };
+  window.naeupLogout = function () {
+    ls(RT, null); ls(AT, null); cacheClear(); at = null; atExp = 0;
+    ['my_work_v1_todos_snapshot', 'completed_deposits_v1', 'my_work_manual_deposits_v1', 'spacepro_saved_pw_v1', 'last_saved_pdf_url'].forEach(function (k) { ls(k, null); });
+    location.href = CFG.redirectUri;
+  };
 
   /* 구글에서 돌아왔을 때: 열쇠 교환 */
   var qs = new URLSearchParams(location.search);
@@ -262,7 +265,7 @@
     try { saved = sessionStorage.getItem('naeup_state'); sessionStorage.removeItem('naeup_state'); } catch (e) {}
     history.replaceState(null, '', location.pathname);
     if (!code) { showLogin('로그인을 취소했어요. 다시 눌러 주세요.'); }
-    else if (saved && st !== saved) { showLogin('로그인 확인값이 맞지 않아요. 다시 눌러 주세요.'); }
+    else if (!saved || st !== saved) { showLogin('로그인 확인값이 맞지 않아요. 다시 눌러 주세요.'); }
     else {
       refreshing = authPost({ action: 'oauthExchange', code: code, redirect_uri: CFG.redirectUri }).then(function (r) {
         refreshing = null;
@@ -289,7 +292,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261223-1726';
+var APP_BUILD = '20261225-1700';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -3162,7 +3165,7 @@ toast.innerText = msg;
 toast.style.display = 'block';
 setTimeout(() => { toast.style.display = 'none'; }, 2000);
 }
-function fetchInitialData(isManual = false) {
+function fetchInitialData(isManual = false, forceFresh = false) {
 try {
   localStorage.removeItem('my_work_schedules_backup_v1');
   localStorage.removeItem('my_work_completed_todos_v2');
@@ -3282,7 +3285,7 @@ clearTimeout(timeoutTimer);
 if (overlay) overlay.style.display = 'none';
 showToast("❌ 구글 시트 연동 실패: " + (err.message || err));
 })
-.getInitialData();
+.getInitialData(Boolean(isManual || forceFresh) ? true : undefined);
 }
 window.onload = function() {
 // [1번 수정] 마우스 휠 상하 스크롤 잠금 원천 해제
@@ -3511,11 +3514,22 @@ document.getElementById('regNote').value.trim(),
 document.getElementById('regEtc').value.trim()
 ];
 document.getElementById('loadingOverlay').style.display = 'flex';
-google.script.run.withSuccessHandler(() => {
+google.script.run
+.withSuccessHandler((res) => {
+if (!res || !res.success) {
+document.getElementById('loadingOverlay').style.display = 'none';
+showToast("❌ 사업 등록 실패: " + ((res && res.message) || '다시 시도해 주세요.'));
+return;
+}
 closeSection('manualAddSection');
 fetchInitialData(true);
 showToast(`✅ [${regionVal}] 사업이 정상 등록되었습니다.`);
-}).handleAction({ action: "saveProject", rowData: row });
+})
+.withFailureHandler((err) => {
+document.getElementById('loadingOverlay').style.display = 'none';
+showToast("❌ 사업 등록 오류: " + ((err && err.message) || err));
+})
+.handleAction({ action: "saveProject", rowData: row });
 }
 window._editingProjectRef = null;
 function resolveProjectObject(ref, rowIndex, region, title) {
@@ -3793,6 +3807,11 @@ refreshCurrentProjectView();
 fetchInitialData();
 showToast("🗑️ 구글 시트에서 사업이 삭제되었습니다.");
 };
+const onFailDel = (err) => {
+document.getElementById('loadingOverlay').style.display = 'none';
+showToast("❌ 사업 삭제 실패: " + ((err && err.message) || err));
+fetchInitialData(false, true);
+};
 google.script.run
 .withSuccessHandler((res) => {
 if (res && res.success && res.deleted) {
@@ -3800,15 +3819,15 @@ onDone(res);
 } else {
 google.script.run.withSuccessHandler((res2) => {
 if (res2 && res2.deleted) onDone(res2);
-else google.script.run.withSuccessHandler(onDone).handleAction({ action: "updateProject", rowIndex: effRowIdx, rowData: fallbackRow });
-}).handleAction(payload);
+else google.script.run.withSuccessHandler(onDone).withFailureHandler(onFailDel).handleAction({ action: "updateProject", rowIndex: effRowIdx, rowData: fallbackRow });
+}).withFailureHandler(onFailDel).handleAction(payload);
 }
 })
 .withFailureHandler(() => {
 google.script.run.withSuccessHandler((res2) => {
 if (res2 && res2.deleted) onDone(res2);
-else google.script.run.withSuccessHandler(onDone).handleAction({ action: "updateProject", rowIndex: effRowIdx, rowData: fallbackRow });
-}).handleAction(payload);
+else google.script.run.withSuccessHandler(onDone).withFailureHandler(onFailDel).handleAction({ action: "updateProject", rowIndex: effRowIdx, rowData: fallbackRow });
+}).withFailureHandler(onFailDel).handleAction(payload);
 })
 .syncProjectDirectV2(payload);
 });
@@ -4230,7 +4249,7 @@ function deleteTodo(rowIndex) {
     renderCalendar();
     try { v3RenderToday(); } catch (eV3) {}
 
-    const tDate = targetTodo ? (targetTodo.date || new Date().toISOString().slice(0, 10)) : new Date().toISOString().slice(0, 10);
+    const tDate = targetTodo ? (targetTodo.date || getTodayKstYmd()) : getTodayKstYmd();
     const tTask = targetTodo ? (targetTodo.task || '') : '';
 
     const completePayload = {
@@ -4303,7 +4322,7 @@ const phone = document.getElementById('genNewPhone').value.trim();
 const email = document.getElementById('genNewEmail').value.trim();
 if (!name) { showToast("⚠️ 담당자 성명을 입력하세요."); return; }
 if (!memo) { showToast("⚠️ 활동 및 수집정보를 입력하세요."); return; }
-const today = new Date().toISOString().split('T')[0];
+const today = (typeof getTodayKstYmd === 'function') ? getTodayKstYmd() : new Date().toISOString().split('T')[0];
 // 담당자 (앱 내부 9칸): [지자체, 소속기관, 담당자, 역할/직책, (빈칸), 최근미팅일, 특이사항, 휴대번호, 메일]
 // 동일 인물이면 서버에서 새로 추가하지 않고 최근미팅일만 오늘로 갱신
 const newC = [r, org, name, role, '', today, '', phone, email];
@@ -4311,12 +4330,23 @@ let selContactId = (document.getElementById('genLogContact') || {}).value || '';
 const g6 = genLogGuardSameName_(selContactId, org, phone, email);
 selContactId = g6.id; newC[7] = g6.phone; newC[8] = g6.email;
 document.getElementById('loadingOverlay').style.display = 'flex';
-google.script.run.withSuccessHandler(() => {
+google.script.run
+.withSuccessHandler((res) => {
+if (!res || !res.success) {
+document.getElementById('loadingOverlay').style.display = 'none';
+showToast("❌ 외근업무 저장 실패: " + ((res && res.message) || '다시 시도해 주세요.'));
+return;
+}
 closeSection('generalLogSection');
 document.getElementById('genLogMemo').value = '';
-fetchInitialData();
+fetchInitialData(false, true);
 showToast("✅ 외근업무 저장 및 주소록 동기화 완료");
-}).handleAction({ action: "saveLog", logData: [today, r, "", name, memo, org], newContactData: newC, contactId: selContactId });
+})
+.withFailureHandler((err) => {
+document.getElementById('loadingOverlay').style.display = 'none';
+showToast("❌ 외근업무 저장 오류: " + ((err && err.message) || err));
+})
+.handleAction({ action: "saveLog", logData: [today, r, "", name, memo, org], newContactData: newC, contactId: selContactId });
 }
 function renderContacts(list) {
 const c = document.getElementById('contactListContainer');
@@ -4440,8 +4470,14 @@ const origC = editId ? (allContacts || []).find(x => x.id === editId) : null;
 document.getElementById('loadingOverlay').style.display = 'flex';
 google.script.run
 .withSuccessHandler((res) => {
+if (!res || !res.success) {
+document.getElementById('loadingOverlay').style.display = 'none';
+showToast("❌ 담당자 저장 실패: " + ((res && res.message) || '다시 시도해 주세요.'));
+return;
+}
 resetContactForm();
-fetchInitialData();
+try { if (typeof v3ContactForm === 'function') v3ContactForm(false); } catch (eV) {}
+fetchInitialData(false, true);
 var ps = res && res.phoneSync;
 var psMsg = !ps ? '' : ps.ok ? (ps.mode === 'created' ? ' · 📱 휴대폰 연락처(구글)에도 넣었어요' : ps.mode === 'filled' ? ' · 📱 휴대폰에 있던 같은 번호 연락처에 회사·직책을 채웠어요' : ' · 📱 휴대폰에 이미 있는 연락처예요') : (ps.reason === 'noapi' ? '' : ' · ⚠️ 휴대폰 연락처에는 못 넣었어요');
 if (res && res.isOverwrite) {
@@ -4449,6 +4485,10 @@ showToast(`✅ 동일 인물 확인: '${name}' 담당자 최신 정보로 덮어
 } else {
 showToast(`✅ 담당자가 ${editId ? '수정' : '저장'}되었습니다!` + psMsg);
 }
+})
+.withFailureHandler((err) => {
+document.getElementById('loadingOverlay').style.display = 'none';
+showToast("❌ 담당자 저장 오류: " + ((err && err.message) || err));
 })
 .handleAction({
 action: editId ? "updateContact" : "saveContact",
@@ -4465,7 +4505,21 @@ const delC = (allContacts || []).find(x => x.id === id) || {};
 showCustomConfirm("삭제하시겠습니까?", function() {
 document.getElementById('loadingOverlay').style.display = 'flex';
 google.script.run
-.withSuccessHandler(() => { fetchInitialData(); showToast("🗑️ 담당자가 삭제되었습니다."); })
+.withSuccessHandler((res) => {
+if (!res || !res.success) {
+document.getElementById('loadingOverlay').style.display = 'none';
+showToast("❌ 담당자 삭제 실패: " + ((res && res.message) || '다시 시도해 주세요.'));
+return;
+}
+resetContactForm();
+try { if (typeof v3ContactForm === 'function') v3ContactForm(false); } catch (eV) {}
+fetchInitialData(false, true);
+showToast("🗑️ 담당자가 삭제되었습니다.");
+})
+.withFailureHandler((err) => {
+document.getElementById('loadingOverlay').style.display = 'none';
+showToast("❌ 담당자 삭제 오류: " + ((err && err.message) || err));
+})
 .handleAction({ action: "deleteContact", targetId: id, name: delC.name || '', phone: delC.phone || '', email: delC.email || '' });
 });
 }
@@ -4657,7 +4711,21 @@ const delB = (allBizPartners || []).find(x => String(x.id) === String(id)) || {}
 showCustomConfirm("해당 거래처를 삭제하시겠습니까?", function() {
 document.getElementById('loadingOverlay').style.display = 'flex';
 google.script.run
-.withSuccessHandler(() => { fetchInitialData(); showToast("🗑️ 거래처 삭제 완료"); })
+.withSuccessHandler((res) => {
+if (!res || !res.success) {
+document.getElementById('loadingOverlay').style.display = 'none';
+showToast("❌ 거래처 삭제 실패: " + ((res && res.message) || '다시 시도해 주세요.'));
+return;
+}
+resetBizForm();
+try { if (typeof v3BizForm === 'function') v3BizForm(false); } catch (eV) {}
+fetchInitialData(false, true);
+showToast("🗑️ 거래처 삭제 완료");
+})
+.withFailureHandler((err) => {
+document.getElementById('loadingOverlay').style.display = 'none';
+showToast("❌ 거래처 삭제 오류: " + ((err && err.message) || err));
+})
 .handleAction({ action: "deleteBizPartner", id: id, company: delB.company || '' });
 });
 }
@@ -4697,6 +4765,21 @@ document.getElementById('loadingOverlay').style.display = 'flex';
 const actionType = editId ? "updateBizPartner" : "saveBizPartner";
 google.script.run
 .withSuccessHandler((res) => {
+if (!res || !res.success) {
+document.getElementById('loadingOverlay').style.display = 'none';
+showToast("❌ 거래처 저장 실패: " + ((res && res.message) || '다시 시도해 주세요.'));
+return;
+}
+const finishBizSave = () => {
+resetBizForm();
+closeBizModal();
+fetchInitialData(false, true);
+if (res && res.isOverwrite) {
+showToast(`✅ 동일 사업자번호 확인: [${res.company || comp}] 최신 정보로 자동 업데이트 완료!`);
+} else {
+showToast(editId ? "✅ 거래처 수정 완료!" : "✅ 거래처 등록 및 담당자 연동 완료!");
+}
+};
 if (cName) {
 const cleanPhone = cPhone ? cPhone.replace(/[^0-9]/g, '') : '';
 const isExistContact = allContacts.some(c => {
@@ -4706,21 +4789,19 @@ if (exPhone && exPhone === cleanPhone) return true;
 }
 return c.name === cName && (c.org || '') === (cOrg || '');
 });
-// 중복되지 않은 신규 담당자일 때만 시트에 연동 등록
+// 중복되지 않은 신규 담당자일 때만 시트에 연동 등록 후 전체 동기화
 if (!isExistContact) {
-const today = new Date().toISOString().split('T')[0];
+const today = (typeof getTodayKstYmd === 'function') ? getTodayKstYmd() : new Date().toISOString().split('T')[0];
 const contactData = [cRegion || "기타", cOrg, cName, cRole || "거래처담당", '', today, '', cPhone, cEmail];
-google.script.run.handleAction({ action: "saveContact", rowData: contactData });
+google.script.run.withSuccessHandler(finishBizSave).withFailureHandler(finishBizSave).handleAction({ action: "saveContact", rowData: contactData });
+return;
 }
 }
-resetBizForm();
-closeBizModal();
-fetchInitialData();
-if (res && res.isOverwrite) {
-showToast(`✅ 동일 사업자번호 확인: [${res.company || comp}] 최신 정보로 자동 업데이트 완료!`);
-} else {
-showToast(editId ? "✅ 거래처 수정 완료!" : "✅ 거래처 등록 및 담당자 연동 완료!");
-}
+finishBizSave();
+})
+.withFailureHandler((err) => {
+document.getElementById('loadingOverlay').style.display = 'none';
+showToast("❌ 거래처 저장 오류: " + ((err && err.message) || err));
 })
 .handleAction({ action: actionType, rowData: rowData, id: editId || '', origCompany: origB ? origB.company : '' });
 }
@@ -4782,6 +4863,9 @@ renderQuickRecvOptions([]);
 google.script.run
 .withSuccessHandler((res) => {
 if (res && res.success && res.list && res.list.length > 0) {
+res.list.forEach(item => {
+if (item && !allBizPartners.some(ex => String(ex.id) === String(item.id))) allBizPartners.push(item);
+});
 renderQuickRecvOptions(res.list);
 if (sel && sel.options.length > 1) {
 sel.selectedIndex = 1;
@@ -4827,7 +4911,7 @@ region: c.region || '',
 phone: c.phone || '',
 email: c.email || '',
 bizNo: '',
-address: c.region || ''
+address: c.address || c.region || ''
 });
 });
 (allBizPartners || []).forEach(b => {
@@ -4991,9 +5075,9 @@ return true;
 continue;
 }
 
-// 3) MM/DD, MM-DD, MM.DD, MM월 DD일 (구글 시트에 '10/20', '10/21', '10/27' 등으로 저장한 경우)
+// 3) MM/DD, MM-DD, MM.DD, MM월 DD일 (구글 시트에 '10/20', '10/21', '10/27' 등으로 저장한 경우 — 연도가 없는 일정만)
 const md = raw.match(/^(\d{1,2})\s*[.\-\/월\s]\s*(\d{1,2})\s*[일.\s]*$/);
-if (md) {
+if (md && !s.hasExplicitYear) {
 if (md[1].padStart(2, '0') === tMonth && md[2].padStart(2, '0') === tDay) {
 return true;
 }
@@ -5316,7 +5400,7 @@ card.innerHTML = `
 <div class="clickable-row" onclick="openDocWriterFromSaved('${r.id}')" style="font-weight:bold; font-size:14px; margin-bottom:4px; color:#1e3a8a; text-decoration:underline;">
 [${r.recvCompany || '거래처'}] ${r.project || '공사명'}
 </div>
-<div style="font-size:13px; font-weight:bold; color:#1a365d; margin:4px 0;">₩ ${Number(String(r.totalAmount || 0).replace(/[^\d]/g, '')).toLocaleString()} 원</div>
+<div style="font-size:13px; font-weight:bold; color:#1a365d; margin:4px 0;">₩ ${Number(String(r.totalAmount || 0).replace(/[^\d.-]/g, '')).toLocaleString()} 원</div>
 <div class="doc-steps">${stepsHtml}</div>
 <div style="display:flex; justify-content:flex-end; align-items:center; gap:4px; margin-top:8px; flex-wrap:wrap;">
 ${taxBtnHtml}
@@ -5403,8 +5487,9 @@ function pickContractSite_(id) {
 // 공사명이 계약현장과 같으면 저절로 계약 단가 사용 (파일추출·저장된 문서 열기 포함)
 function contractAutoCheck_() {
   var sec = document.getElementById('docWriterSection'); if (!sec || sec.style.display === 'none' || !(contractSites || []).length) return;
+  if (currentDocType === 'PO' || currentDocType === 'INV') return;
   var proj = ctNorm_((document.getElementById('fieldProject') || {}).innerText), comp = ctNorm_((document.getElementById('recvCompany') || {}).innerText);
-  if (__activeContract && ctNorm_(__activeContract.project) === proj) { applyContractPrices_(false); return; }
+  if (__activeContract && ctNorm_(__activeContract.project) === proj && (!comp || !__activeContract.company || ctNorm_(__activeContract.company) === comp)) { applyContractPrices_(false); return; }
   var c = proj ? (contractSites || []).find(function(x) { return ctNorm_(x.project) === proj && (!comp || !x.company || ctNorm_(x.company) === comp); }) : null;
   if (!c) { if (__activeContract) { __activeContract = null; clearContractMarks_(); renderContractSelect_(); } return; }
   __activeContract = c; var n = applyContractPrices_(false); renderContractSelect_();
@@ -5577,7 +5662,11 @@ if (document.getElementById('suppEditBizType')) document.getElementById('suppEdi
 if (document.getElementById('suppEditBizItem')) document.getElementById('suppEditBizItem').value = profile.bizItem || '';
 if (document.getElementById('suppEditEmail')) document.getElementById('suppEditEmail').value = profile.email || '';
 if (document.getElementById('suppEditHometaxId')) document.getElementById('suppEditHometaxId').value = profile.hometaxId || '';
-document.getElementById('previewEditSealImg').src = profile.seal || '';
+const sealPrevEl = document.getElementById('previewEditSealImg');
+if (sealPrevEl) {
+if (profile.seal && /^data:image\//i.test(profile.seal)) sealPrevEl.src = profile.seal;
+else sealPrevEl.removeAttribute('src');
+}
 document.getElementById('supplierEditModal').style.display = 'flex';
 }
 function closeSupplierEditModal() {
@@ -5588,7 +5677,30 @@ const file = ev.target.files[0];
 if (!file) return;
 const reader = new FileReader();
 reader.onload = function(e) {
-document.getElementById('previewEditSealImg').src = e.target.result;
+const rawData = e.target.result || '';
+const img = new Image();
+img.onload = function() {
+try {
+let maxDim = 150, out = rawData;
+for (let step = 0; step < 4; step++) {
+const sc = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+const cv = document.createElement('canvas');
+cv.width = Math.max(1, Math.round(img.width * sc));
+cv.height = Math.max(1, Math.round(img.height * sc));
+cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+out = cv.toDataURL('image/png');
+if (out.length <= 8200) break;
+out = cv.toDataURL('image/jpeg', 0.72);
+if (out.length <= 8200) break;
+maxDim = Math.round(maxDim * 0.75);
+}
+document.getElementById('previewEditSealImg').src = out;
+} catch (eCv) {
+document.getElementById('previewEditSealImg').src = rawData;
+}
+};
+img.onerror = function() { document.getElementById('previewEditSealImg').src = rawData; };
+img.src = rawData;
 };
 reader.readAsDataURL(file);
 }
@@ -5596,8 +5708,10 @@ function saveSupplierInfo() {
 const val = document.getElementById('docRegionSelect').value;
 const name = document.getElementById('suppEditName').value.trim();
 if (!name) { showToast("⚠️ 상호명을 입력하세요."); return; }
-const sealData = document.getElementById('previewEditSealImg').src || "";
 const prev = defaultCompanyProfiles[val] || {};
+const previewEl = document.getElementById('previewEditSealImg');
+const rawSealAttr = previewEl ? (previewEl.getAttribute('src') || '') : '';
+const sealData = /^data:image\//i.test(rawSealAttr) ? rawSealAttr : (prev.seal || '');
 defaultCompanyProfiles[val] = Object.assign({}, prev, {
 name: name,
 bizNo: document.getElementById('suppEditBizNo').value.trim(),
@@ -5612,11 +5726,15 @@ hometaxId: document.getElementById('suppEditHometaxId') ? document.getElementByI
 seal: sealData
 });
 try { localStorage.setItem('my_work_supplier_profiles_v1', JSON.stringify(defaultCompanyProfiles)); } catch (e) {}
-if (sealData) {
-google.script.run.saveStampToServer(val, sealData);
+if (sealData && /^data:image\//i.test(sealData)) {
+google.script.run
+.withFailureHandler(function(err) { showToast("⚠️ 직인 서버 저장 실패(용량 초과 등): " + ((err && err.message) || err)); })
+.saveStampToServer(val, sealData);
 }
 try {
-google.script.run.handleAction({ action: 'saveSupplierProfile', key: val, profile: {
+google.script.run
+.withFailureHandler(function(err) { showToast("⚠️ 공급자 정보 서버 저장 실패: " + ((err && err.message) || err)); })
+.handleAction({ action: 'saveSupplierProfile', key: val, profile: {
 name: defaultCompanyProfiles[val].name,
 bizNo: defaultCompanyProfiles[val].bizNo,
 ceo: defaultCompanyProfiles[val].ceo,
@@ -5669,6 +5787,7 @@ function onMfrChange() {
 showToast("제조사가 변경되었습니다. 해당 단가표로 적용됩니다.");
 }
 function switchDocTab(type, ev) {
+if (currentDocType !== type) window.lastPdfMeta = null;
 currentDocType = type;
 try { var dts = document.getElementById('docTypeSwitch'); if (dts && dts.value !== type) dts.value = type; } catch (eDts) {}
 if (ev) {
@@ -5822,6 +5941,7 @@ function openDocWriterNew() {
 currentWorkspaceApp = 'doc';
 try { __activeContract = null; loadContractSites_(false, function() { renderContractSelect_(); contractAutoQueue_(); }); } catch (eCt) {}
 window.__hqInvLast = null;   // 다른 문서를 열면 '방금 만든 송장' 기억을 지움 (다른 송장을 덮어쓰지 않게)
+window.lastPdfMeta = null;
 if (typeof setActiveDockTab === 'function') setActiveDockTab('doc');
 const mainCont = document.getElementById('mainContainer');
 const docSection = document.getElementById('docWriterSection');
@@ -5834,7 +5954,7 @@ try {
 currentEditingDocId = null;
 document.getElementById('fieldProject').innerText = '';
 document.getElementById('fieldMainContractor').innerText = '';
-document.getElementById('fieldDate').value = new Date().toISOString().substring(0, 10);
+document.getElementById('fieldDate').value = (typeof getTodayKstYmd === 'function') ? getTodayKstYmd() : new Date().toISOString().substring(0, 10);
 document.getElementById('fieldDeliveryDate').value = '';
 if (document.getElementById('fieldLocation')) document.getElementById('fieldLocation').innerText = '';
 document.getElementById('recvCompany').innerText = '';
@@ -5873,6 +5993,7 @@ function openDocWriterFromSaved(docId) {
 currentWorkspaceApp = 'doc';
 try { __activeContract = null; loadContractSites_(false, function() { renderContractSelect_(); contractAutoQueue_(); }); } catch (eCt) {}
 window.__hqInvLast = null;   // 다른 문서를 열면 '방금 만든 송장' 기억을 지움 (다른 송장을 덮어쓰지 않게)
+window.lastPdfMeta = null;
 if (typeof setActiveDockTab === 'function') setActiveDockTab('doc');
 const modal = document.getElementById('docHistoryModal');
 if (modal) modal.style.display = 'none';
@@ -5997,23 +6118,24 @@ function createItemRowElem(no, name, unit, qty, price, amount, note, basePrice, 
 var _sp = splitAutoNote_(note);
 note = _sp.user;
 autoNote = [String(autoNote || '').trim(), _sp.auto].filter(Boolean).join(' · ');
+var _escAttr = function(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
 const tr = document.createElement('tr');
 tr.innerHTML = `
 <td style="text-align:center;">${no}</td>
 <td>
 <div class="search-cell-wrap" style="position:relative;">
-<input type="text" class="cell-input item-name-input" value="${name || ''}" placeholder="품명/규격" onclick="showItemListDropdown(event, this)" oninput="filterItemListDropdown(this)" />
+<input type="text" class="cell-input item-name-input" value="${_escAttr(name)}" placeholder="품명/규격" onclick="showItemListDropdown(event, this)" oninput="filterItemListDropdown(this)" />
 <button type="button" class="btn-row-action btn-p-cost" onclick="openPCostModal(this)">원가</button>
 <div class="inline-item-dropdown" style="position:absolute; top:100%; left:0; width:100%; max-height:220px; overflow-y:auto; background:#ffffff; border:2px solid #1F5FD6; border-radius:4px; z-index:99999; display:none; box-shadow:0 6px 16px rgba(0,0,0,0.25);"></div>
 </div>
 </td>
-<td><input type="text" class="cell-input text-center" value="${unit || ''}" placeholder="" style="text-align:center;" /></td>
+<td><input type="text" class="cell-input text-center" value="${_escAttr(unit)}" placeholder="" style="text-align:center;" /></td>
 <td><input type="text" inputmode="decimal" class="cell-input text-right item-qty" value="${qty !== undefined && qty !== null ? qtyFmt_(qty) : ''}" placeholder="" oninput="calculateRow(this)" style="text-align:right;" /></td>
-<td><input type="text" class="cell-input text-right item-price" value="${price ? Number(price).toLocaleString() : ''}" oninput="calculateRow(this)" style="text-align:right;" /></td>
-<td style="text-align:right; font-weight:bold;" class="item-amount">${amount ? Number(amount).toLocaleString() : '0'}</td>
+<td><input type="text" class="cell-input text-right item-price" value="${price !== undefined && price !== null && String(price).trim() !== '' ? Number(String(price).replace(/[^\d.-]/g, '')).toLocaleString() : ''}" oninput="calculateRow(this)" style="text-align:right;" /></td>
+<td style="text-align:right; font-weight:bold;" class="item-amount">${amount !== undefined && amount !== null && String(amount).trim() !== '' ? Number(String(amount).replace(/[^\d.-]/g, '')).toLocaleString() : '0'}</td>
 <td>
 <div style="display:flex; justify-content:space-between; align-items:center; gap:2px;">
-<input type="text" class="cell-input item-note" value="${note || ''}" placeholder="비고" oninput="onItemNoteInput(this)" />
+<input type="text" class="cell-input item-note" value="${_escAttr(note)}" placeholder="비고" oninput="onItemNoteInput(this)" />
 <button type="button" class="btn-row-action btn-calc-view" onclick="showCalcDetail(this)" style="display:${calcDesc ? 'inline-block' : 'none'};">근거</button>
 <button type="button" class="btn-todo-del" style="padding:1px 4px; font-size:10px;" onclick="removeItemRow(this)">✕</button>
 </div>
@@ -6526,6 +6648,7 @@ document.querySelectorAll('#itemsBody tr').forEach(tr => {
 const base = parseFloat(tr.dataset.basePrice) || 0;
 if (base > 0) {
 const applied = Math.ceil((base * rate) / 100) * 100;
+tr.dataset.manualPrice = '1';
 tr.querySelector('.item-price').value = applied.toLocaleString();
 calculateRow(tr.querySelector('.item-price'));
 }
@@ -7169,7 +7292,7 @@ targetTr.dataset.basePrice = data.basePrice;
 const priceInput = targetTr.querySelector('.item-price');
 const amountTd = targetTr.querySelector('.item-amount');
 if (priceInput) priceInput.value = data.unitPrice.toLocaleString();
-if (amountTd) amountTd.innerText = (data.unitPrice * qty).toLocaleString();
+if (amountTd) amountTd.innerText = Math.round(data.unitPrice * qty).toLocaleString();
 targetTr.dataset.calcDesc = data.calcDesc;
 const btnCalc = targetTr.querySelector('.btn-calc-view');
 if (btnCalc) {
@@ -7315,9 +7438,18 @@ if (!docPayload.project) { showToast("⚠️ 공사명을 기입하세요."); re
 document.getElementById('loadingOverlay').style.display = 'flex';
 google.script.run
 .withSuccessHandler((res) => {
-currentEditingDocId = res.docId;
-fetchInitialData();
+if (!res || !res.success) {
+document.getElementById('loadingOverlay').style.display = 'none';
+showToast("❌ 문서대장 저장 실패: " + ((res && res.message) || '다시 시도해 주세요.'));
+return;
+}
+if (res.docId) currentEditingDocId = res.docId;
+fetchInitialData(false, true);
 if (!isSilent) showToast("✅ 문서대장 저장 완료");
+})
+.withFailureHandler((err) => {
+document.getElementById('loadingOverlay').style.display = 'none';
+showToast("❌ 문서대장 저장 오류: " + ((err && err.message) || err));
 })
 .handleAction({ action: "saveDocument", doc: docPayload });
 }
@@ -7328,8 +7460,8 @@ items.push({
 name: tr.querySelector('.item-name-input').value,
 unit: tr.querySelectorAll('input')[1].value,
 qty: tr.querySelector('.item-qty').value,
-price: tr.querySelector('.item-price').value.replace(/[^\d]/g, ''),
-amount: tr.querySelector('.item-amount').innerText.replace(/[^\d]/g, ''),
+price: tr.querySelector('.item-price').value.replace(/[^\d.-]/g, ''),
+amount: tr.querySelector('.item-amount').innerText.replace(/[^\d.-]/g, ''),
 note: tr.querySelector('.item-note').value,
 basePrice: tr.dataset.basePrice || 0,
 calcDesc: tr.dataset.calcDesc || '',
@@ -7344,17 +7476,21 @@ tr.dataset.exName = tr.querySelector('.item-name-input').value.trim();
 tr.dataset.exQty = String(tr.querySelector('.item-qty').value).trim();
 tr.dataset.exUnit = String(tr.querySelectorAll('input')[1].value).trim();
 delete tr.dataset.exAi; delete tr.dataset.exRule;   // 불일치 기록은 첫 저장 때 한 번만
-var _p = Number(tr.querySelector('.item-price').value.replace(/[^\d]/g, '')) || 0;
+var _p = Number(tr.querySelector('.item-price').value.replace(/[^\d.-]/g, '')) || 0;
 if (_p > 0) tr.dataset.exPrice = String(Math.round(_p / _r));
 }
 });
 const rateVal = ((parseFloat(document.getElementById('docRateInput').value) || 100) / 100).toFixed(2);
+const curTypeVal = currentDocType || 'PO';
+const defaultFlow = (curTypeVal === 'EST') ? '견적' : ((curTypeVal === 'TAX' || curTypeVal === 'INV') ? '출고' : '발주');
+const existingDoc = currentEditingDocId ? (allDocRecords || []).find(x => x && String(x.id) === String(currentEditingDocId)) : null;
+const preservedFlow = (existingDoc && String(existingDoc.docType || '') === curTypeVal && existingDoc.flowStatus) ? existingDoc.flowStatus : defaultFlow;
 return {
 id: currentEditingDocId,
-docType: currentDocType || 'PO',
+docType: curTypeVal,
 date: document.getElementById('fieldDate').value,
 deliveryDate: document.getElementById('fieldDeliveryDate').value,
-flowStatus: (currentDocType === 'EST') ? '견적' : '발주',
+flowStatus: preservedFlow,
 region: document.getElementById('docRegionSelect').value,
 suppName: document.getElementById('suppName').innerText,
 mfrKey: document.getElementById('docMfrSelect').value,
@@ -7385,7 +7521,7 @@ const project = document.getElementById('fieldProject').innerText.trim() || '공
 const docTitle = document.getElementById('docMainTitle').innerText.replace(/\s+/g, '') || '서류';
 // 지금 화면(거래처용/본사용)과 맞는 PDF를 먼저 저장했는지 확인 — 다른 PDF 링크가 잘못 나가지 않게
 var lm = window.lastPdfMeta;
-if (!lm || lm.project !== project.trim() || !!lm.hq !== !!window.docHqCopy) {
+if (!lm || lm.project !== project.trim() || lm.docType !== (currentDocType || 'PO') || !!lm.hq !== !!window.docHqCopy) {
 // PDF가 아직 없으면 알아서 PDF를 저장한 뒤 메일 창을 염 (예전엔 'PDF 먼저 저장' 안내만 띄우고 멈췄음)
 if (window.__pdfThenMail) return;   // 이미 만드는 중
 window.__pdfThenMail = true;
@@ -7456,6 +7592,12 @@ const proj = document.getElementById('fieldProject').innerText.trim();
 if (!proj) {
 showToast("⚠️ 공사명을 먼저 입력해 주세요.");
 return;
+}
+if (currentDocType === 'INV') {
+const hqFr = document.querySelector('#hqInvPreview iframe');
+if (hqFr && hqFr.contentWindow) {
+try { hqFr.contentWindow.focus(); hqFr.contentWindow.print(); return; } catch (eIp) {}
+}
 }
 const sheet = document.getElementById('printSheet');
 const printContainer = document.getElementById('printContainer');
@@ -7553,6 +7695,7 @@ let w = 0; String(txt || '').split('').forEach(function(ch) { w += /[\u1100-\u11
 const cap = window.docHqCopy ? 25 : 16.8;   // 본사용은 품명 칸이 넓음
 return w <= cap ? 12 : Math.max(7.5, Math.floor(12 * cap / w * 10) / 10);
 };
+const _escPdf = function(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
 let subTotalSum = 0;
 itemTrs.forEach((tr, idx) => {
 const nameVal = tr.querySelector('.item-name-input') ? tr.querySelector('.item-name-input').value : '';
@@ -7567,12 +7710,12 @@ subTotalSum += amtVal;
 itemsHtml += `
 <tr>
 <td style="text-align:center; font-size:12px; font-weight:400;">${idx + 1}</td>
-<td style="text-align:left; padding-left:5px; font-size:${fitNameFont_(nameVal)}px !important; font-weight:400; white-space:nowrap; overflow:hidden; letter-spacing:-0.2px;">${nameVal}</td>
-<td style="text-align:center; font-size:12px; font-weight:400;">${unitVal}</td>
-<td style="text-align:right; font-size:12px; font-weight:400;">${qtyFmt_(qtyVal)}</td>
-${window.docHqCopy ? '' : `<td style="text-align:right; font-size:12px; font-weight:400;">${priceVal}</td>
+<td style="text-align:left; padding-left:5px; font-size:${fitNameFont_(nameVal)}px !important; font-weight:400; white-space:nowrap; overflow:hidden; letter-spacing:-0.2px;">${_escPdf(nameVal)}</td>
+<td style="text-align:center; font-size:12px; font-weight:400;">${_escPdf(unitVal)}</td>
+<td style="text-align:right; font-size:12px; font-weight:400;">${_escPdf(qtyFmt_(qtyVal))}</td>
+${window.docHqCopy ? '' : `<td style="text-align:right; font-size:12px; font-weight:400;">${_escPdf(priceVal)}</td>
 <td style="text-align:right; font-size:12px; font-weight:700;">${amtVal.toLocaleString()}</td>`}
-<td style="text-align:left; padding-left:4px; font-size:12px; font-weight:400;">${noteVal}</td>
+<td style="text-align:left; padding-left:4px; font-size:12px; font-weight:400;">${_escPdf(noteVal)}</td>
 </tr>
 `;
 });
@@ -7581,19 +7724,19 @@ const vatSum = vatInDoc ? 0 : Math.round(subTotalSum * 0.1);
 const grandSum = subTotalSum + vatSum;
 const dateStr = toKoreanDate(document.getElementById('fieldDate').value);
 const delivStr = toKoreanDate(document.getElementById('fieldDeliveryDate').value);
-const mainContrRow = (currentDocType === 'PO') ? `<tr><th>발 주 처</th><td>${document.getElementById('fieldMainContractor').innerText}</td><th>납품요구일</th><td>${delivStr}</td></tr>` : '';
+const mainContrRow = (currentDocType === 'PO') ? `<tr><th>발 주 처</th><td>${_escPdf(document.getElementById('fieldMainContractor').innerText)}</td><th>납품요구일</th><td>${_escPdf(delivStr)}</td></tr>` : '';
 const sealImgElem = document.getElementById('suppSealImg');
-const hasSeal = sealImgElem && sealImgElem.src && document.getElementById('sealStampToggle').checked;
+const hasSeal = sealImgElem && sealImgElem.src && /^data:image\//i.test(sealImgElem.getAttribute('src') || '') && document.getElementById('sealStampToggle').checked;
 /* 도장 투명화: PDF HTML 내에서도 mix-blend-mode: multiply 및 투명도 유지 */
 const sealHtml = hasSeal ? `<img src="${sealImgElem.src}" style="position:absolute; right:4px; top:50%; transform:translateY(-50%); width:46px; height:46px; mix-blend-mode:multiply; opacity:0.92;" />` : '';
 const finalPrintHtml = `
 <div class="print-page-wrapper">
-<div class="doc-title">${document.getElementById('docMainTitle').innerText}</div>
+<div class="doc-title">${_escPdf(document.getElementById('docMainTitle').innerText)}</div>
 <table class="doc-table">
 <colgroup><col style="width:14%;"><col style="width:36%;"><col style="width:14%;"><col style="width:36%;"></colgroup>
-<tr><th>공 사 명</th><td>${proj}</td><th>일 자</th><td>${dateStr}</td></tr>
+<tr><th>공 사 명</th><td>${_escPdf(proj)}</td><th>일 자</th><td>${_escPdf(dateStr)}</td></tr>
 ${mainContrRow}
-<tr><th>납품장소</th><td colspan="3">${document.getElementById('fieldLocation').innerText}</td></tr>
+<tr><th>납품장소</th><td colspan="3">${_escPdf(document.getElementById('fieldLocation').innerText)}</td></tr>
 </table>
 <table style="width:100%; border:none; border-collapse:collapse; margin-bottom:6px; table-layout:fixed;">
 <tr>
@@ -7601,12 +7744,12 @@ ${mainContrRow}
 <table class="doc-table party-table-left" style="width:100% !important; height:156px !important; margin-bottom:0;">
 <colgroup><col style="width:21%;"><col style="width:79%;"></colgroup>
 <tr style="height:24px;"><th colspan="2" style="height:24px; padding:2px 3px;">${(currentDocType==='INV')?'[ 받는분 (수하인) ]':((currentDocType==='EST')?'[ 귀하 (수신처) ]':'[ 수신처 (발주자) ]')}</th></tr>
-<tr style="height:22px;"><th style="height:22px; padding:2px 2px;">상 호</th><td style="height:22px; padding:2px 4px; white-space:nowrap; overflow:hidden;">${document.getElementById('recvCompany').innerText}</td></tr>
-<tr style="height:22px;"><th style="height:22px; padding:2px 2px;">등록번호</th><td style="height:22px; padding:2px 4px; white-space:nowrap; overflow:hidden;">${document.getElementById('recvBizNo').innerText}</td></tr>
-<tr style="height:22px;"><th style="height:22px; padding:2px 2px;">대표/담당</th><td style="height:22px; padding:2px 4px; white-space:nowrap; overflow:hidden;">${document.getElementById('recvContact').innerText}</td></tr>
-<tr style="height:22px;"><th style="height:22px; padding:2px 2px;">주 소</th><td class="single-line-addr" style="height:22px; padding:2px 4px; font-size:${fitAddrPdfFont_(document.getElementById('recvAddress').innerText.trim())}px !important; white-space:nowrap !important; overflow:hidden !important; letter-spacing:-0.25px;">${document.getElementById('recvAddress').innerText.trim()}</td></tr>
-<tr style="height:22px;"><th style="height:22px; padding:2px 2px;">전화/팩스</th><td style="height:22px; padding:2px 4px; white-space:nowrap; overflow:hidden;">${document.getElementById('recvTel').innerText}</td></tr>
-<tr style="height:22px;"><th style="height:22px; padding:2px 2px;">이 메 일</th><td style="height:22px; padding:2px 4px; white-space:nowrap; overflow:hidden;">${document.getElementById('recvEmail').innerText}</td></tr>
+<tr style="height:22px;"><th style="height:22px; padding:2px 2px;">상 호</th><td style="height:22px; padding:2px 4px; white-space:nowrap; overflow:hidden;">${_escPdf(document.getElementById('recvCompany').innerText)}</td></tr>
+<tr style="height:22px;"><th style="height:22px; padding:2px 2px;">등록번호</th><td style="height:22px; padding:2px 4px; white-space:nowrap; overflow:hidden;">${_escPdf(document.getElementById('recvBizNo').innerText)}</td></tr>
+<tr style="height:22px;"><th style="height:22px; padding:2px 2px;">대표/담당</th><td style="height:22px; padding:2px 4px; white-space:nowrap; overflow:hidden;">${_escPdf(document.getElementById('recvContact').innerText)}</td></tr>
+<tr style="height:22px;"><th style="height:22px; padding:2px 2px;">주 소</th><td class="single-line-addr" style="height:22px; padding:2px 4px; font-size:${fitAddrPdfFont_(document.getElementById('recvAddress').innerText.trim())}px !important; white-space:nowrap !important; overflow:hidden !important; letter-spacing:-0.25px;">${_escPdf(document.getElementById('recvAddress').innerText.trim())}</td></tr>
+<tr style="height:22px;"><th style="height:22px; padding:2px 2px;">전화/팩스</th><td style="height:22px; padding:2px 4px; white-space:nowrap; overflow:hidden;">${_escPdf(document.getElementById('recvTel').innerText)}</td></tr>
+<tr style="height:22px;"><th style="height:22px; padding:2px 2px;">이 메 일</th><td style="height:22px; padding:2px 4px; white-space:nowrap; overflow:hidden;">${_escPdf(document.getElementById('recvEmail').innerText)}</td></tr>
 </table>
 </td>
 <td style="width:2%; border:none; padding:0;"></td>
@@ -7614,10 +7757,10 @@ ${mainContrRow}
 <table class="doc-table party-table-right" style="width:100% !important; height:156px !important; margin-bottom:0;">
 <colgroup><col style="width:23%;"><col style="width:31%;"><col style="width:16%;"><col style="width:30%;"></colgroup>
 <tr style="height:24px;"><th colspan="4" style="height:24px; padding:2px 3px;">${(currentDocType==='INV')?'[ 보내는분 (송하인) ]':((currentDocType==='EST')?'[ 공급자 (발신처) ]':'[ 발신처 (공급자) ]')}</th></tr>
-<tr style="height:26px;"><th style="height:26px; padding:2px 2px;">등록번호</th><td colspan="3" style="height:26px; padding:2px 4px; white-space:nowrap; overflow:hidden;">${document.getElementById('suppBizNo').innerText}</td></tr>
-<tr style="height:28px;"><th style="height:28px; padding:2px 2px;">상 호</th><td style="height:28px; padding:2px 4px; white-space:nowrap; overflow:hidden;">${document.getElementById('suppName').innerText}</td><th style="height:28px; padding:2px 2px;">대표자</th><td style="height:28px; padding:2px 4px; position:relative; text-align:center; white-space:nowrap;">${document.getElementById('suppCeo').innerText}${sealHtml}</td></tr>
-<tr style="height:26px;"><th style="height:26px; padding:2px 3px; font-size:11px !important; letter-spacing:-0.45px;">사업장주소</th><td colspan="3" class="single-line-addr" style="height:26px; padding:2px 6px; font-size:10.5px !important; white-space:nowrap !important; overflow:hidden !important; letter-spacing:-0.3px;">${document.getElementById('suppAddress').innerText}</td></tr>
-<tr style="height:26px;"><th style="height:26px; padding:2px 2px;">전 화</th><td style="height:26px; padding:2px 4px; white-space:nowrap; overflow:hidden;">${document.getElementById('suppVal1').innerText}</td><th style="height:26px; padding:2px 2px;">팩 스</th><td style="height:26px; padding:2px 4px; white-space:nowrap; overflow:hidden;">${document.getElementById('suppVal2').innerText}</td></tr>
+<tr style="height:26px;"><th style="height:26px; padding:2px 2px;">등록번호</th><td colspan="3" style="height:26px; padding:2px 4px; white-space:nowrap; overflow:hidden;">${_escPdf(document.getElementById('suppBizNo').innerText)}</td></tr>
+<tr style="height:28px;"><th style="height:28px; padding:2px 2px;">상 호</th><td style="height:28px; padding:2px 4px; white-space:nowrap; overflow:hidden;">${_escPdf(document.getElementById('suppName').innerText)}</td><th style="height:28px; padding:2px 2px;">대표자</th><td style="height:28px; padding:2px 4px; position:relative; text-align:center; white-space:nowrap;">${_escPdf(document.getElementById('suppCeo').innerText)}${sealHtml}</td></tr>
+<tr style="height:26px;"><th style="height:26px; padding:2px 3px; font-size:11px !important; letter-spacing:-0.45px;">사업장주소</th><td colspan="3" class="single-line-addr" style="height:26px; padding:2px 6px; font-size:10.5px !important; white-space:nowrap !important; overflow:hidden !important; letter-spacing:-0.3px;">${_escPdf(document.getElementById('suppAddress').innerText)}</td></tr>
+<tr style="height:26px;"><th style="height:26px; padding:2px 2px;">전 화</th><td style="height:26px; padding:2px 4px; white-space:nowrap; overflow:hidden;">${_escPdf(document.getElementById('suppVal1').innerText)}</td><th style="height:26px; padding:2px 2px;">팩 스</th><td style="height:26px; padding:2px 4px; white-space:nowrap; overflow:hidden;">${_escPdf(document.getElementById('suppVal2').innerText)}</td></tr>
 <tr style="height:26px;"><th style="height:26px; padding:2px 2px;">비 고</th><td colspan="3" style="height:26px; padding:2px 4px; font-size:12px; font-weight:400; white-space:nowrap; overflow:hidden;">정품 규격 공급 및 하자보수 보증</td></tr>
 </table>
 </td>
@@ -7645,7 +7788,7 @@ ${window.docHqCopy ? `<colgroup><col style="width:6%;"><col style="width:52%;"><
 </table>
 <div style="border:1px solid #111; padding:6px; margin-top:6px; font-size:12px;">
 <div style="font-weight:700; margin-bottom:3px; font-size:12px;">📌 특이사항 및 전달사항</div>
-<div style="min-height:35px; white-space:pre-wrap; font-size:12px; font-weight:400;">${document.getElementById('docRemarks').innerText}</div>
+<div style="min-height:35px; white-space:pre-wrap; font-size:12px; font-weight:400;">${_escPdf(document.getElementById('docRemarks').innerText)}</div>
 </div>
 </div>
 `;
@@ -7665,7 +7808,7 @@ div, span { font-size: 12px; }
 const mfrSelect = document.getElementById('docMfrSelect');
 const p = {
 docType: currentDocType || 'PO',
-date: document.getElementById('fieldDate').value || new Date().toISOString().slice(0, 10),
+date: document.getElementById('fieldDate').value || ((typeof getTodayKstYmd === 'function') ? getTodayKstYmd() : new Date().toISOString().slice(0, 10)),
 suppName: document.getElementById('suppName').innerText || '(주)성원산업',
 mfrName: mfrSelect ? mfrSelect.selectedOptions[0].text : '기타',
 project: proj,
@@ -7686,31 +7829,32 @@ if (overlay) overlay.style.display = 'none';
 if (res && res.success && res.pdfUrl) {
 lastGeneratedPdfUrl = res.pdfUrl;
 if (payload.hqInv && res.fileName) { window.__hqInvLast = { key: hqInvKey_(), fileName: res.fileName }; try { hqInvPreviewRender_(); } catch (eHr) {} }
-window.lastPdfMeta = { project: (document.getElementById('fieldProject').innerText || '').trim(), hq: !!window.docHqCopy, name: res.fileName || '', revised: !!(res.revised || payload.revision) };
+window.lastPdfMeta = { project: (document.getElementById('fieldProject').innerText || '').trim(), docType: payload.docType || currentDocType || 'PO', hq: !!window.docHqCopy, name: res.fileName || '', revised: !!(res.revised || payload.revision) };
 localStorage.setItem('last_saved_pdf_url', res.pdfUrl);
 const targetFolderLabel = res.folderName || ('영업문서_' + (res.docCategory || 'PDF'));
 if (window.__pdfThenMail) { window.__pdfThenMail = false; showToast('☁️ PDF 저장 완료 — 메일 창을 열어요'); setTimeout(sendClientEmail, 300); return; }
 showToast("☁️ 구글 드라이브 [" + targetFolderLabel + "] 폴더에 PDF가 " + (res.overwritten ? "예전 파일에 덮어써졌어요 (같은 파일·같은 링크)" + (res.fileName ? " · " + res.fileName : "") : (res.revised ? "'수정' 이름으로 저장됐어요 · " + (res.fileName || "") : "저장되었습니다.")));
 openGeneratedPdf();
 } else {
-window.__pdfThenMail = false; showCustomAlert(res.message || "PDF 생성을 완료하지 못했습니다.", "구글 PDF 저장 안내");
+window.__pdfThenMail = false; showCustomAlert((res && (res.message || res.error)) || "PDF 생성을 완료하지 못했습니다.", "구글 PDF 저장 안내");
 }
 })
 .withFailureHandler(function(err) {
+window.__pdfThenMail = false;
 if (overlay) overlay.style.display = 'none';
-showCustomAlert("서버 통신 오류: " + err.message, "오류 안내");
+showCustomAlert("서버 통신 오류: " + ((err && err.message) || err), "오류 안내");
 })
 .handleAction({ action: "generateAndSavePdf", pdfPayload: payload }); };
 google.script.run
 .withSuccessHandler(function(r0) {
 if (r0 && r0.success && r0.pdfUrl) { savePdfFinal_ = null; lastGeneratedPdfUrl = r0.pdfUrl; if (overlay) overlay.style.display = 'none';
-  window.lastPdfMeta = { project: (document.getElementById('fieldProject').innerText || '').trim(), hq: !!window.docHqCopy, name: r0.fileName || '', revised: false };
+  window.lastPdfMeta = { project: (document.getElementById('fieldProject').innerText || '').trim(), docType: p.docType || currentDocType || 'PO', hq: !!window.docHqCopy, name: r0.fileName || '', revised: false };
   if (window.__pdfThenMail) { window.__pdfThenMail = false; setTimeout(sendClientEmail, 300); return; } showToast('☁️ PDF가 저장되었습니다.'); openGeneratedPdf(); return; }   // 예전 서버(쪽 번호 기능 전)
-if (!r0 || !r0.success || !r0.pdfBase64) { if (overlay) overlay.style.display = 'none'; showCustomAlert((r0 && (r0.message || r0.error)) || 'PDF 생성을 완료하지 못했습니다.', '구글 PDF 저장 안내'); return; }
+if (!r0 || !r0.success || !r0.pdfBase64) { window.__pdfThenMail = false; if (overlay) overlay.style.display = 'none'; showCustomAlert((r0 && (r0.message || r0.error)) || 'PDF 생성을 완료하지 못했습니다.', '구글 PDF 저장 안내'); return; }
 var sendBack = function(b64) { var p2 = Object.assign({}, p); delete p2.htmlString; delete p2.returnBytes; p2.pdfBase64 = b64; if (r0.invFileName) p2.invFileName = r0.invFileName; savePdfFinal_(p2); };
 addPdfPageNumbers_(r0.pdfBase64).then(sendBack).catch(function() { sendBack(r0.pdfBase64); });   // 쪽 번호를 못 찍어도 저장은 그대로
 })
-.withFailureHandler(function(err) { if (overlay) overlay.style.display = 'none'; showCustomAlert("서버 통신 오류: " + err.message, "오류 안내"); })
+.withFailureHandler(function(err) { window.__pdfThenMail = false; if (overlay) overlay.style.display = 'none'; showCustomAlert("서버 통신 오류: " + ((err && err.message) || err), "오류 안내"); })
 .handleAction({ action: "generateAndSavePdf", pdfPayload: Object.assign({}, p, { returnBytes: true }) });
 }
 /** 송장 PDF: 드라이브 '스페이스프로(구.한국화이바) › 송장(H)' 엑셀(H송장)과 같은 '거래명세서(납품, 송장) <공급받는자 보관용>' 양식
@@ -7740,7 +7884,7 @@ function buildHqInvoiceHtml_() {
   var esc = function(x) { return String(x == null ? '' : x).replace(/[&<>"]/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var fit = function(txt, cap, base, min) { var w = 0; String(txt || '').split('').forEach(function(ch) { w += /[ᄀ-ᇿ㄰-㆏가-힯一-鿿]/.test(ch) ? 1 : 0.55; }); return w <= cap ? base : Math.max(min, Math.floor(base * cap / w * 10) / 10); };
   var qf = function(v) { v = Number(String(v || '').replace(/,/g, '')) || 0; return Math.abs(v - Math.round(v)) < 1e-9 ? Math.round(v).toLocaleString('ko-KR') : v.toLocaleString('ko-KR', { maximumFractionDigits: 3 }); };
-  var date = (document.getElementById('fieldDate') || {}).value || new Date().toISOString().slice(0, 10), md = date.split('-'), mm = md[1] || '', dd = md[2] || '';
+  var date = (document.getElementById('fieldDate') || {}).value || ((typeof getTodayKstYmd === 'function') ? getTodayKstYmd() : new Date().toISOString().slice(0, 10)), md = date.split('-'), mm = md[1] || '', dd = md[2] || '';
   var items = Array.from(document.querySelectorAll('#itemsBody tr')).map(function(tr) {
     var ins = tr.querySelectorAll('input'), nameEl = tr.querySelector('.item-name-input'), qEl = tr.querySelector('.item-qty'), nEl = tr.querySelector('.item-note');
     return { name: nameEl ? nameEl.value.trim() : '', unit: ins[1] ? ins[1].value.trim() : '', qty: qEl ? qEl.value : '', note: nEl ? splitAutoNote_(nEl.value).user : '' };
@@ -7749,7 +7893,7 @@ function buildHqInvoiceHtml_() {
   // 명세서번호: 날짜 - 번호. 번호는 PDF를 저장할 때 서버가 드라이브 송장(H) 폴더를 보고 정함(같은 현장·날짜 송장이 있으면 다음 번호)
   var d8 = date.replace(/-/g, ''), serial = d8 + ' - __INVNO__';
   var stamp = hqInspectStamp_(date.replace(/-/g, '.'));
-  var sup = { no: '611-85-03686', name: '㈜스페이스프로 함양공장', fixFs: 9.5, ceo: '최 용 균', addr: '경남 함양군 수동명 산업단지길 76',
+  var sup = { no: '611-85-03686', name: '㈜스페이스프로 함양공장', fixFs: 9.5, ceo: '최 용 균', addr: '경남 함양군 수동면 산업단지길 76',
     seal: '<img src="__SPF_SEAL__" style="position:absolute;right:4px;top:50%;margin-top:-22px;width:52px;height:44px;" />' };
   var rc = $t('recvContact');
   // 공급받는자는 사업자등록증 그대로: 업체관리(거래처)에 있는 등록번호·상호·대표자·주소를 씀 (담당자 이름은 넣지 않음)
@@ -8153,7 +8297,8 @@ confirmCallback = null;
 <div id="mailModalAttachments" style="display:none; padding:10px 16px; background:#f1f5f9; border-top:1px solid #e2e8f0; font-size:12px;">
 </div>
 <!-- 모달 하단 버튼 액션 -->
-<div style="padding:10px 16px; border-top:1px solid #e2e8f0; background:#f8fafc; display:flex; justify-content:flex-end; gap:8px;">
+<div style="padding:10px 16px; border-top:1px solid #e2e8f0; background:#f8fafc; display:flex; justify-content:flex-end; flex-wrap:wrap; gap:8px;">
+<button type="button" id="btnMailToExtract" onclick="sendCurrentMailToExtractInbox()" style="padding:6px 12px; border-radius:6px; background:#0F766E; color:#fff; border:none; font-size:13px; font-weight:bold; cursor:pointer;">📥 추출함 보내기</button>
 <button type="button" onclick="replyCurrentMail()" style="padding:6px 12px; border-radius:6px; background:#1F5FD6; color:#fff; border:none; font-size:13px; font-weight:bold; cursor:pointer;">↩️ 답장</button>
 <button type="button" onclick="forwardCurrentMail()" style="padding:6px 12px; border-radius:6px; background:#1D4ED8; color:#fff; border:none; font-size:13px; font-weight:bold; cursor:pointer;">↪️ 전달</button>
 <button type="button" onclick="closeMailDetailModal()" style="padding:6px 12px; border-radius:6px; background:#e2e8f0; color:#475569; border:none; font-size:13px; cursor:pointer;">닫기</button>
@@ -8355,12 +8500,17 @@ bodyBox.innerText = mail.snippet + '\n\n(※ 전체 내용을 불러오지 못�
 return;
 }
 bodyBox.innerText = res.body;
-// 첨부파일 렌더링
+// 첨부파일 렌더링 (3MB 초과 대용량 파일은 모바일 메모리 보호 안내)
 if (res.attachments && res.attachments.length > 0 && attachBox) {
 attachBox.style.display = 'block';
 var attHtml = '<div style="font-weight:bold; margin-bottom:5px; color:#475569;">📎 첨부파일 (' + res.attachments.length + '개)</div>';
 res.attachments.forEach(function(att) {
-attHtml += '<div style="margin-top:4px;"><a href="' + att.dataUrl + '" download="' + att.name + '" style="color:#0284c7; text-decoration:underline; font-weight:bold; word-break:break-all;">' + att.name + '</a> <span style="color:#94a3b8; font-size:11px;">(' + att.size + ')</span></div>';
+var safeAttName = escapeHtmlMail(att.name || '첨부파일');
+if (att.tooLarge || !att.dataUrl) {
+attHtml += '<div style="margin-top:4px; color:#334155;">📄 <b>' + safeAttName + '</b> <span style="color:#B45309; font-size:11px; font-weight:700;">(' + escapeHtmlMail(att.size || '') + ' · 대용량 — 아래 [📥 추출함 보내기]를 눌러 가져오세요)</span></div>';
+} else {
+attHtml += '<div style="margin-top:4px;"><a href="' + att.dataUrl + '" download="' + safeAttName + '" style="color:#0284c7; text-decoration:underline; font-weight:bold; word-break:break-all;">' + safeAttName + '</a> <span style="color:#94a3b8; font-size:11px;">(' + escapeHtmlMail(att.size || '') + ')</span></div>';
+}
 });
 attachBox.innerHTML = attHtml;
 }
@@ -8373,6 +8523,27 @@ bodyBox.innerText = mail.snippet + '\n\n(일시적인 네트워크 지연으로 
 function closeMailDetailModal() {
 var modal = document.getElementById('mailDetailModal');
 if (modal) modal.style.display = 'none';
+}
+function sendCurrentMailToExtractInbox() {
+if (!currentSelectedMail || !currentSelectedMail.id) { showToast('⚠️ 선택된 메일이 없어요.'); return; }
+var btn = document.getElementById('btnMailToExtract');
+if (btn) { btn.disabled = true; btn.innerText = '⏳ 보내는 중...'; }
+showToast('📥 메일 첨부·본문을 추출함으로 보내고 있어요...');
+google.script.run
+.withSuccessHandler(function(res) {
+if (btn) { btn.disabled = false; btn.innerText = '📥 추출함 보내기'; }
+if (res && res.success) {
+showToast(res.message || '📥 추출함으로 보냈어요!');
+try { if (typeof loadHubBriefing === 'function') loadHubBriefing(); } catch (eB) {}
+} else {
+showToast('❌ ' + ((res && res.error) || '추출함 전송 실패'));
+}
+})
+.withFailureHandler(function(err) {
+if (btn) { btn.disabled = false; btn.innerText = '📥 추출함 보내기'; }
+showToast('❌ ' + (err && err.message || err));
+})
+.sendMailToExtractInboxBackend(currentSelectedMail.id);
 }
 // 첨부파일 다중 저장 배열 (개수 제한 없음, 연속 추가 첨부 및 개별 삭제 지원)
 var selectedMailAttachments = [];
@@ -8653,7 +8824,7 @@ closeMailComposeModal();
 clearSelectedFile();
 showAppNotice('메일을 보냈어요' + (res.attachCount ? ' (첨부 ' + res.attachCount + '개 포함)' : ' (첨부 없음)'), 'success');
 // 이 문서를 이 거래처에 보냈다고 기억 → 다음에 다시 보낼 때만 '수정본' 안내
-try { var sk = window.__composeSentKey, pj = sk && sk.split('|')[1]; if (sk && pj && subject.indexOf(pj) >= 0) { var mp = JSON.parse(localStorage.getItem('naeupSentDocsV1') || '{}'); mp[sk] = new Date().toISOString().slice(0, 10); localStorage.setItem('naeupSentDocsV1', JSON.stringify(mp)); } } catch (eK) {}
+try { var sk = window.__composeSentKey, pj = sk && sk.split('|')[1]; if (sk && pj && subject.indexOf(pj) >= 0) { var mp = JSON.parse(localStorage.getItem('naeupSentDocsV1') || '{}'); mp[sk] = (typeof getTodayKstYmd === 'function') ? getTodayKstYmd() : new Date().toISOString().slice(0, 10); localStorage.setItem('naeupSentDocsV1', JSON.stringify(mp)); } } catch (eK) {}
 window.__composeSentKey = null;
 loadRecentEmails(); // 목록 갱신
 } else {
@@ -10003,7 +10174,7 @@ var detectedKey = r.region && defaultCompanyProfiles[r.region]
 : detectSupplierKeyFromTextOrBizNo('', r.suppName || '');
 onTaxSupplierKeyChange(detectedKey, false);
 
-document.getElementById('taxWriteDate').value = r.date || new Date().toISOString().slice(0, 10);
+document.getElementById('taxWriteDate').value = r.date || getTodayKstYmd();
 
 var cleanRecvBiz = String(r.recvBizNo || '').replace(/[^0-9]/g, '');
 var matchedBiz = (allBizPartners || []).find(function(b) {
@@ -10025,18 +10196,23 @@ document.getElementById('taxRecvBizItem').value = splitType.bizItem;
 document.getElementById('taxHeaderRemark').value = r.project || '';
 
 var rawItems = [];
+var isVatInclDoc = docRemarksHasVatMark_(r.docRemarks);
 (r.items || []).forEach(function(it) {
 var q = parseFloat(it.qty) || 1;
 var p = parseFloat(String(it.price || 0).replace(/[^\d.-]/g, '')) || 0;
 var amt = parseFloat(String(it.amount || 0).replace(/[^\d.-]/g, '')) || Math.round(q * p);
-if (it.name || amt > 0) {
+if (it.name || amt !== 0) {
+var supAmt = isVatInclDoc ? Math.round(amt / 1.1) : amt;
+var txAmt = isVatInclDoc ? (amt - supAmt) : Math.round(amt * 0.1);
+var unitP = isVatInclDoc ? (q ? Math.round(supAmt / q) : supAmt) : p;
 rawItems.push({
 name: it.name || '상하수도자재',
 spec: it.unit || '',
 qty: q,
-price: p,
-supplyAmount: docRemarksHasVatMark_(r.docRemarks) ? Math.round(amt / 1.1) : amt,
-taxAmount: docRemarksHasVatMark_(r.docRemarks) ? amt - Math.round(amt / 1.1) : Math.round(amt * 0.1),
+price: unitP,
+supplyAmount: supAmt,
+taxAmount: txAmt,
+_vatIncl: isVatInclDoc,
 note: it.note || ''
 });
 }
@@ -10122,8 +10298,13 @@ if (totalOrigCount === 0) {
 condensed.push({ day: dayStr, name: '', spec: '식', qty: 1, price: 0, supplyAmount: 0, taxAmount: 0, note: '' });
 } else if (currentTaxCondenseMode === 'summary1' && totalOrigCount > 1) {
 var totalSupply = 0;
-currentTaxRawItems.forEach(function(it) { totalSupply += Number(it.supplyAmount || 0); });
-var totalTax = Math.round(totalSupply * 0.1);
+var totalTaxExplicit = 0;
+var hasVatIncl = currentTaxRawItems.some(function(it) { return it && it._vatIncl; });
+currentTaxRawItems.forEach(function(it) {
+totalSupply += Number(it.supplyAmount || 0);
+totalTaxExplicit += (it.taxAmount !== undefined && it.taxAmount !== null) ? Number(it.taxAmount) : Math.round(Number(it.supplyAmount || 0) * 0.1);
+});
+var totalTax = hasVatIncl ? totalTaxExplicit : Math.round(totalSupply * 0.1);
 var firstItemName = currentTaxRawItems[0].name || '상하수도자재';
 var summaryName = firstItemName + ' 외 ' + (totalOrigCount - 1) + '종';
 condensed.push({
@@ -10139,6 +10320,7 @@ note: '거래명세서 참조 (총 ' + totalOrigCount + '품목)'
 } else if (totalOrigCount <= 4) {
 currentTaxRawItems.forEach(function(it) {
 var sup = Number(it.supplyAmount || 0);
+var txVal = (it.taxAmount !== undefined && it.taxAmount !== null) ? Number(it.taxAmount) : Math.round(sup * 0.1);
 condensed.push({
 day: dayStr,
 name: it.name || '',
@@ -10146,15 +10328,17 @@ spec: it.spec || '',
 qty: it.qty || 1,
 price: it.price || sup,
 supplyAmount: sup,
-taxAmount: Math.round(sup * 0.1),
+taxAmount: txVal,
 note: it.note || ''
 });
 });
 } else {
 // 5개 이상이면서 4줄 자동배치 모드인 경우: 1~3행 그대로, 4번째 행에 나머지 합산
+var hasVatIncl4 = currentTaxRawItems.some(function(it) { return it && it._vatIncl; });
 for (var i = 0; i < 3; i++) {
 var it3 = currentTaxRawItems[i];
 var sup3 = Number(it3.supplyAmount || 0);
+var tx3 = (it3.taxAmount !== undefined && it3.taxAmount !== null) ? Number(it3.taxAmount) : Math.round(sup3 * 0.1);
 condensed.push({
 day: dayStr,
 name: it3.name || '',
@@ -10162,13 +10346,16 @@ spec: it3.spec || '',
 qty: it3.qty || 1,
 price: it3.price || sup3,
 supplyAmount: sup3,
-taxAmount: Math.round(sup3 * 0.1),
+taxAmount: tx3,
 note: it3.note || ''
 });
 }
 var restSupply = 0;
+var restTaxExplicit = 0;
 for (var j = 3; j < totalOrigCount; j++) {
-restSupply += Number(currentTaxRawItems[j].supplyAmount || 0);
+var itR = currentTaxRawItems[j];
+restSupply += Number(itR.supplyAmount || 0);
+restTaxExplicit += (itR.taxAmount !== undefined && itR.taxAmount !== null) ? Number(itR.taxAmount) : Math.round(Number(itR.supplyAmount || 0) * 0.1);
 }
 var fourthBaseName = currentTaxRawItems[3].name || '자재';
 var remainCount = totalOrigCount - 4;
@@ -10179,7 +10366,7 @@ spec: '식',
 qty: 1,
 price: restSupply,
 supplyAmount: restSupply,
-taxAmount: Math.round(restSupply * 0.1),
+taxAmount: hasVatIncl4 ? restTaxExplicit : Math.round(restSupply * 0.1),
 note: '외 ' + remainCount + '종 합산'
 });
 }
@@ -10466,8 +10653,9 @@ String(inv.remark || '')
 for (var i = 0; i < 4; i++) {
 var it = (inv.items && inv.items[i]) ? inv.items[i] : null;
 if (it && (it.name || it.supplyAmount > 0)) {
-var rawDayDigits = String(it.day || defaultDay).replace(/[^0-9]/g, '');
-var dStr = rawDayDigits.length >= 8 ? rawDayDigits.slice(6, 8) : rawDayDigits.slice(-2).padStart(2, '0');
+var rawDayStr = String(it.day || defaultDay).trim();
+var dayMatch = rawDayStr.match(/^\d{4}\s*[-./년]\s*\d{1,2}\s*[-./월]\s*(\d{1,2})/) || rawDayStr.match(/^\d{6}(\d{2})$/) || rawDayStr.match(/^(\d{1,2})\s*일?$/);
+var dStr = dayMatch ? String(dayMatch[1]).padStart(2, '0') : defaultDay;
 row.push(
 dStr,
 String(it.name || ''),
@@ -10602,7 +10790,7 @@ var hb = hometaxWorkbook_(targetList), wb = hb.wb;
 if (hb.template) extType = 'xlsx'; // 공식 양식으로 채운 파일은 .xlsx (홈택스 허용: XLS, XLSX)
 
 var firstInv = targetList[0];
-var dateStr = (firstInv.writeDate || new Date().toISOString().slice(0, 10)).replace(/[^0-9-]/g, '');
+var dateStr = (firstInv.writeDate || getTodayKstYmd()).replace(/[^0-9-]/g, '');
 var suppShort = (firstInv.suppName || '공급자').replace(/[\(\)\s]/g, '');
 var recvShort = targetList.length > 1
 ? (firstInv.recvCompany + '_외' + (targetList.length - 1) + '건')
@@ -10629,9 +10817,16 @@ var mime = (extType === 'xlsx')
 ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 : 'application/vnd.ms-excel';
 var dataUri = 'data:' + mime + ';base64,' + base64Excel;
-targetList.forEach(function(invItem, idx) {
-saveTaxInvoiceToServerAndLocal(invItem, idx === 0 ? dataUri : '', idx === 0 ? fileName : '', mime, idx !== 0);
+var saveNextTax = function(idx, sharedExcelUrl) {
+if (idx >= targetList.length) return;
+var invItem = targetList[idx];
+if (sharedExcelUrl && !invItem.excelUrl) invItem.excelUrl = sharedExcelUrl;
+saveTaxInvoiceToServerAndLocal(invItem, idx === 0 ? dataUri : '', idx === 0 ? fileName : '', mime, idx !== 0, function(res) {
+var nextUrl = sharedExcelUrl || (res && res.excelUrl) || '';
+saveNextTax(idx + 1, nextUrl);
 });
+};
+saveNextTax(0, '');
 targetList.forEach(function(invItem) { addTaxPrintTodo_(invItem); });
 } catch (e) {
 console.warn('엑셀 백업 저장 경고:', e);
@@ -10755,7 +10950,7 @@ var sup = String(Number(String(inv.supplyTotal || 0).replace(/[^\d.-]/g, '')) ||
 return [d, sb, rb || rc, sup].join('|');
 }
 
-function saveTaxInvoiceToServerAndLocal(inv, excelBase64, excelFileName, excelMimeType, isSilent) {
+function saveTaxInvoiceToServerAndLocal(inv, excelBase64, excelFileName, excelMimeType, isSilent, onDone) {
 // [4번 수정] 중복 클릭 시 내역이 2건으로 늘어나는 현상 원천 차단 (동일 작성일+공급자+공급받는자+공급가액이면 기존 행 덮어쓰기)
 var fp = makeTaxInvoiceFingerprint(inv);
 var existingIdx = (allTaxInvoices || []).findIndex(function(x) {
@@ -10804,10 +10999,12 @@ showToast('✅ 중복 생성 없이 기존 [세금계산서 발행 대장] 행�
 showToast('✅ 나의 업무(최종) [세금계산서 발행 대장] 탭 및 구글 드라이브 [업무자료_세금계산서 발행 대장] 폴더 저장 완료!');
 }
 }
+if (typeof onDone === 'function') onDone(res);
 })
 .withFailureHandler(function(err) {
 if (!isSilent) document.getElementById('loadingOverlay').style.display = 'none';
 showToast('❌ 세금계산서 대장·드라이브 저장 실패: ' + ((err && err.message) || err) + ' — 다시 눌러 주세요.');
+if (typeof onDone === 'function') onDone(null);
 })
 .handleAction({
 action: 'saveTaxInvoice',
@@ -10866,14 +11063,31 @@ container.appendChild(card);
 function updateTaxInvoiceStatusByIndex(idx, newStatus) {
 var target = (allTaxInvoices || [])[idx];
 if (!target) return;
+var prevStatus = target.status;
 target.status = newStatus;
 try {
 google.script.run.withSuccessHandler(function(res) {
-if (res && Array.isArray(res.taxInvoices)) {
+if (!res || !res.success) {
+target.status = prevStatus;
+renderTaxInvoiceHistoryList();
+showToast('❌ 상태 변경 실패: ' + ((res && res.message) || '다시 시도해 주세요.'));
+return;
+}
+if (Array.isArray(res.taxInvoices)) {
 allTaxInvoices = res.taxInvoices;
 renderTaxInvoiceHistoryList();
+if (typeof renderTaxBatchQueue === 'function') renderTaxBatchQueue();
 }
+if (Array.isArray(res.deposits)) {
+allDeposits = res.deposits;
+if (typeof renderDepositManagementView === 'function') renderDepositManagementView();
+}
+if (typeof loadHubBriefing === 'function') setTimeout(loadHubBriefing, 400);
 showToast('✅ 세금계산서 상태가 [' + newStatus + ']로 변경되었습니다.');
+}).withFailureHandler(function(err) {
+target.status = prevStatus;
+renderTaxInvoiceHistoryList();
+showToast('❌ 상태 변경 오류: ' + ((err && err.message) || err));
 }).handleAction({ action: 'updateTaxInvoiceStatus', id: target.id, rowIndex: target.rowIndex, newStatus: newStatus });
 } catch (e) {}
 }
@@ -11524,9 +11738,60 @@ if (savedPr) portalLearnedPoRules = JSON.parse(savedPr) || [];
 } catch (e) {}
 
 var PORTAL_DIA_CODE_MAP = {
-80:'A', 100:'B', 125:'{', 150:'C', 200:'D', 250:'E', 300:'F', 350:'G', 400:'H', 450:'I', 500:'J', 550:']', 600:'K',
-700:'L', 800:'M', 900:'N', 1000:'O', 1200:'Q', 1500:'S', 1800:'U', 2000:'V', 2200:'W', 2400:'X'
+15:'?', 20:'-', 25:'$', 40:'^', 50:'&', 65:'<', 80:'A', 90:'>',
+100:'B', 125:'{', 150:'C', 200:'D', 250:'E', 300:'F', 350:'G', 400:'H',
+450:'I', 500:'J', 550:']', 600:'K', 650:'}', 700:'L', 750:'+', 800:'M',
+850:'\\', 900:'N', 1000:'O', 1050:'[', 1100:'P', 1200:'Q', 1300:'!',
+1350:'R', 1400:'/', 1500:'S', 1600:'=', 1650:'T', 1700:'~', 1800:'U',
+2000:'V', 2200:'W', 2250:'_', 2400:'X', 2500:'Y', 2600:'#', 2700:'`',
+2800:'@', 3000:'Z', 3300:'*', 3330:')'
 };
+var portalLoadedFileName_ = '';
+var PORTAL_MH_CUT_RE_ = /\s*(?:담\s*당(?:\s*자)?|연\s*락\s*처|전\s*화(?:\s*번\s*호)?|휴\s*대\s*폰|핸\s*드\s*폰|H\.?\s*P|TEL|☎|📞)\s*[:：.]?/i;
+function portalCleanCompany_(x) {
+return String(x || '').split(PORTAL_MH_CUT_RE_)[0].replace(/\s*(?:01[016789]|0\d{1,2})[.\-\s)]*\d{3,4}[.\-\s]*\d{4}.*$/, '').replace(/[\s:：,·\-\/]+$/, '').replace(/\s{2,}/g, ' ').trim();
+}
+function portalCleanPerson_(x) {
+return String(x || '').split(PORTAL_MH_CUT_RE_)[0].replace(/[\s:：,·\-\/]+$/, '').replace(/\s{2,}/g, ' ').trim();
+}
+function calcPortalManholeUnitPrice_(sizeDia, allDiaNums, hMm) {
+var baseBodyMap = {
+'600*150': 886600, '600*200': 979000, '600*250': 995500, '600*300': 1042800, '600*350': 1108800, '600*400': 1197900, '600*450': 1227600,
+'900*150': 1479500, '900*200': 1491600, '900*250': 1562000, '900*300': 1618100, '900*350': 1658800, '900*400': 1733600, '900*450': 1786400, '900*500': 1832600, '900*600': 1926100,
+'1200*300': 2919400, '1200*350': 2987600, '1200*400': 3052500, '1200*450': 3071200, '1200*500': 3179000, '1200*600': 3368200, '1200*700': 3522200, '1200*800': 3764200, '1200*900': 4139300,
+'1500*700': 4657400, '1500*800': 4965400, '1500*900': 5440600, '1500*1000': 5834400, '1500*1100': 6271100, '1500*1200': 6892600,
+'1800*900': 7935400, '1800*1000': 8336900, '1800*1100': 8816500, '1800*1200': 9454500, '1800*1350': 10308100, '1800*1500': 11304700,
+'2100*1200': 12645600, '2100*1350': 13458500, '2100*1500': 14323100, '2100*1650': 15551800, '2100*1800': 16951000
+};
+var branchAddMap = {
+150: 111320, 200: 117370, 250: 152680, 300: 175670, 350: 206470, 400: 235840, 450: 244530,
+500: 286000, 600: 363880, 700: 421520, 800: 488950, 900: 675620, 1000: 824670, 1100: 867130,
+1200: 1085000, 1350: 1309990, 1500: 1600830, 1650: 1954920, 1800: 2378420
+};
+var danPriceMap = { 600: 2800, 900: 5200, 1200: 7900, 1500: 11200, 1800: 15620, 2100: 21500 };
+var minBranchBySize = { 600: 150, 900: 150, 1200: 300, 1500: 700, 1800: 900, 2100: 1200 };
+var sz = parseInt(sizeDia, 10) || 900;
+var dias = Array.isArray(allDiaNums) && allDiaNums.length ? allDiaNums : [200];
+var outD = (parseInt(dias[0], 10) || 200) < 150 ? 150 : (parseInt(dias[0], 10) || 200);
+var stdH = sz <= 900 ? 1350 : (sz <= 1500 ? 2100 : (sz === 1800 ? 2600 : 3100));
+var baseBodyPrice = baseBodyMap[sz + '*' + outD] || 0;
+var baseBranchDia = outD, deductCount = 1, extraBranches = dias.slice(1);
+if (!baseBodyPrice) {
+baseBranchDia = minBranchBySize[sz] || 200;
+baseBodyPrice = baseBodyMap[sz + '*' + baseBranchDia] || 1491600;
+deductCount = 2;
+extraBranches = [outD].concat(extraBranches);
+}
+var deductPrice = (branchAddMap[baseBranchDia] || 117370) * deductCount;
+var addBranchSum = 0;
+extraBranches.forEach(function(d) {
+var effD = (parseInt(d, 10) || 200) < 150 ? 150 : (parseInt(d, 10) || 200);
+addBranchSum += (branchAddMap[effD] || 117370);
+});
+var danUnits = Math.round(((parseInt(hMm, 10) || stdH) - stdH) / 10);
+var danTotal = (danPriceMap[sz] || 5200) * danUnits;
+return Math.max(0, Math.ceil((baseBodyPrice - deductPrice + addBranchSum + danTotal) / 100) * 100);
+}
 
 function closeManholeAppUrlModal() {
 var modal = document.getElementById('manholeAppUrlModal');
@@ -11563,9 +11828,8 @@ renderPortalManholeTable();
 renderPortalGeneralPoTable();
 try {
 var sId = localStorage.getItem('spacepro_saved_id_v1');
-var sPw = localStorage.getItem('spacepro_saved_pw_v1');
-if (sId && document.getElementById('portalSpIdInput')) document.getElementById('portalSpIdInput').value = sId;
-if (sPw && document.getElementById('portalSpPwInput')) document.getElementById('portalSpPwInput').value = sPw;
+localStorage.removeItem('spacepro_saved_pw_v1');   // 평문 비밀번호는 브라우저 저장소에서 제거 (서버 안전저장만 사용)
+if (sId && document.getElementById('portalSpIdInput') && !document.getElementById('portalSpIdInput').value) document.getElementById('portalSpIdInput').value = sId;
 } catch (e) {}
 openSection('manholeOrderSection');
 switchPortalParserTab(defaultTab === 'po' ? 'po' : 'manhole');
@@ -11583,7 +11847,7 @@ document.getElementById('portalSpRegiNo').value = idVal;
 document.getElementById('portalSpPass').value = pwVal;
 try {
 localStorage.setItem('spacepro_saved_id_v1', idVal);
-localStorage.setItem('spacepro_saved_pw_v1', pwVal);
+localStorage.removeItem('spacepro_saved_pw_v1');
 } catch (e) {}
 if (typeof google !== 'undefined' && google.script && google.script.run) {
 google.script.run.saveAppConfigBackend({ spaceproId: idVal, spaceproPw: pwVal });
@@ -11606,8 +11870,8 @@ showToast('🔑 스페이스프로(ID: ' + idVal + ') 자동 로그인을 실행
 function normalizePortalFiveInBranches(r, outDia, rawOutH, defaultInCat, defaultInTagwan, pkind) {
 var slots = [];
 var rawList = Array.isArray(r.inBranches) ? r.inBranches : [];
-var bgiCntNum = parseInt(r.bgiCnt !== undefined ? r.bgiCnt : (rawList.length > 0 ? rawList.length + 1 : 2), 10);
-if (rawList.length === 0 && bgiCntNum >= 2 && (r.inDia || r.inAngle)) {
+var bgiCntNum = parseInt(r.bgiCnt !== undefined ? r.bgiCnt : (r.explicitInBranches ? rawList.length + 1 : (rawList.length > 0 ? rawList.length + 1 : 2)), 10);
+if (rawList.length === 0 && !r.explicitInBranches && bgiCntNum >= 2 && (r.inDia || r.inAngle)) {
 var rInH = r.rawInH !== undefined ? parseFloat(r.rawInH) : NaN;
 var step0 = '0';
 if (r.danchaM !== undefined && r.danchaM !== '') step0 = String(r.danchaM);
@@ -11633,7 +11897,7 @@ var slotCat = hasSlot ? (src.pkindCategory || src.tagwanItem || defaultInCat || 
 var slotTag = hasSlot ? (src.tagwanItem || src.pkindCategory || defaultInTagwan || ('세종화학_PE다중벽관(' + diaNum + ')')) : '';
 slots.push({
 slotIndex: i + 1,
-gubn: hasSlot ? (uLbl === '부관' ? 'B' : 'I') : '',
+gubn: hasSlot ? (uLbl === '부관' ? 'B' : (uLbl === 'OUT' ? 'O' : 'I')) : '',
 usageLabel: hasSlot ? uLbl : '',
 angle: hasSlot ? (ang || '180') : '',
 gakdo: hasSlot ? (ang || '180') : '',
@@ -11659,9 +11923,12 @@ var hVal = parseFloat(r.heightM || r.heightMm || 1.5);
 var hMm = hVal >= 100 ? Math.round(hVal) : Math.round(hVal * 1000);
 var hM = String(Number((hMm / 1000).toFixed(3)));
 var outDia = parseInt(r.outDia || 200, 10) || 200;
+var outUsage = String(r.outUsage || 'OUT').trim() || 'OUT';
 var outAngle = String(r.outAngle !== undefined ? r.outAngle : '0').trim() || '0';
 var ladderAngle = (r.ladderAngle !== undefined && r.ladderAngle !== null) ? String(r.ladderAngle).trim() : '';
 var specialNote = String(r.specialNote || (document.getElementById('mhPortalSpecialNote') ? document.getElementById('mhPortalSpecialNote').value : '') || '');
+var masterGrpKind = document.getElementById('portalMasterGrpKind') ? document.getElementById('portalMasterGrpKind').value : '없음';
+var grpKind = String(r.grpKind !== undefined ? r.grpKind : (masterGrpKind && masterGrpKind !== '없음' ? masterGrpKind : '')).trim();
 
 var defaultTagwan = /암\s*구/.test(specialNote)
 ? ('만평산업_PE다중벽관(암구)(' + outDia + ')')
@@ -11695,8 +11962,7 @@ var inverYn = r.inverYn !== undefined ? r.inverYn : (/인버터\s*무|인버터\
 var allDiaNums = [outDia].concat(activeIns.map(function(b) { return parseInt(b.dia, 10); }));
 var specStr = '맨홀(' + innerDia + '*' + allDiaNums.join('*') + '*H' + hMm + ')' + (mhType === 'B' ? 'B' : 'C');
 var itemCode = 'P-' + innerDia + '-' + allDiaNums.join('-') + '-' + hMm + '-' + (mhType === 'B' ? 'B' : 'C');
-var stdH = innerDia <= 900 ? 1350 : 2100;
-var uPrice = Math.ceil((1491600 + Math.round((hMm - stdH) / 10) * 5200) / 100) * 100;
+var uPrice = calcPortalManholeUnitPrice_(innerDia, allDiaNums, hMm);
 
 var proj = document.getElementById('mhCommonProject') ? document.getElementById('mhCommonProject').value.trim() : (r.project || '');
 var comp = document.getElementById('mhCommonCompany') ? document.getElementById('mhCommonCompany').value.trim() : (r.company || '');
@@ -11714,8 +11980,14 @@ hosuLabel: hosuLabel,
 innerDia: String(innerDia),
 bgiCnt: String(bgiCnt),
 bgiCntForce: Boolean(r.bgiCntForce),
+explicitInBranches: true,
 mhType: mhType,
+cbType: mhType,
+grpKind: grpKind,
 manualTypeOverride: Boolean(r.manualTypeOverride),
+manualTopTypeOverride: Boolean(r.manualTopTypeOverride),
+manualTopDivOverride: Boolean(r.manualTopDivOverride),
+manualInverOverride: Boolean(r.manualInverOverride),
 heightMm: String(hMm),
 heightM: hM,
 hMissing: Boolean(r.hMissing),
@@ -11723,6 +11995,7 @@ ladderAngle: ladderAngle,
 pipeKindRaw: r.pipeKindRaw || 'PE다중벽관',
 mainPkindCategory: outPkindCat,
 outPkindCat: outPkindCat,
+outUsage: outUsage,
 tagwanItem: tagwanItem,
 outReinforce: outReinforce,
 outDancha: outDancha,
@@ -11747,6 +12020,7 @@ spec: specStr,
 itemCode: itemCode,
 qty: 1,
 unitPrice: uPrice,
+amount: uPrice,
 project: proj,
 company: comp,
 contactName: cont,
@@ -11763,6 +12037,7 @@ bgi_cnt: String(bgiCnt),
 m_type: mhType,
 mh_type: mhType,
 type: mhType,
+grp_kind: grpKind,
 ladder_angle: ladderAngle,
 pinsid: String(innerDia),
 mh_num: r.mhNo || 'A-001',
@@ -11778,7 +12053,7 @@ top_type: topType,
 top_div: topDiv,
 inver_yn: inverYn,
 branches: [{
-gubn: 'O', usageLabel: 'OUT', gakdo: outAngle, dia: String(outDia), sizeCode: outCode,
+gubn: outUsage === 'IN' ? 'I' : (outUsage === '부관' ? 'B' : 'O'), usageLabel: outUsage, gakdo: outAngle, dia: String(outDia), sizeCode: outCode,
 pkind: pkind, pkindCategory: (outPkindCat === 'GRP' || outPkindCat === 'GRP연결구' || outPkindCat === '천공') ? outPkindCat : '타관',
 tagwanItem: tagwanItem, reinforce: outReinforce, dancha: outDancha, upDownAngle: upDownAngle
 }].concat(inBranches)
@@ -11860,18 +12135,21 @@ if (sp[1] && !location) location = sp[1].trim();
 }
 }
 if (/상\s*호/.test(ln)) {
-var mComp = ln.match(/상\s*호\s*[:：]?\s*(?:\d{4}\s*년\s*\d{1,2}\s*월\s*\d{1,2}\s*일\s*)?([^\s/,담당연락처]+)/);
-if (mComp && mComp[1] && !/성원산업|스페이스프로|예연산업|영화/.test(mComp[1])) company = mComp[1].trim();
+var mComp = ln.match(/상\s*호\s*[:：]?\s*(?:\d{4}\s*년\s*\d{1,2}\s*월\s*\d{1,2}\s*일\s*)?([^\n/|]+)/);
+if (mComp && mComp[1]) {
+var cleanPdfComp = portalCleanCompany_(mComp[1]);
+if (cleanPdfComp && !/성원산업|스페이스프로|예연산업|영화/.test(cleanPdfComp)) company = cleanPdfComp;
+}
 }
 if (/담\s*당/.test(ln) && !/김현수|강영환/.test(ln)) {
 var mSl = ln.match(/담\s*당\s*자?\s*[:：]?\s*([^/\n]+?)\s*\/\s*([^/\n]+?)\s*\/\s*([0-9.\-]+)/);
-if (mSl) { company = mSl[1].trim(); contact = mSl[2].trim(); phone = mSl[3].replace(/\./g, '-').trim(); }
+if (mSl) { company = portalCleanCompany_(mSl[1]); contact = portalCleanPerson_(mSl[2]); phone = mSl[3].replace(/\./g, '-').trim(); }
 else {
-var mDam = ln.match(/담\s*당\s*[:：]\s*([^\n/:0-9]{2,10})/);
-if (mDam && mDam[1]) contact = mDam[1].replace(/연락처/g, '').trim();
+var mDam = ln.match(/담\s*당(?:\s*자)?\s*[:：]\s*([^\n/:0-9]{2,14})/);
+if (mDam && mDam[1]) contact = portalCleanPerson_(mDam[1]);
 else {
 var mEnd = ln.match(/([가-힣]{2,4}\s*(?:부장|차장|소장|과장|대리|대표|팀장|사장님?))\s*$/);
-if (mEnd && !contact) contact = mEnd[1].trim();
+if (mEnd && !contact) contact = portalCleanPerson_(mEnd[1]);
 }
 }
 }
@@ -11887,6 +12165,8 @@ if (mL && mL[1] && mL[1].trim().length >= 3) location = mL[1].trim();
 if (/^\d+\.\s*OUT|연결구\s*삽입|주철뚜껑/.test(ln) && spNotes.indexOf(ln) === -1) spNotes.push(ln);
 });
 
+company = portalCleanCompany_(company);
+contact = portalCleanPerson_(contact);
 if (project) {
 if (document.getElementById('mhCommonProject')) document.getElementById('mhCommonProject').value = project;
 if (document.getElementById('poPortalProject')) document.getElementById('poPortalProject').value = project;
@@ -11910,13 +12190,13 @@ var spNoteStr = spNotes.join(' / ');
 if (spNoteStr && document.getElementById('mhPortalSpecialNote')) {
 document.getElementById('mhPortalSpecialNote').value = spNoteStr;
 }
-var hasOutCoup = /OUT\s*연결구\s*삽입|연결구\s*삽입/.test(spNoteStr || fullText);
+var hasOutCoup = /OUT\s*연결구\s*삽입|연결구\s*삽입/.test(spNoteStr || fullText) && !/연결구\s*(?:삽입\s*)?(?:없음|X|미삽입|제외)/i.test(spNoteStr || fullText);
 
 var mhItems = [];
 var poItems = [];
 var blocks = [], curB = [];
 allLines.forEach(function(line) {
-if (/분기관\s+OUT\s+IN/i.test(line)) {
+if (/분기관\s+OUT(?:\s+(?:IN|부관|유입))?/i.test(line)) {
 if (curB.length > 0) blocks.push(curB.join('\n'));
 curB = [line];
 } else if (curB.length > 0) {
@@ -11925,7 +12205,7 @@ if (!/현장명|맨\s*홀\s*주\s*문\s*서|\*특이사항|1\.OUT|2\.주철뚜�
 });
 if (curB.length > 0) blocks.push(curB.join('\n'));
 
-var capByDia = {}, coupByDia = {};
+var capByDia = {}, coupByDia = {}, lastPdfInner = 900;
 blocks.forEach(function(bRaw, bIdx) {
 var bClean = bRaw.replace(/\bOS-\d+\b/gi, '');
 var noH = bClean.match(/\b(\d{1,3})\s+H=\s*(\d+(?:\.\d+)?)\s*M/i) || bClean.match(/H=\s*(\d+(?:\.\d+)?)\s*M/i);
@@ -11934,6 +12214,18 @@ var bNo = noH.length >= 3 ? parseInt(noH[1], 10) : (bIdx + 1);
 var hVal = parseFloat(noH.length >= 3 ? noH[2] : noH[1]);
 if (isNaN(hVal) || hVal <= 0) return;
 var hMm = hVal >= 100 ? Math.round(hVal) : Math.round(hVal * 1000);
+// 호수/내경 판별 (소형=600, 1호=900, 2호=1200, 3호=1500, 4호=1800, 5호=2100)
+var pdfInner = lastPdfInner;
+if (/소\s*형|\b600\s*맨\s*홀/.test(bClean)) pdfInner = 600;
+else if (/\(?5\)?\s*호|내\s*경\s*2100|맨\s*홀\s*\(\s*2100/.test(bClean)) pdfInner = 2100;
+else if (/\(?4\)?\s*호|내\s*경\s*1800|맨\s*홀\s*\(\s*1800/.test(bClean)) pdfInner = 1800;
+else if (/\(?3\)?\s*호|내\s*경\s*1500|맨\s*홀\s*\(\s*1500/.test(bClean)) pdfInner = 1500;
+else if (/\(?2\)?\s*호|내\s*경\s*1200|맨\s*홀\s*\(\s*1200/.test(bClean)) pdfInner = 1200;
+else if (/\(?1\)?\s*호|내\s*경\s*900|맨\s*홀\s*\(\s*900/.test(bClean)) pdfInner = 900;
+lastPdfInner = pdfInner;
+// 분기관 헤더 열(OUT / IN / 부관) 순서 파악
+var hdrLine = bClean.split('\n')[0] || '';
+var hdrRoles = hdrLine.match(/OUT|IN|부관/gi) || [];
 var angM = bClean.match(/관종\s+([^\n]+)/) || bClean.match(/각도\s+([^\n]*[˚°][^\n]*)/);
 var angs = ['0'];
 if (angM) {
@@ -11941,25 +12233,36 @@ if (angM) {
   var angToks = angM[1].trim().split(/\s+/).filter(function(t){ return /^\d{1,3}\s*[˚°]?$|^[˚°]$/.test(t); });
   if (angToks.length) angs = angToks.map(function(t){ var n = t.match(/\d{1,3}/); return n ? String(parseInt(n[0], 10)) : ''; });
 }
-// h(단차) 줄: '차도 h 0.56' → IN 분기관 단차에 순서대로
+// h(단차) 줄: '차도 h 0.56' → IN 분기관 단차에 순서대로 (OUT h까지 함께 적힌 경우 OUT h를 기준으로 차감)
 var hM = bClean.match(/(?:^|\s)h\s+((?:\d+(?:\.\d+)?\s*)+)/m);
 var hVals = hM ? (hM[1].match(/\d+(?:\.\d+)?/g) || []) : [];
-var diaM = bClean.match(/관경\s+((?:\d{3,4}\s*)+)/);
-var dias = diaM ? (diaM[1].match(/\d{3,4}/g) || ['200']) : ['200'];
+var diaM = bClean.match(/관경\s+((?:\d{2,4}\s*)+)/);
+var dias = diaM ? (diaM[1].match(/\d{2,4}/g) || ['200']) : ['200'];
 var outD = parseInt(dias[0] || 200, 10);
+var hasOutH = (hVals.length >= dias.length && dias.length >= 2);
+var pdfOutBase = hasOutH ? (parseFloat(hVals[0]) || 0) : 0;
 var inBranchesArr = [];
+var hasPdfBugu = false;
 for (var k = 1; k < dias.length && k <= 5; k++) {
-inBranchesArr.push({ angle: angs[k] || '180', dia: String(dias[k]), dancha: hVals[k - 1] ? String(Number(parseFloat(hVals[k - 1]).toFixed(3))) : '' });
+var roleK = (hdrRoles[k] && /부관/.test(hdrRoles[k])) ? '부관' : 'IN';
+if (roleK === '부관') hasPdfBugu = true;
+var rawHV = hasOutH ? hVals[k] : hVals[k - 1];
+var stepK = '0';
+if (rawHV !== undefined && rawHV !== '') {
+var nv = parseFloat(rawHV);
+if (!isNaN(nv) && nv >= 0) stepK = String(nv >= pdfOutBase ? Number((nv - pdfOutBase).toFixed(3)) : nv);
+}
+inBranchesArr.push({ usageLabel: roleK, angle: angs[k] || '180', dia: String(dias[k]), dancha: stepK });
 }
 var spMh = bClean.match(/(MH-[0-9A-Za-z\-]+-)\s*[\s\S]*?(\d+\([차보]\))/);
 var mhNo = spMh ? (spMh[1] + spMh[2]) : ((bClean.match(/MH-[0-9A-Za-z\-]+(?:\([차보]\))?/) || [])[0] || ('MH-' + bNo));
 if (/마\s*감\s*캡/.test(bClean)) capByDia[outD] = (capByDia[outD] || 0) + 1;
 if (hasOutCoup) coupByDia[outD] = (coupByDia[outD] || 0) + 1;
 mhItems.push(buildPortalManholeRow({
-no: bNo, mhNo: mhNo, innerDia: 900, bgiCnt: dias.length,
-mhType: hasOutCoup ? 'A' : 'C', heightMm: hMm, ladderAngle: '',
+no: bNo, mhNo: mhNo, innerDia: pdfInner, bgiCnt: dias.length, explicitInBranches: true,
+mhType: hasOutCoup ? 'A' : (hasPdfBugu ? 'B' : 'C'), heightMm: hMm, ladderAngle: '',
 mainPkindCategory: hasOutCoup ? 'GRP연결구' : 'GRP', pkindCode: 'TH',
-outAngle: angs[0] || '0', outDia: outD, inBranches: inBranchesArr, inverYn: 'Y'
+outAngle: angs[0] || '0', outDia: outD, rawOutH: pdfOutBase, inBranches: inBranchesArr, inverYn: 'Y'
 }));
 });
 
@@ -12135,6 +12438,10 @@ if (field === 'outCoupling') {
 it.manualOutPkindOverride = false;
 it.manualTypeOverride = false;
 });
+} else if (field === 'topType') {
+(portalManholeItems || []).forEach(function(it) { it.manualTopTypeOverride = false; });
+} else if (field === 'inverYn') {
+(portalManholeItems || []).forEach(function(it) { it.manualInverOverride = false; });
 }
 applyPortalMasterRulesToItems();
 }
@@ -12169,6 +12476,8 @@ return wildcard || null;
 
 function applyPortalMasterRulesToItems() {
 var outOx = document.getElementById('portalMasterOutCoupling') ? document.getElementById('portalMasterOutCoupling').value : 'X';
+var grpKindSel = document.getElementById('portalMasterGrpKind') ? document.getElementById('portalMasterGrpKind').value : '없음';
+var effGrpKind = (grpKindSel && grpKindSel !== '없음') ? grpKindSel : '';
 var topT = document.getElementById('portalMasterTopType') ? document.getElementById('portalMasterTopType').value : '일반(A)';
 var invV = document.getElementById('portalMasterInver') ? document.getElementById('portalMasterInver').value : '유';
 var deliv = document.getElementById('mhCommonDeliv') ? document.getElementById('mhCommonDeliv').value : calcPortalDelivPlus15();
@@ -12229,9 +12538,10 @@ if (sl.dancha === undefined || sl.dancha === '') sl.dancha = '0';
 if (!it.manualTypeOverride) {
 it.mhType = (outOx === 'O' || it.outPkindCat === 'GRP연결구' || hasInCoup) ? 'A' : (hasBugwan ? 'B' : 'C');
 }
-it.topType = topT;
-it.topDiv = resolvePortalAutoTopDiv(it.innerDia, it.hosuLabel, it.mhNo);
-it.inverYn = (invV === '무' || invV === 'N') ? 'N' : 'Y';
+it.grpKind = effGrpKind;
+if (!it.manualTopTypeOverride) it.topType = topT;
+if (!it.manualTopDivOverride) it.topDiv = resolvePortalAutoTopDiv(it.innerDia, it.hosuLabel, it.mhNo);
+if (!it.manualInverOverride) it.inverYn = (invV === '무' || invV === 'N') ? 'N' : 'Y';
 it.deliveryDate = it.deliveryDate || deliv;
 it.no = idx + 1;
 return buildPortalManholeRow(it);
@@ -12322,11 +12632,11 @@ s.map(function(x,k){return '<td><input type="text" class="sp-inline-input" place
 s.map(function(x,k){return '<td><input type="text" class="sp-inline-input" value="'+x.dancha+'" onchange="onEditPortalInBranchSlot('+idx+','+k+',\'dancha\',this.value)" /></td>';}).join('') +
 '<td class="sp-label-cell">상부구분</td><td><select class="sp-inline-select" onchange="onEditPortalManhole('+idx+',\'topDiv\',this.value)">'+topDivOpts+'</select></td></tr>' +
 '<tr><td colspan="3" class="sp-label-cell">유입유출관 상하 각도</td>' +
-'<td><input type="text" class="sp-inline-input" placeholder="OUT상하각도" value="'+(it.upDownAngle||'')+'" onchange="onEditPortalManhole('+idx+',\'upDownAngle\',this.value)" /></td>' +
-s.map(function(x,k){return '<td><input type="text" class="sp-inline-input" placeholder="IN'+(k+1)+'상하각도" value="'+(x.upDownAngle||'')+'" onchange="onEditPortalInBranchSlot('+idx+','+k+',\'upDownAngle\',this.value)" /></td>';}).join('') +
+'<td><input type="text" list="portalUpDownAngleList" class="sp-inline-input" placeholder="-10~10" value="'+(it.upDownAngle||'')+'" onchange="onEditPortalManhole('+idx+',\'upDownAngle\',this.value)" /></td>' +
+s.map(function(x,k){return '<td><input type="text" list="portalUpDownAngleList" class="sp-inline-input" placeholder="-10~10" value="'+(x.upDownAngle||'')+'" onchange="onEditPortalInBranchSlot('+idx+','+k+',\'upDownAngle\',this.value)" /></td>';}).join('') +
 '<td class="sp-label-cell">인버터</td><td><select class="sp-inline-select" onchange="onEditPortalManhole('+idx+',\'inverYn\',this.value)">'+inverOpts+'</select></td></tr>' +
 '</table></div>';
-}).join('');
+}).join('') + '<datalist id="portalUpDownAngleList">' + [-10,-9,-8,-7,-6,-5,-4,-3,-2,-1,0,1,2,3,4,5,6,7,8,9,10].map(function(a){return '<option value="'+a+'"></option>';}).join('') + '</datalist>';
 }
 }
 if (typeof renderPortalManholeOrderLookup === 'function') renderPortalManholeOrderLookup();
@@ -12401,7 +12711,7 @@ function autoSavePortalManholeToSheet() {
 if (!portalManholeItems || portalManholeItems.length === 0) return;
 if (_portalMhAutoSaveTimer) clearTimeout(_portalMhAutoSaveTimer);
 _portalMhAutoSaveTimer = setTimeout(function() {
-var today = new Date().toISOString().slice(0, 10);
+var today = (typeof getTodayKstYmd === 'function') ? getTodayKstYmd() : new Date().toISOString().slice(0, 10);
 var comp = (document.getElementById('mhCommonCompany') && document.getElementById('mhCommonCompany').value.trim()) || '미지정거래처';
 var proj = (document.getElementById('mhCommonProject') && document.getElementById('mhCommonProject').value.trim()) || '현장';
 try {
@@ -12426,12 +12736,23 @@ localStorage.setItem('saved_manhole_orders_v1', JSON.stringify(loc.slice(0, 200)
 } catch (e) {}
 renderPortalManholeOrderLookup();
 if (typeof google !== 'undefined' && google.script && google.script.run) {
+var cleanFileTag = portalLoadedFileName_ || String((document.getElementById('mhPortalLoadedBadge') && document.getElementById('mhPortalLoadedBadge').innerText) || '자동저장').replace(/\s*\((?:맨홀\s*)?\d+건\)\s*$/, '').trim();
+var itemsForSheet = portalManholeItems.map(function(it) {
+var q = Number(it.qty || 1);
+var up = Number(it.unitPrice || 0);
+return Object.assign({}, it, {
+company: comp,
+project: proj,
+cbType: it.cbType || it.mhType || 'C',
+amount: Number(it.amount || (q * up))
+});
+});
 google.script.run.saveInlineManholeCorrectionAndRuleBackend({
-fileName: (document.getElementById('mhPortalLoadedBadge') && document.getElementById('mhPortalLoadedBadge').innerText) || '자동저장',
+fileName: cleanFileTag,
 company: comp,
 project: proj,
 ruleNote: '',
-updatedItems: portalManholeItems
+updatedItems: itemsForSheet
 });
 }
 }, 500);
@@ -12441,7 +12762,7 @@ function autoSavePortalGeneralPoToSheet() {
 if (!portalGeneralPoItems || portalGeneralPoItems.length === 0) return;
 if (_portalPoAutoSaveTimer) clearTimeout(_portalPoAutoSaveTimer);
 _portalPoAutoSaveTimer = setTimeout(function() {
-var today = new Date().toISOString().slice(0, 10);
+var today = (typeof getTodayKstYmd === 'function') ? getTodayKstYmd() : new Date().toISOString().slice(0, 10);
 var comp = (document.getElementById('poPortalCompany') && document.getElementById('poPortalCompany').value.trim()) || '미지정거래처';
 var proj = (document.getElementById('poPortalProject') && document.getElementById('poPortalProject').value.trim()) || '현장';
 try {
@@ -12506,10 +12827,31 @@ box.innerHTML = '<div style="padding:12px; background:#FEF2F2; border:1.5px soli
 }
 google.script.run
 .withSuccessHandler(function(res) {
+var ok = Boolean(res && res.success);
+if (ok) {
+try {
+var slipKey = String(sdate) + '-' + String(slno);
+var rem = spSentList_().filter(function(x) { return x && x.slip !== slipKey; });
+localStorage.setItem(SP_SENT_KEY_, JSON.stringify(rem));
+} catch (eR) {}
 if (box) {
 box.innerHTML = '<div style="padding:12px; background:#F8FAFC; border:1px solid #CBD5E1; border-radius:8px; color:#475569; font-weight:800; font-size:13px;">🗑️ ' + ((res && res.message) || '전표가 취소(삭제)되었습니다.') + '</div>';
 }
 showToast('🗑️ 스페이스프로 전표(' + sdate + '-' + slno + ')가 취소되었습니다.');
+} else {
+var errM = (res && res.error) ? res.error : '전표 취소가 전산에서 확인되지 않았습니다.';
+if (box) {
+box.innerHTML = '<div style="padding:12px; background:#FEF2F2; border:1.5px solid #EF4444; border-radius:8px; color:#991B1B; font-weight:800; font-size:13px;">⚠️ 취소 실패: ' + errM + '</div>';
+}
+showToast('⚠️ 전표 취소 실패: ' + errM);
+}
+})
+.withFailureHandler(function(err) {
+var errM = (err && err.message) ? err.message : String(err || '통신 오류');
+if (box) {
+box.innerHTML = '<div style="padding:12px; background:#FEF2F2; border:1.5px solid #EF4444; border-radius:8px; color:#991B1B; font-weight:800; font-size:13px;">⚠️ 취소 통신 오류: ' + errM + '</div>';
+}
+showToast('⚠️ 전표 취소 통신 오류: ' + errM);
 })
 .deleteSpaceproSlipBackend(sdate, slno);
 });
@@ -12587,6 +12929,8 @@ var cont = (document.getElementById('mhCommonContact') && document.getElementByI
 var ph = (document.getElementById('mhCommonPhone') && document.getElementById('mhCommonPhone').value.trim()) || '';
 var etcVal = (document.getElementById('mhCommonEtc') && document.getElementById('mhCommonEtc').value.trim()) || '';
 var delivVal = (document.getElementById('mhCommonDeliv') && document.getElementById('mhCommonDeliv').value.trim()) || calcPortalDelivPlus15();
+var grpKindSel = document.getElementById('portalMasterGrpKind') ? document.getElementById('portalMasterGrpKind').value : '없음';
+var effGrpKind = (grpKindSel && grpKindSel !== '없음') ? grpKindSel : '';
 
 var ordersPayload = portalManholeItems.map(function(it) {
 return Object.assign({}, it, {
@@ -12595,6 +12939,9 @@ company: comp,
 contactName: cont,
 contactPhone: ph,
 commonEtc: etcVal,
+grpKind: it.grpKind || effGrpKind,
+cbType: it.cbType || it.mhType || 'C',
+fileName: portalLoadedFileName_ || '',
 deliveryDate: it.deliveryDate || delivVal
 });
 });
@@ -12623,7 +12970,8 @@ btn.innerText = '🚀 스페이스프로 전산 자동 기입하기';
 }
 if (res && res.success) {
 lastSpaceproRegisteredSlip = res;
-spRememberSent_(sigInfo, res);
+if (res.verified !== false) spRememberSent_(sigInfo, res);
+if (Array.isArray(res.orderList) && res.orderList.length) setServerManholeOrderHistory(res.orderList);
 var autoMoved = false;
 if (spWin && !spWin.closed && res.reviewUrl) { spGoToReview_(spWin, res.reviewUrl); autoMoved = true; }
 if (box) {
@@ -12757,7 +13105,7 @@ var c = String(x.company || '').trim();
 if (c && comps.indexOf(c) === -1) comps.push(c);
 });
 sel.innerHTML = '<option value="">전체 거래처 (' + comps.length + '곳)</option>' +
-comps.map(function(c) { return '<option value="' + c + '">' + c + '</option>'; }).join('');
+comps.map(function(c) { return '<option value="' + escapeHtmlAttr_(c) + '">' + escapeHtmlAttr_(c) + '</option>'; }).join('');
 sel.value = curComp;
 }
 var fComp = sel ? sel.value : '';
@@ -12784,11 +13132,11 @@ var amt = Number(it.amount || (Number(it.qty || 1) * Number(it.unitPrice || 0)))
 return '<div style="background:#F8FAFC; border:1px solid #CBD5E1; border-left:4px solid #1D4ED8; border-radius:8px; padding:9px 11px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; font-size:12.5px;">' +
 '<div style="flex:1; min-width:180px;">' +
 '<div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:2px;">' +
-'<span style="font-size:11px; font-weight:900; background:#DBEAFE; color:#1E3A8A; padding:1px 6px; border-radius:4px;">📅 ' + (it.orderDate || '-') + '</span>' +
-'<b style="color:#0F172A;">🏢 ' + (it.company || '거래처') + '</b>' +
-'<span style="color:#475569; font-size:11.5px;">(' + (it.project || '현장') + ')</span>' +
+'<span style="font-size:11px; font-weight:900; background:#DBEAFE; color:#1E3A8A; padding:1px 6px; border-radius:4px;">📅 ' + escapeHtmlAttr_(it.orderDate || '-') + '</span>' +
+'<b style="color:#0F172A;">🏢 ' + escapeHtmlAttr_(it.company || '거래처') + '</b>' +
+'<span style="color:#475569; font-size:11.5px;">(' + escapeHtmlAttr_(it.project || '현장') + ')</span>' +
 '</div>' +
-'<div style="color:#1E3A8A; font-weight:800;">📦 ' + (it.stdName || it.rawName || '-') + ' · 수량 ' + (it.qty || 1) + (it.unit || 'EA') + (amt > 0 ? ' · ₩' + amt.toLocaleString() : '') + '</div>' +
+'<div style="color:#1E3A8A; font-weight:800;">📦 ' + escapeHtmlAttr_(it.stdName || it.rawName || '-') + ' · 수량 ' + Number(it.qty || 1) + escapeHtmlAttr_(it.unit || 'EA') + (amt > 0 ? ' · ₩' + amt.toLocaleString() : '') + '</div>' +
 '</div>' +
 '</div>';
 }).join('');
@@ -12842,6 +13190,7 @@ function onEditPortalManhole(idx, field, val) {
 var cur = portalManholeItems[idx];
 if (!cur) return;
 if (field === 'innerDia') {
+cur.manualTopDivOverride = false;
 if (val === '기타') {
 cur.hosuLabel = '기타';
 cur.topDiv = resolvePortalAutoTopDiv('', '기타', cur.mhNo);
@@ -12851,6 +13200,7 @@ cur.hosuLabel = val === '600' ? '소형' : (val === '900' ? '1호' : (val === '1
 cur.topDiv = resolvePortalAutoTopDiv(val, cur.hosuLabel, cur.mhNo);
 }
 } else if (field === 'innerDiaDirect') {
+cur.manualTopDivOverride = false;
 cur.innerDia = String(val || '900').trim();
 cur.topDiv = resolvePortalAutoTopDiv(cur.innerDia, cur.hosuLabel, cur.mhNo);
 } else if (field === 'outPkindCat' || field === 'tagwanItem') {
@@ -12864,6 +13214,15 @@ cur.manualOutReinfOverride = true;
 } else if (field === 'mhType') {
 cur.mhType = val;
 cur.manualTypeOverride = true;
+} else if (field === 'topType') {
+cur.topType = val;
+cur.manualTopTypeOverride = true;
+} else if (field === 'topDiv') {
+cur.topDiv = val;
+cur.manualTopDivOverride = true;
+} else if (field === 'inverYn') {
+cur.inverYn = val;
+cur.manualInverOverride = true;
 } else if (field === 'outDia') {
 cur.outDia = val;
 cur.manualOutPkindOverride = false;
@@ -12908,33 +13267,37 @@ portalManholeItems.push(buildPortalManholeRow({ no: nextNo, mhNo: 'A-00' + nextN
 applyPortalMasterRulesToItems();
 }
 async function handlePortalManholeFileUpload(event) {
-var file = event.target.files && event.target.files[0];
-if (!file) return;
+var files = Array.from((event.target && event.target.files) || []);
+if (!files.length) return;
+var file = files[0];
+portalLoadedFileName_ = files.length > 1 ? (file.name + ' 외 ' + (files.length - 1) + '건') : file.name;
 var statusEl = document.getElementById('mhPortalUploadStatus');
 if (statusEl) {
 statusEl.style.display = 'block';
-statusEl.innerText = '⏳ [' + file.name + '] 파일 정밀 파싱 중...';
+statusEl.innerText = '⏳ [' + portalLoadedFileName_ + '] 파일 정밀 파싱 중...';
 }
 try {
 var lower = file.name.toLowerCase();
-if (typeof XLSX !== 'undefined' && (lower.endsWith('.xls') || lower.endsWith('.xlsx') || lower.endsWith('.csv'))) {
+var isExcelFile = function(f) { var n = String(f.name || '').toLowerCase(); return n.endsWith('.xls') || n.endsWith('.xlsx') || n.endsWith('.csv'); };
+var isPdfFile = function(f) { var n = String(f.name || '').toLowerCase(); return n.endsWith('.pdf') || f.type === 'application/pdf'; };
+var isImgFile = function(f) { var n = String(f.name || '').toLowerCase(); return /\.(jpe?g|png|webp|gif|bmp|heic)$/i.test(n) || String(f.type || '').indexOf('image/') === 0; };
+if (typeof XLSX !== 'undefined' && isExcelFile(file)) {
+var extracted = [];
+var metaProj = '', metaComp = '', metaCont = '', metaPhone = '', metaNotes = [];
+var excelFiles = files.filter(isExcelFile);
+for (var fIdx = 0; fIdx < excelFiles.length; fIdx++) {
+var curFile = excelFiles[fIdx];
 var ab = await new Promise(function(resolve, reject) {
 var r = new FileReader();
 r.onload = function(e) { resolve(e.target.result); };
 r.onerror = reject;
-r.readAsArrayBuffer(file);
+r.readAsArrayBuffer(curFile);
 });
 var wb = XLSX.read(new Uint8Array(ab), { type: 'array' });
-var extracted = [];
-var metaProj = '', metaComp = '', metaCont = '', metaPhone = '', metaNotes = [];
-// 상호 칸에 담당자·연락처가 같이 적힌 주문서가 있어서 잘라 냄
-var mhCutRe_ = /\s*(?:담\s*당(?:\s*자)?|연\s*락\s*처|전\s*화(?:\s*번\s*호)?|휴\s*대\s*폰|핸\s*드\s*폰|H\.?\s*P|TEL|☎|📞)\s*[:：.]?/i;
-var mhCleanCompany_ = function(x) { return String(x || '').split(mhCutRe_)[0].replace(/\s*(?:01[016789]|0\d{1,2})[.\-\s)]*\d{3,4}[.\-\s]*\d{4}.*$/, '').replace(/[\s:：,·\-\/]+$/, '').replace(/\s{2,}/g, ' ').trim(); };
-var mhCleanPerson_ = function(x) { return String(x || '').split(mhCutRe_)[0].replace(/[\s:：,·\-\/]+$/, '').replace(/\s{2,}/g, ' ').trim(); };
-var cleanFn = String(file.name || '').replace(/\.[^.]+$/, '');
+var cleanFn = String(curFile.name || '').replace(/\.[^.]+$/, '');
 cleanFn.split(/[-_]/).forEach(function(fp) {
 if (/건설|건업|토건|토목|이엔지|산업|콘텍/.test(fp) && !/스페이스프로|성원산업|영화|예연산업/.test(fp) && !metaComp) {
-metaComp = fp.trim();
+metaComp = portalCleanCompany_(fp.trim());
 }
 });
 
@@ -12963,15 +13326,15 @@ break;
 }
 if (/상\s*호\s*[:：]/.test(cellTxt)) {
 var mCp = cellTxt.match(/상\s*호\s*[:：]\s*([^/\n|]+)/);
-if (mCp && mCp[1] && !/스페이스프로|성원산업|영화|예연산업/.test(mCp[1])) metaComp = mhCleanCompany_(mCp[1]);   // '(주)대현토건 담당: 이장호 연락처: 010-…' → 상호만
+if (mCp && mCp[1] && !/스페이스프로|성원산업|영화|예연산업/.test(mCp[1])) metaComp = portalCleanCompany_(mCp[1]);
 }
 if (/담\s*당(?:\s*자)?\s*[:：]/.test(cellTxt)) {
 var mCt = cellTxt.match(/담\s*당(?:\s*자)?\s*[:：]\s*([^/\n|0-9]+)/);
-if (mCt && mCt[1]) metaCont = mhCleanPerson_(mCt[1]);   // '이장호 연락처:' → '이장호'
+if (mCt && mCt[1]) metaCont = portalCleanPerson_(mCt[1]);
 }
 var mPh = cellTxt.match(/(01[016789][.\-\s]*\d{3,4}[.\-\s]*\d{4}|0\d{1,2}[.\-\s]*\d{3,4}[.\-\s]*\d{4})/);
 if (mPh && !metaPhone) {
-var phClean = mPh[1].replace(/[.\\s]+/g, '-');
+var phClean = mPh[1].replace(/[.\s]+/g, '-');
 if (!/010-5050-8321|010-9179-8510|055-352-4996|055-352-4999/.test(phClean)) metaPhone = phClean;
 }
 if (/^\*\s*(?!h1는|h는|특이사항)/.test(cellTxt) && cellTxt.length >= 6) {
@@ -12980,7 +13343,7 @@ if (metaNotes.indexOf(cellTxt) === -1) metaNotes.push(cellTxt);
 }
 }
 
-// 2) NO.1 ~ NO.N 맨홀 블록 추출 (다중 IN1~IN5 지원)
+// 2) NO.1 ~ NO.N 맨홀 블록 추출 (다중 IN1~IN5 지원 · 1구 말단 정확 처리 · 단차 미기입=0)
 for (var r = 0; r < rows.length; r++) {
 var row = (rows[r] || []).map(function(c) { return String(c !== null && c !== undefined ? c : '').trim(); });
 var noM = (row[0] || '').match(/^[Nn][Oo]\.?\s*(\d+)/);
@@ -12999,7 +13362,7 @@ else if (/4\s*호|^4(?:\.0+)?$|1800/.test(hoCell)) lastInner = 1800;
 else if (/5\s*호|^5(?:\.0+)?$|2100/.test(hoCell)) lastInner = 2100;
 
 var hVal = parseFloat(String(rDia[1] || rDia[0] || '').replace(/[Hh]\s*[:=]?/g, '').trim());
-var outD = 0, outA = '0', outBase = 0, lad = '90', mh = '';   // OUT 관저 높이(h)가 비어 있으면 0 — 단차 = IN h − OUT h (주문서에 적힌 값 그대로, NO.1처럼 OUT 0이면 IN 값이 곧 단차)
+var outD = 0, outA = '0', outBase = 0, lad = '', mh = '';
 var inBranchList = [];
 
 for (var c = 2; c < row.length; c++) {
@@ -13010,14 +13373,15 @@ var dV = parseInt(String(rDia[c] || '').replace(/\.0+$/, '').replace(/[^\d]/g, '
 var hSub = parseFloat(String(rH[c] || '').replace(/[^\d.]/g, ''));
 if (hd.indexOf('사다리') !== -1 && aV) {
 lad = aV;
-} else if (hd.indexOf('맨홀') !== -1 || hd.indexOf('NO') !== -1) {
-mh = rDia[c] || rAng[c] || '';
+} else if (hd.length <= 12 && (hd.indexOf('맨홀') !== -1 || /^NO\.?$/.test(hd))) {
+var mhParts = [rAng[c], rDia[c], rH[c]].map(function(x) { return String(x || '').replace(/\bOS-\d+\b/gi, '').trim(); }).filter(function(x, pi, arr) { return x && x.length <= 25 && !/^(?:맨홀|NO\.?|차도|보도|마감캡)$/i.test(x) && !/말하며|기입한다|선택한다|뜻하며/.test(x) && arr.indexOf(x) === pi; });
+mh = mhParts.join('').replace(/\s+/g, '');
 } else if (hd.indexOf('OUT') !== -1 && !isNaN(dV) && dV >= 50) {
 outD = dV;
 outA = aV || '0';
 if (!isNaN(hSub) && hSub >= 0) outBase = hSub;
 } else if ((hd.indexOf('IN') !== -1 || hd.indexOf('부관') !== -1) && !isNaN(dV) && dV >= 50) {
-var inRawH = (!isNaN(hSub) && hSub >= 0) ? hSub : 0.05;
+var inRawH = (!isNaN(hSub) && hSub >= 0) ? hSub : 0;   // 미기입=동구배(0)
 var stepVal = inRawH >= outBase ? Number((inRawH - outBase).toFixed(3)) : inRawH;
 inBranchList.push({
 usageLabel: hd.indexOf('부관') !== -1 ? '부관' : 'IN',
@@ -13028,13 +13392,17 @@ dancha: String(stepVal)
 }
 }
 if ((!isNaN(hVal) && hVal > 0) || outD >= 50 || mh) {
-var effH = (!isNaN(hVal) && hVal > 0) ? (hVal >= 100 ? hVal : Math.round(hVal * 1000)) : 1350;
-var firstIn = inBranchList[0] || { angle: '180', dia: String(outD || 200), dancha: '0.02' };
+var hasH = (!isNaN(hVal) && hVal > 0);
+var effH = hasH ? (hVal >= 100 ? Math.round(hVal) : Math.round(hVal * 1000)) : 1350;
+var firstIn = inBranchList[0] || { angle: '', dia: '', dancha: '0' };
 extracted.push(buildPortalManholeRow({
-no: bNo,
-mhNo: mh || ('A-00' + bNo),
+no: extracted.length + 1,
+mhNo: mh || ('A-00' + (extracted.length + 1)),
 innerDia: lastInner,
+bgiCnt: 1 + inBranchList.length,
+explicitInBranches: true,
 heightMm: effH,
+hMissing: !hasH,
 ladderAngle: lad,
 mainPkindCategory: '타관',
 pkindCode: 'DP',
@@ -13054,9 +13422,10 @@ contactPhone: metaPhone
 }
 }
 });
+}
 
 if (metaProj && document.getElementById('mhCommonProject')) document.getElementById('mhCommonProject').value = metaProj;
-metaComp = mhCleanCompany_(metaComp); metaCont = mhCleanPerson_(metaCont);
+metaComp = portalCleanCompany_(metaComp); metaCont = portalCleanPerson_(metaCont);
 if (metaComp && document.getElementById('mhCommonCompany')) document.getElementById('mhCommonCompany').value = metaComp;
 if (metaCont && document.getElementById('mhCommonContact')) document.getElementById('mhCommonContact').value = metaCont;
 if (metaPhone && document.getElementById('mhCommonPhone')) document.getElementById('mhCommonPhone').value = metaPhone;
@@ -13067,36 +13436,44 @@ document.getElementById('mhPortalSpecialNote').value = metaNotes.join(' / ');
 if (extracted.length > 0) {
 portalManholeItems = extracted;
 syncPortalManholeCommonMeta();
-document.getElementById('mhPortalLoadedBadge').innerText = file.name + ' (' + extracted.length + '건)';
+document.getElementById('mhPortalLoadedBadge').innerText = portalLoadedFileName_ + ' (' + extracted.length + '건)';
 portalAutoMasterAfterLoad_(file.name);
-renderPortalManholeTable();
-autoSavePortalManholeToSheet();
-if (statusEl) statusEl.innerText = '✅ [' + file.name + ']에서 공사명·거래처 및 총 ' + extracted.length + '건 맨홀 추출 완료! 내용 확인 후 하단 [스페이스프로 전산 자동 기입하기]를 눌러주세요.';
-showToast('✅ ' + file.name + '에서 총 ' + extracted.length + '건 맨홀 추출 완료!');
+if (statusEl) statusEl.innerText = '✅ [' + portalLoadedFileName_ + ']에서 공사명·거래처 및 총 ' + extracted.length + '건 맨홀 추출 완료! 내용 확인 후 하단 [스페이스프로 전산 자동 기입하기]를 눌러주세요.';
+showToast('✅ ' + portalLoadedFileName_ + '에서 총 ' + extracted.length + '건 맨홀 추출 완료!');
 } else {
-if (statusEl) statusEl.innerText = 'ℹ️ [' + file.name + '] 파일을 불러왔습니다.';
+if (statusEl) statusEl.innerText = 'ℹ️ [' + portalLoadedFileName_ + '] 파일에서 맨홀 블록(NO.1~)을 찾지 못했습니다.';
 }
-} else if ((lower.endsWith('.pdf') || file.type === 'application/pdf') && typeof pdfjsLib !== 'undefined') {
-var pdfLines = await extractPdfLinesFromFilePortal(file);
-var dualRes = parsePortalPdfLinesDual(pdfLines, file.name);
+} else if (isPdfFile(file) && typeof pdfjsLib !== 'undefined') {
+var pdfFiles = files.filter(isPdfFile);
+var allPdfLines = [];
+for (var pIdx = 0; pIdx < pdfFiles.length; pIdx++) {
+var pLines = await extractPdfLinesFromFilePortal(pdfFiles[pIdx]);
+allPdfLines = allPdfLines.concat(pLines);
+}
+var dualRes = parsePortalPdfLinesDual(allPdfLines, portalLoadedFileName_);
 if (dualRes.mhItems && dualRes.mhItems.length > 0) {
 portalManholeItems = dualRes.mhItems;
-document.getElementById('mhPortalLoadedBadge').innerText = file.name + ' (맨홀 ' + dualRes.mhItems.length + '건)';
+document.getElementById('mhPortalLoadedBadge').innerText = portalLoadedFileName_ + ' (맨홀 ' + dualRes.mhItems.length + '건)';
 portalAutoMasterAfterLoad_(file.name);
-renderPortalManholeTable();
-autoSavePortalManholeToSheet();
 }
 if (dualRes.poItems && dualRes.poItems.length > 0) {
 portalGeneralPoItems = dualRes.poItems;
-document.getElementById('poPortalLoadedBadge').innerText = file.name + ' (일반자재 ' + dualRes.poItems.length + '건)';
+document.getElementById('poPortalLoadedBadge').innerText = portalLoadedFileName_ + ' (일반자재 ' + dualRes.poItems.length + '건)';
 renderPortalGeneralPoTable();
 }
 if (statusEl) statusEl.innerText = '✅ [동시 분리 파싱 완료] 맨홀 ' + dualRes.mhItems.length + '건(모드 1) + 일반 발주 자재 ' + dualRes.poItems.length + '건(모드 2) 추출 완료!';
 // 🤖 AI도 같은 주문서를 읽어서 대조 (PDF 해석이 0건이면 AI 결과로 채움)
-try { portalManholeAiCheck_(file, pdfLines, statusEl); } catch (eAiM) {}
+try { portalManholeAiCheck_(file, allPdfLines, statusEl); } catch (eAiM) {}
 showToast('✅ 맨홀 ' + dualRes.mhItems.length + '건 + 일반자재 ' + dualRes.poItems.length + '건 동시 분리 파싱 완료!');
+} else if (isImgFile(file)) {
+portalManholeItems = [];
+document.getElementById('mhPortalLoadedBadge').innerText = portalLoadedFileName_;
+if (statusEl) statusEl.innerText = '📷 [' + portalLoadedFileName_ + '] 이미지 주문서 AI 판독 요청 중...';
+try { portalManholeAiCheck_(file, [], statusEl); } catch (eAiImg) {
+if (statusEl) statusEl.innerText = '⚠️ 이미지 AI 판독 요청 오류: ' + (eAiImg.message || eAiImg);
+}
 } else {
-if (statusEl) statusEl.innerText = '✅ [' + file.name + '] 파일 확인 완료! 아래 표에서 항목을 검토·수정하실 수 있습니다.';
+if (statusEl) statusEl.innerText = '⚠️ 지원하지 않는 파일 형식입니다(.xls, .xlsx, .pdf, .jpg, .png 지원).';
 }
 } catch (err) {
 if (statusEl) statusEl.innerText = '⚠️ 파일 확인 필요: ' + (err.message || err);
@@ -13122,13 +13499,19 @@ function portalManholeAiCheck_(file, pdfLines, statusEl) {
       var d = r.data, blocks = d.blocks || [];
       var num = function(v) { var n = parseFloat(String(v == null ? '' : v).replace(/[^\d.]/g, '')); return isNaN(n) ? null : n; };
       if (!(portalManholeItems || []).length && blocks.length) {
+        if (d.project && document.getElementById('mhCommonProject') && !document.getElementById('mhCommonProject').value) document.getElementById('mhCommonProject').value = String(d.project).trim();
+        if (d.company && document.getElementById('mhCommonCompany') && !document.getElementById('mhCommonCompany').value) document.getElementById('mhCommonCompany').value = portalCleanCompany_(d.company);
+        if (d.contact && document.getElementById('mhCommonContact') && !document.getElementById('mhCommonContact').value) document.getElementById('mhCommonContact').value = portalCleanPerson_(d.contact);
+        if (d.phone && document.getElementById('mhCommonPhone') && !document.getElementById('mhCommonPhone').value) document.getElementById('mhCommonPhone').value = String(d.phone).trim();
+        if (d.notes && document.getElementById('mhPortalSpecialNote') && !document.getElementById('mhPortalSpecialNote').value) document.getElementById('mhPortalSpecialNote').value = String(d.notes).trim();
         portalManholeItems = blocks.map(function(b, i) {
           var ins = (b.ins || []).filter(function(x) { return x && num(x.dia); });
-          return buildPortalManholeRow({ no: b.no || i + 1, mhNo: b.mhNo || '', innerDia: b.innerDia || 900, bgiCnt: ins.length + 1, heightMm: b.heightMm || 1500,
+          return buildPortalManholeRow({ no: b.no || i + 1, mhNo: b.mhNo || '', innerDia: b.innerDia || 900, bgiCnt: ins.length + 1, explicitInBranches: true, heightMm: b.heightMm || 1500,
             outAngle: (b.out && b.out.angle) || '0', outDia: (b.out && b.out.dia) || 200,
-            inBranches: ins.map(function(x) { return { angle: String(num(x.angle) == null ? 180 : num(x.angle)), dia: String(num(x.dia)), dancha: x.dancha ? String(x.dancha) : '' }; }), inverYn: 'Y' });
+            inBranches: ins.map(function(x) { return { usageLabel: /부관/.test(String(x.usageLabel || x.role || '')) ? '부관' : 'IN', angle: String(num(x.angle) == null ? 180 : num(x.angle)), dia: String(num(x.dia)), dancha: x.dancha !== undefined && x.dancha !== '' ? String(x.dancha) : '0' }; }), inverYn: 'Y' });
         });
-        renderPortalManholeTable(); autoSavePortalManholeToSheet();
+        if (document.getElementById('mhPortalLoadedBadge')) document.getElementById('mhPortalLoadedBadge').innerText = (portalLoadedFileName_ || file.name) + ' (맨홀 ' + portalManholeItems.length + '건)';
+        portalAutoMasterAfterLoad_(file.name);
         if (statusEl) statusEl.innerText = '✅ 🤖 AI가 맨홀 ' + portalManholeItems.length + '건을 읽었어요. 각도·높이·단차를 한 번 확인해 주세요.';
         return;
       }
@@ -13335,26 +13718,33 @@ var amt = Math.round((Number(it.qty || 1)) * (Number(it.unitPrice || 0)));
 var tr = document.createElement('tr');
 tr.innerHTML =
 '<td style="text-align:center; font-weight:bold;">' + (idx + 1) + '</td>' +
-'<td><input type="text" value="' + (it.rawName || '') + '" style="background:#F8FAFC;" onchange="portalGeneralPoItems[' + idx + '].rawName=this.value;renderPortalGeneralPoTable();" /></td>' +
-'<td><input type="text" value="' + (it.stdName || '') + '" style="border-color:#2563EB; color:#1E3A8A; font-weight:bold;" onchange="portalGeneralPoItems[' + idx + '].stdName=this.value;document.getElementById(\'poPortalRuleFrom\').value=portalGeneralPoItems[' + idx + '].rawName;document.getElementById(\'poPortalRuleTo\').value=this.value;renderPortalGeneralPoTable();" /></td>' +
-'<td><input type="text" value="' + (it.unit || 'EA') + '" style="text-align:center;" onchange="portalGeneralPoItems[' + idx + '].unit=this.value;" /></td>' +
+'<td><input type="text" value="' + escapeHtmlAttr_(it.rawName || '') + '" style="background:#F8FAFC;" onchange="portalGeneralPoItems[' + idx + '].rawName=this.value;renderPortalGeneralPoTable();" /></td>' +
+'<td><input type="text" value="' + escapeHtmlAttr_(it.stdName || '') + '" style="border-color:#2563EB; color:#1E3A8A; font-weight:bold;" onchange="portalGeneralPoItems[' + idx + '].stdName=this.value;var _rf=document.getElementById(\'poPortalRuleFrom\'),_rt=document.getElementById(\'poPortalRuleTo\');if(_rf)_rf.value=portalGeneralPoItems[' + idx + '].rawName;if(_rt)_rt.value=this.value;renderPortalGeneralPoTable();" /></td>' +
+'<td><input type="text" value="' + escapeHtmlAttr_(it.unit || 'EA') + '" style="text-align:center;" onchange="portalGeneralPoItems[' + idx + '].unit=this.value;" /></td>' +
 '<td><input type="number" value="' + Number(it.qty || 1) + '" style="text-align:right;" onchange="portalGeneralPoItems[' + idx + '].qty=parseFloat(this.value)||1;renderPortalGeneralPoTable();" /></td>' +
 '<td><input type="text" value="' + Number(it.unitPrice || 0).toLocaleString() + '" style="text-align:right;" onchange="portalGeneralPoItems[' + idx + '].unitPrice=parseFloat(this.value.replace(/[^0-9.-]/g,\'\'))||0;renderPortalGeneralPoTable();" /></td>' +
 '<td style="text-align:right; font-weight:bold; padding-right:6px;">' + amt.toLocaleString() + '원</td>' +
-'<td><input type="text" value="' + (it.note || '') + '" onchange="portalGeneralPoItems[' + idx + '].note=this.value;" /></td>' +
+'<td><input type="text" value="' + escapeHtmlAttr_(it.note || '') + '" onchange="portalGeneralPoItems[' + idx + '].note=this.value;" /></td>' +
 '<td style="text-align:center;"><button type="button" onclick="portalGeneralPoItems.splice(' + idx + ',1);renderPortalGeneralPoTable();" style="background:#FEE2E2; color:#B91C1C; border:none; border-radius:4px; padding:4px 6px; font-weight:bold; cursor:pointer;">✕</button></td>';
 tbody.appendChild(tr);
 });
 }
 
 async function handlePortalGeneralPoFileUpload(event) {
-var file = event.target.files && event.target.files[0];
-if (!file) return;
+var files = Array.from((event.target && event.target.files) || []);
+if (!files.length) return;
 var statusEl = document.getElementById('poPortalUploadStatus');
-statusEl.innerText = '⏳ [' + file.name + '] 일반 발주서 분리 파싱 중...';
+if (statusEl) { statusEl.style.display = 'block'; statusEl.innerText = '⏳ [' + files.map(function(f){ return f.name; }).join(', ') + '] 일반 발주서 분리 파싱 중...'; }
 try {
-var lower = file.name.toLowerCase();
 var extracted = [];
+var skippedImgs = [];
+for (var fi = 0; fi < files.length; fi++) {
+var file = files[fi];
+var lower = file.name.toLowerCase();
+if (/^image\//.test(file.type) || /\.(png|jpe?g|webp|heic|bmp|gif)$/i.test(lower)) {
+skippedImgs.push(file.name);
+continue;
+}
 if (typeof XLSX !== 'undefined' && (lower.endsWith('.xls') || lower.endsWith('.xlsx') || lower.endsWith('.csv'))) {
 var ab = await new Promise(function(resolve, reject) {
 var r = new FileReader();
@@ -13377,7 +13767,7 @@ extracted.push({ rawName: rawSpec, stdName: normalizePortalGeneralPoName(rawSpec
 } else if ((lower.endsWith('.pdf') || file.type === 'application/pdf') && typeof pdfjsLib !== 'undefined') {
 var pdfLinesPo = await extractPdfLinesFromFilePortal(file);
 var dualResPo = parsePortalPdfLinesDual(pdfLinesPo, file.name);
-if (dualResPo.poItems && dualResPo.poItems.length > 0) extracted = dualResPo.poItems;
+if (dualResPo.poItems && dualResPo.poItems.length > 0) extracted = extracted.concat(dualResPo.poItems);
 if (dualResPo.mhItems && dualResPo.mhItems.length > 0) {
 portalManholeItems = dualResPo.mhItems;
 document.getElementById('mhPortalLoadedBadge').innerText = file.name + ' (맨홀 ' + dualResPo.mhItems.length + '건)';
@@ -13385,17 +13775,22 @@ portalAutoMasterAfterLoad_(file.name);
 renderPortalManholeTable();
 }
 }
+}
+var labelName = files.length === 1 ? files[0].name : (files[0].name + ' 외 ' + (files.length - 1) + '개');
 if (extracted.length > 0) {
 portalGeneralPoItems = extracted;
-document.getElementById('poPortalLoadedBadge').innerText = file.name + ' (' + extracted.length + '품목)';
+document.getElementById('poPortalLoadedBadge').innerText = labelName + ' (' + extracted.length + '품목)';
 renderPortalGeneralPoTable();
-statusEl.innerText = '✅ [' + file.name + ']에서 총 ' + extracted.length + '개 발주 품목 추출 완료!';
+if (statusEl) statusEl.innerText = '✅ [' + labelName + ']에서 총 ' + extracted.length + '개 발주 품목 추출 완료!' + (skippedImgs.length ? ' (사진 파일은 [파일추출] 탭을 이용해 주세요)' : '');
 showToast('📦 발주서 ' + extracted.length + '개 품목 분리 파싱 완료!');
+} else if (skippedImgs.length) {
+if (statusEl) statusEl.innerText = '📷 사진 발주서(' + skippedImgs.join(', ') + ')는 [파일추출] 탭에서 사진 OCR로 불러와 주세요.';
+showToast('📷 사진 발주서는 [파일추출] 탭을 이용해 주세요.');
 } else {
-statusEl.innerText = 'ℹ️ [' + file.name + '] 파일 확인 완료! 아래 표에서 품목을 입력·수정 후 양식 규칙으로 학습시켜 주세요.';
+if (statusEl) statusEl.innerText = 'ℹ️ [' + labelName + '] 파일 확인 완료! 아래 표에서 품목을 입력·수정 후 양식 규칙으로 학습시켜 주세요.';
 }
 } catch (err) {
-statusEl.innerText = '⚠️ 발주서 파일 확인 필요: ' + (err.message || err);
+if (statusEl) statusEl.innerText = '⚠️ 발주서 파일 확인 필요: ' + (err.message || err);
 } finally {
 event.target.value = '';
 }
@@ -13510,7 +13905,8 @@ var isSheet = /\.(xls|xlsx|csv)$/.test(lower);
 setPortalExtractStatus_('⏳ [' + (file.name || '사진') + '] 읽는 중...');
 document.getElementById('loadingOverlay').style.display = 'flex';
 try {
-var payload = { fileName: file.name || 'photo.jpg', mimeType: file.type || 'image/jpeg' };
+var payload = { fileName: file.name || 'photo.jpg', mimeType: file.type || 'image/jpeg', skipDriveCopy: !!window.__exiSkipDriveCopy };
+window.__exiSkipDriveCopy = false;
 if (isSheet && typeof XLSX !== 'undefined') {
 var ab = await new Promise(function(res, rej) { var r = new FileReader(); r.onload = function(e) { res(e.target.result); }; r.onerror = rej; r.readAsArrayBuffer(file); });
 var wb = XLSX.read(new Uint8Array(ab), { type: 'array' });
@@ -13531,14 +13927,20 @@ payload.rawMimeType = 'application/pdf';
 if (pdfLines.join('').replace(/\s/g, '').length >= 20) {
 payload.lines = pdfLines;
 } else {
-// 스캔 PDF: 첫 페이지를 그림으로 바꿔 OCR
+// 스캔 PDF: 최대 5페이지까지 순차 렌더링해 OCR (뒷장 품목 누락 방지)
 var ab2 = await new Promise(function(res, rej) { var r = new FileReader(); r.onload = function(e) { res(e.target.result); }; r.onerror = rej; r.readAsArrayBuffer(file); });
 var pdf = await pdfjsLib.getDocument(new Uint8Array(ab2)).promise;
-var page = await pdf.getPage(1);
-var vp = page.getViewport({ scale: 2.0 });
+var maxPages = Math.min(pdf.numPages || 1, 5);
+var pageImgs = [];
+for (var pg = 1; pg <= maxPages; pg++) {
+var page = await pdf.getPage(pg);
+var vp = page.getViewport({ scale: 1.8 });
 var cv = document.createElement('canvas'); cv.width = vp.width; cv.height = vp.height;
 await page.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
-payload.imageBase64 = cv.toDataURL('image/jpeg', 0.9);
+pageImgs.push(cv.toDataURL('image/jpeg', 0.88));
+}
+payload.imageBase64 = pageImgs[0] || '';
+if (pageImgs.length > 1) payload.imagesBase64 = pageImgs;
 }
 } else {
 payload.imageBase64 = await resizeImageForOcr_(file);
@@ -13551,7 +13953,18 @@ setPortalExtractStatus_('❌ ' + ((res && res.error) || '추출 실패'), '#DC26
 return;
 }
 portalExtractItems = (res.items || []).map(function(it) {
-return { name: it.name || '', unit: it.unit || 'EA', qty: Number(it.qty) || 1, unitPrice: Number(it.unitPrice) || 0, amount: Number(it.amount) || 0, note: it.note || '' };
+var qVal = (it.qty === '' || it.qty == null) ? '' : (Number(it.qty) || 0);
+return {
+name: it.name || '',
+raw: it.raw || it.name || '',
+unit: it.unit || 'EA',
+qty: qVal,
+unitPrice: Number(it.unitPrice) || 0,
+amount: Number(it.amount) || 0,
+note: it.note || '',
+diff: it.diff || null,
+xv: it.xv || null
+};
 });
 portalExtractMeta = res;
 var rawWrap = document.getElementById('exRawWrap');
@@ -13965,7 +14378,13 @@ function setExtractStatus(id, status) {
 var it = (exiData.list || []).find(function(x) { return x.id === id; });
 if (it) it.status = status;
 renderExtractQueue(); syncHubExtractFromExi_();
-google.script.run.withSuccessHandler(function() { if (typeof loadHubBriefing === 'function') loadHubBriefing(); }).updateExtractItemBackend({ id: id, status: status });
+google.script.run
+.withSuccessHandler(function(r) {
+if (r && r.success === false) { showToast('⚠️ 상태 저장 실패: ' + (r.error || '')); loadExtractQueue(); return; }
+if (typeof loadHubBriefing === 'function') loadHubBriefing();
+})
+.withFailureHandler(function(e) { showToast('⚠️ 상태 저장 실패: ' + (e && e.message || e)); loadExtractQueue(); })
+.updateExtractItemBackend({ id: id, status: status });
 }
 function changeExtractType(id, type) {
 if (!type) return;
@@ -13973,13 +14392,19 @@ var it = (exiData.list || []).find(function(x) { return x.id === id; });
 if (type === '참고자료') {   // 물가정보 등: 업무 자료로 보관 (처리 대기 목록에서는 빠짐 · '완료·제외 포함'에서 보임)
 if (it) { it.type = type; it.status = '보관'; }
 renderExtractQueue(); syncHubExtractFromExi_();
-google.script.run.updateExtractItemBackend({ id: id, type: type, status: '보관' });
+google.script.run
+.withSuccessHandler(function(r) { if (r && r.success === false) { showToast('⚠️ 보관 실패: ' + (r.error || '')); loadExtractQueue(); } })
+.withFailureHandler(function(e) { showToast('⚠️ 보관 실패: ' + (e && e.message || e)); loadExtractQueue(); })
+.updateExtractItemBackend({ id: id, type: type, status: '보관' });
 showToast('📚 참고자료로 보관했어요 (처리완료 › 참고자료)');
 return;
 }
 if (it) { it.type = type; if (it.status === '확인필요') it.status = '대기'; }
 renderExtractQueue(); syncHubExtractFromExi_();
-google.script.run.updateExtractItemBackend({ id: id, type: type });
+google.script.run
+.withSuccessHandler(function(r) { if (r && r.success === false) { showToast('⚠️ 종류 변경 실패: ' + (r.error || '')); loadExtractQueue(); } })
+.withFailureHandler(function(e) { showToast('⚠️ 종류 변경 실패: ' + (e && e.message || e)); loadExtractQueue(); })
+.updateExtractItemBackend({ id: id, type: type });
 showToast('🔁 [' + type + ']로 바꿨어요');
 }
 function exiB64ToFile_(b64, name, mime) {
@@ -14207,13 +14632,15 @@ var low = String(r.name || '').toLowerCase();
 var isSheetOrPdf = /\.(pdf|xlsx?|csv)$/.test(low) || /pdf|spreadsheet|excel/.test(r.mime || '');
 closeSection('extractInboxSection');
 if (ty === '견적·명세' || ty === '납품송장') {
+window.__exiSkipDriveCopy = true;
 openExternalManholeAutoOrderApp(); switchPortalParserTab('extract'); handlePortalExtractFile(ev);
-} else if (ty === '맨홀주문서' && isSheetOrPdf) {
+} else if (ty === '맨홀주문서') {
+// 엑셀·PDF·사진 모두 맨홀 주문서 자동 추출 화면으로 연결 (사진은 AI 자동 판독 실행)
 openExternalManholeAutoOrderApp(); switchPortalParserTab('manhole'); handlePortalManholeFileUpload(ev);
 } else if (ty === '일반발주서' && isSheetOrPdf) {
 openExternalManholeAutoOrderApp(); switchPortalParserTab('po'); handlePortalGeneralPoFileUpload(ev);
-} else if (ty === '맨홀주문서' || ty === '일반발주서') {
-// 주문서·발주서 사진 → 문서 작성 화면의 주문서 사진 판독
+} else if (ty === '일반발주서') {
+// 일반 발주서 사진 → 문서 작성 화면의 주문서 사진 판독
 openDocWriterNew(); handleOrderDocUpload(ev);
 } else if (ty === '사업자등록증') {
 openBizModal();
@@ -14267,6 +14694,12 @@ line('관경·내경(D)', r.dia) + line('높이(H)', r.height) + line('각도(°
 // ==================== [§20] 외근 일지 목록 (날짜순 · 누르면 내용) ====================
 function showGenLogForm_(show) {
 var f = document.getElementById('genLogFormWrap'), l = document.getElementById('fieldLogList'), b = document.getElementById('btnToggleGenLogForm'), sb = document.getElementById('fieldLogSearch');
+if (!show && typeof v3EditingLog !== 'undefined' && v3EditingLog) {
+v3EditingLog = null;
+var sBtn = document.getElementById('v3LogSaveBtn'), cBtn = document.getElementById('v3LogCancelBtn');
+if (sBtn) sBtn.textContent = '저장';
+if (cBtn) cBtn.style.display = 'none';
+}
 if (f) f.style.display = show ? 'block' : 'none';
 if (l) l.style.display = show ? 'none' : 'block';
 if (sb) sb.style.display = show ? 'none' : '';
@@ -14606,15 +15039,27 @@ var items = (Array.isArray(d.items) ? d.items : []).filter(function(it) { return
 return { name: String(it.name).trim(), unit: it.unit || 'EA', qty: dlvNum_(it.qty), price: dlvNum_(it.price), amount: dlvNum_(it.amount) || dlvNum_(it.qty) * dlvNum_(it.price), note: it.note || '' };
 });
 if (!items.length) return;
+var sameShipDate_ = function(d1, d2) {
+var a = String(d1 || '').slice(0, 10), b = String(d2 || '').slice(0, 10);
+if (!a || !b) return true;
+if (a === b) return true;
+var ta = Date.parse(a + 'T00:00:00+09:00'), tb = Date.parse(b + 'T00:00:00+09:00');
+return !isNaN(ta) && !isNaN(tb) && Math.abs(ta - tb) <= 14 * 86400000;
+};
 var sh = { id: d.id, src: 'doc', date: d.deliveryDate || d.date || '', site: String(d.project || '').replace(/\s+/g, ' ').trim(), company: d.recvCompany || '', contact: d.recvContact || '', location: d.location || '', items: items, total: dlvNum_(d.totalAmount) };
 out.push(sh);
-docTotals.push({ id: d.id, k: dlvKey_(sh.company), t: sh.total, s: items.reduce(function(a, x) { return a + x.amount; }, 0) });
+docTotals.push({ id: d.id, k: dlvKey_(sh.company), d: sh.date, t: sh.total, s: items.reduce(function(a, x) { return a + x.amount; }, 0) });
 });
 // 예전 거래명세서 PDF ('과거납품' 시트) · 나의 업무 문서와 겹치면 제외 · 출고일자가 줄마다 있으면 날짜별로 나눔
 (dlvPast && dlvPast.list || []).forEach(function(pp) {
 if (!pp || (pp.status !== '정상' && pp.status !== '확인필요' && pp.status !== '합계보정')) return;
 var k = dlvKey_(pp.company);
-if (docTotals.some(function(x) { return x.k === k && (Math.abs(x.t - pp.total) <= 10 || Math.abs(x.s - pp.supply) <= 10); })) return;
+var ppDate = String(pp.date || '').slice(0, 10);
+if (docTotals.some(function(x) {
+if (x.k !== k) return false;
+var sameD = (!x.d || !ppDate || x.d.slice(0, 10) === ppDate || (Math.abs(Date.parse(x.d.slice(0, 10) + 'T00:00:00+09:00') - Date.parse(ppDate + 'T00:00:00+09:00')) <= 14 * 86400000));
+return sameD && (Math.abs(x.t - pp.total) <= 10 || Math.abs(x.s - pp.supply) <= 10);
+})) return;
 var byDay = {}, days = [];
 (pp.items || []).forEach(function(it) {
 if (!it || !it.name || (/선입금|보관증|입금|공제|차감|정산|할인/.test(it.name) && dlvNum_(it.amount) < 0)) return; // 돈 정산 줄은 납품 품목이 아님 (반품 -수량은 그대로 빼서 계산)
@@ -14626,14 +15071,18 @@ days.forEach(function(d, di) {
 var sup = byDay[d].reduce(function(a, x) { return a + x.amount; }, 0);
 out.push({ id: pp.fileId + (days.length > 1 ? '_' + di : ''), fileId: pp.fileId, src: 'past', warn: pp.status === '확인필요' || pp.status === '합계보정', date: d, site: String(pp.site || '').trim(), company: pp.company || '', contact: '', location: pp.region || '', items: byDay[d], total: days.length > 1 ? Math.round(sup * 1.1) : pp.total });
 });
-docTotals.push({ id: pp.fileId, k: k, t: pp.total, s: pp.supply });
+docTotals.push({ id: pp.fileId, k: k, d: ppDate, t: pp.total, s: pp.supply });
 });
 // 문서 없이 발행한 세금계산서(파일 추출 등)도 출고로 포함 · 문서·예전 PDF와 겹치면 제외
 (allTaxInvoices || []).forEach(function(tx) {
 if (!tx || String(tx.status || '').trim() === '발행대기') return;
 if (tx.sourceDocId && docTotals.some(function(x) { return String(x.id) === String(tx.sourceDocId); })) return;
-var k = dlvKey_(tx.recvCompany), g = dlvNum_(tx.grandTotal), sp = dlvNum_(tx.supplyTotal);
-if (docTotals.some(function(x) { return x.k === k && (Math.abs(x.t - g) <= 10 || Math.abs(x.s - sp) <= 10); })) return;
+var k = dlvKey_(tx.recvCompany), g = dlvNum_(tx.grandTotal), sp = dlvNum_(tx.supplyTotal), txDate = String(tx.writeDate || '').slice(0, 10);
+if (docTotals.some(function(x) {
+if (x.k !== k) return false;
+var sameD = (!x.d || !txDate || x.d.slice(0, 10) === txDate || (Math.abs(Date.parse(x.d.slice(0, 10) + 'T00:00:00+09:00') - Date.parse(txDate + 'T00:00:00+09:00')) <= 14 * 86400000));
+return sameD && (Math.abs(x.t - g) <= 10 || Math.abs(x.s - sp) <= 10);
+})) return;
 var items = (tx.items || []).filter(function(it) { return it && it.name; }).map(function(it) {
 return { name: String(it.name).trim() + (it.spec ? ' ' + it.spec : ''), unit: 'EA', qty: dlvNum_(it.qty) || 1, price: dlvNum_(it.price), amount: dlvNum_(it.supplyAmount), note: it.note || '' };
 });
@@ -14675,7 +15124,7 @@ var per = (document.getElementById('dlvPeriod') || {}).value || 'all';
 var from = '';
 var now = new Date();
 if (per === 'year') from = now.getFullYear() + '-01-01';
-else if (per === '6m' || per === '3m') { var d = new Date(now); d.setMonth(d.getMonth() - (per === '6m' ? 6 : 3)); from = d.toISOString().slice(0, 10); }
+else if (per === '6m' || per === '3m') { var d = new Date(now.getTime() + 9 * 3600000); d.setUTCMonth(d.getUTCMonth() - (per === '6m' ? 6 : 3)); from = d.toISOString().slice(0, 10); }
 var list = collectShipments_().filter(function(sh) { return !from || String(sh.date) >= from; });
 var kw = String((document.getElementById('dlvSearch') || {}).value || '').trim().toLowerCase();
 var groups = groupShipmentsBySite_(list);
@@ -14712,7 +15161,7 @@ return;
 var groups = dlvFiltered_();
 if (!groups.length) { box.innerHTML = '<div style="text-align:center; padding:24px; color:#94A3B8; font-size:13px;">' + (collectShipments_().length ? '찾는 현장이 없어요. 다른 단어로 찾아 보세요.' : '아직 거래명세서(출고) 기록이 없어요.') + '</div>'; return; }
 box.innerHTML = '<div style="font-size:12px; color:#64748B; font-weight:800; margin:0 2px 6px;">현장 ' + groups.length + '곳</div>' + groups.map(function(g) {
-return '<div class="dlv-site" onclick="showDeliveryDetail(\'' + g.key.replace(/'/g, "\\'") + '\')">' +
+return '<div class="dlv-site" data-dlv-key="' + escapeHtmlAttr_(g.key) + '" onclick="showDeliveryDetail(this.dataset.dlvKey)">' +
 '<div class="t">' + dlvEsc_(g.site) + '</div>' +
 '<div class="s">🏢 ' + dlvEsc_(g.companies.join(', ') || '-') + (g.contacts.length ? ' · 👤 ' + dlvEsc_(g.contacts.join(', ')) : '') + '</div>' +
 '<div class="r"><span>🚚 출고 ' + g.ships.length + '회 · ' + dlvEsc_(g.first === g.last ? g.first : g.first + ' ~ ' + g.last) + '</span><span>₩ ' + g.total.toLocaleString() + '</span></div></div>';
@@ -14767,7 +15216,7 @@ function dlvFallbackCopy_(t) { var ta = document.createElement('textarea'); ta.v
 function downloadDeliveryExcel() {
 var g = dlvGroup_(dlvCurrentKey); if (!g) return;
 if (typeof XLSX === 'undefined') { showToast('⚠️ 엑셀 도구를 불러오지 못했어요. 잠시 후 다시 눌러 주세요.'); return; }
-var today = new Date().toISOString().slice(0, 10);
+var today = (typeof getTodayKstYmd === 'function') ? getTodayKstYmd() : new Date().toISOString().slice(0, 10);
 var sums = sumItems_(g.ships);
 var a1 = [['현장별 납품 현황'], ['현장', g.site], ['거래처', g.companies.join(', ')], ['기간', g.first + ' ~ ' + g.last + ' (출고 ' + g.ships.length + '회)'], ['작성일', today], [],
 ['No', '품명', '단위', '수량', '금액(공급가)']];
@@ -14864,9 +15313,14 @@ if (!navigator.geolocation) { showToast('이 기기에서는 위치를 쓸 수 �
 nearState.on = true; nearLS_('near_on', '1');
 btn.innerText = '⏹ 끄기'; btn.style.background = '#64748B';
 document.getElementById('nearMapBar').style.display = 'flex';
-if (nearLS_('near_map') === '1' && !nearMap.shown) setTimeout(toggleNearMap, 300);
+if (nearState.points === null) {
+loadNearPoints_(function() {
+if (nearState.on && nearLS_('near_map') === '1' && !nearMap.shown) toggleNearMap();
+});
+} else if (nearLS_('near_map') === '1' && !nearMap.shown) {
+setTimeout(toggleNearMap, 200);
+}
 document.getElementById('nearTitle').innerText = '📡 내 위치 확인 중...';
-if (nearState.points === null) loadNearPoints_();
 nearState.watchId = navigator.geolocation.watchPosition(function(p) {
 nearState.pos = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy };
 renderNearby();
@@ -14908,12 +15362,13 @@ if (inf.unpaid) tags.push('<span class="near-tag money">💰 미수금 ' + inf.u
 if (inf.quotes) tags.push('<span class="near-tag quote">🧾 견적 대기 ' + inf.quotes + '건</span>');
 if (inf.lastShip) tags.push('<span class="near-tag">🚚 마지막 납품 ' + esc(inf.lastShip) + '</span>');
 var nav = 'https://map.kakao.com/link/to/' + encodeURIComponent(p.name) + ',' + p.lat + ',' + p.lng;
+var firstTel = String(inf.tel || '').split(/[\/,]/)[0].replace(/[^0-9+]/g, '');
 return '<div class="near-item"><div class="near-top"><span class="near-name">' + esc(p.name) + '</span><span class="near-dist">' + (p.km < 1 ? Math.round(p.km * 1000) + 'm' : p.km.toFixed(1) + 'km') + '</span></div>' +
 '<div style="font-size:11.5px; color:#94A3B8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">' + esc(p.address) + '</div>' +
 (tags.length ? '<div class="near-tags">' + tags.join('') + '</div>' : '') +
-'<div class="near-acts">' + (inf.tel ? '<a href="tel:' + esc(String(inf.tel).replace(/[^0-9+]/g, '')) + '">📞 전화</a>' : '') +
+'<div class="near-acts">' + (firstTel ? '<a href="tel:' + esc(firstTel) + '">📞 전화</a>' : '') +
 '<a href="' + nav + '" target="_blank" rel="noopener">🚗 길안내</a>' +
-'<button type="button" onclick="openDeliveryHistory(\'' + esc(p.name).replace(/'/g, "\\'") + '\')">📦 납품현황</button></div></div>';
+'<button type="button" data-near-name="' + escapeHtmlAttr_(p.name) + '" onclick="openDeliveryHistory(this.dataset.nearName)">📦 납품현황</button></div></div>';
 }).join('') + (near.length > showN ? '<button type="button" onclick="document.getElementById(\'nearList\').setAttribute(\'data-more\',\'1\'); renderNearby();" style="width:100%; height:34px; margin-top:6px; border-radius:8px; border:1px solid #CBD5E1; background:#F8FAFC; font-weight:800; cursor:pointer;">더 보기 (' + (near.length - showN) + '곳)</button>' : '');
 }
 
@@ -15213,7 +15668,7 @@ if (!box) return;
 if (box.style.display === 'none' || box.style.display === '') {
 box.style.display = 'block';
 var dateIn = document.getElementById('addDepDate');
-if (dateIn && !dateIn.value) dateIn.value = new Date().toISOString().slice(0, 10);
+if (dateIn && !dateIn.value) dateIn.value = (typeof getTodayKstYmd === 'function') ? getTodayKstYmd() : new Date().toISOString().slice(0, 10);
 } else {
 box.style.display = 'none';
 }
@@ -15259,9 +15714,11 @@ localStorage.setItem('completed_deposits_v1', JSON.stringify(Object.keys(setObj)
 function getMergedUnpaidDeposits() {
 var completedMap = getCompletedDepositKeySet();
 var list = [];
+var seenIds = new Set();
+var seenBaseIds = new Set();
 var seenFp = new Set();
 
-function addCandidate(item) {
+function addCandidate(item, fromServer) {
 if (!item) return;
 var supp = normalizeClientSuppName(item.supplierName || item.suppName || item.region);
 var comp = String(item.company || item.recvCompany || '').trim();
@@ -15273,22 +15730,26 @@ dStr = dStr.slice(0, 4) + '-' + dStr.slice(4, 6) + '-' + dStr.slice(6, 8);
 }
 var fp = [dStr.replace(/[^0-9]/g, ''), supp, comp, amt].join('|');
 var itemId = String(item.id || ('DEP_' + dStr.replace(/[^0-9]/g, '') + '_' + comp));
+var baseId = itemId.replace(/_P\d+$/, '');
 var st = String(item.status || '미입금').trim();
-if (completedMap[itemId] || completedMap[fp]) {
-st = '입금완료';
+if (fromServer) {
+if (completedMap[itemId]) st = '입금완료';
+if (seenIds.has(itemId)) {
+list.forEach(function(ex) { if (ex.id === itemId && st === '입금완료') ex.status = '입금완료'; });
+return;
 }
-if (seenFp.has(fp) || seenFp.has(itemId)) {
-// 이미 있으면 상태가 입금완료인 경우 반영
+} else {
+if (completedMap[itemId] || (!item.id && completedMap[fp])) st = '입금완료';
+if (seenIds.has(itemId) || seenBaseIds.has(itemId) || seenBaseIds.has(baseId) || seenFp.has(fp)) {
 list.forEach(function(ex) {
-var exFp = [String(ex.date || '').replace(/[^0-9]/g, ''), normalizeClientSuppName(ex.supplierName), String(ex.company || '').trim(), Number(ex.amount || 0)].join('|');
-if (ex.id === itemId || exFp === fp) {
-if (st === '입금완료') ex.status = '입금완료';
-}
+if (ex.id === itemId && st === '입금완료') ex.status = '입금완료';
 });
 return;
 }
+}
+seenIds.add(itemId);
+seenBaseIds.add(baseId);
 seenFp.add(fp);
-seenFp.add(itemId);
 list.push({
 id: itemId,
 rowIndex: item.rowIndex || null,
@@ -15305,8 +15766,8 @@ progress: Array.isArray(item.progress) ? item.progress : []
 });
 }
 
-// 1) 구글 시트 '입금관리' 탭 데이터
-(allDeposits || []).forEach(addCandidate);
+// 1) 구글 시트 '입금관리' 탭 데이터 (ID 기준 보존 → 50% 부분입금 잔액·동일금액 2건이 서로 덮어쓰지 않음)
+(allDeposits || []).forEach(function(d) { addCandidate(d, true); });
 
 // 2) (삭제) 문서대장의 견적서·거래명세서는 세금계산서 발행 전이므로 미입금에 넣지 않음
 
@@ -15322,14 +15783,15 @@ amount: Number(tx.grandTotal || (Number(tx.supplyTotal || 0) + Number(tx.taxTota
 status: '미입금',
 memo: tx.remark || tx.itemSummary || '',
 bizNo: tx.recvBizNo || '',
-email: tx.recvEmail || ''
-});
+email: tx.recvEmail || '',
+sourceDocId: tx.sourceDocId || ''
+}, false);
 });
 
-// 4) 로컬 수동 추가 내역 및 구글 시트 기본 시드(10월 20일 예연산업 우경건설 건 등 내 사업자 3개 발행분 보장)
+// 4) 로컬 수동 추가 내역
 try {
 var localSaved = JSON.parse(localStorage.getItem('my_work_manual_deposits_v1') || '[]') || [];
-localSaved.forEach(addCandidate);
+localSaved.forEach(function(d) { addCandidate(d, false); });
 } catch (e) {}
 
 // (삭제) 코드에 박혀 있던 테스트용 기본 데이터 3건 — 시트 기록만 사용
@@ -15441,8 +15903,12 @@ container.appendChild(card);
 function completeDepositItem(depObj) {
 if (!depObj) return;
 depObj.status = '입금완료';
-depObj.paidDate = new Date().toISOString().slice(0, 10);
+depObj.paidDate = (typeof getTodayKstYmd === 'function') ? getTodayKstYmd() : new Date().toISOString().slice(0, 10);
 markDepositCompletedInLocal(depObj);
+try {
+var mArr = JSON.parse(localStorage.getItem('my_work_manual_deposits_v1') || '[]') || [];
+localStorage.setItem('my_work_manual_deposits_v1', JSON.stringify(mArr.filter(function(x) { return x && String(x.id) !== String(depObj.id); })));
+} catch (eM) {}
 renderDepositManagementView();
 try { v3RenderToday(); } catch (eV3) {}
 showToast('✅ [' + (depObj.company || '거래처') + '] 입금완료! (화면에서 숨김 · 구글 시트 [입금관리] 탭에 영구 보관)');
@@ -15463,11 +15929,15 @@ email: depObj.email || ''
 if (typeof google !== 'undefined' && google.script && google.script.run) {
 google.script.run
 .withSuccessHandler(function(res) {
-if (res && Array.isArray(res.deposits)) {
+if (!res || !res.success) {
+showToast('⚠️ 입금완료 서버 반영 실패: ' + ((res && res.message) || '다시 시도해 주세요.'));
+return;
+}
+if (Array.isArray(res.deposits)) {
 allDeposits = res.deposits;
 renderDepositManagementView();
 }
-if (res && res.linkedDoc && res.linkedDoc.changed) {
+if (res.linkedDoc && res.linkedDoc.changed) {
 const ld = (allDocRecords || []).find(x => String(x.id) === String(res.linkedDoc.id));
 if (ld) { ld.flowStatus = '완료'; ld.hidden = true; }
 if (typeof updatePipelineSummaryCounts === 'function') updatePipelineSummaryCounts();
@@ -15477,10 +15947,14 @@ if (typeof loadHubBriefing === 'function') setTimeout(loadHubBriefing, 500);
 })
 .withFailureHandler(function() {
 google.script.run.withSuccessHandler(function(res2) {
-if (res2 && Array.isArray(res2.deposits)) {
+if (res2 && res2.success && Array.isArray(res2.deposits)) {
 allDeposits = res2.deposits;
 renderDepositManagementView();
+} else if (!res2 || !res2.success) {
+showToast('⚠️ 입금완료 서버 반영 실패 — 새로고침 후 확인해 주세요.');
 }
+}).withFailureHandler(function(err2) {
+showToast('❌ 입금완료 저장 오류: ' + ((err2 && err2.message) || err2));
 }).handleAction(payload);
 })
 .syncDepositDirectV2(payload);
@@ -15488,7 +15962,7 @@ renderDepositManagementView();
 }
 
 function saveManualDepositItem() {
-var dateVal = (document.getElementById('addDepDate').value || '').trim() || new Date().toISOString().slice(0, 10);
+var dateVal = (document.getElementById('addDepDate').value || '').trim() || ((typeof getTodayKstYmd === 'function') ? getTodayKstYmd() : new Date().toISOString().slice(0, 10));
 var suppVal = document.getElementById('addDepSupplier').value || '(주)성원산업';
 var compVal = (document.getElementById('addDepCompany').value || '').trim();
 var amtVal = Number(String(document.getElementById('addDepAmount').value || '0').replace(/[^\d.-]/g, '')) || 0;
@@ -15524,10 +15998,21 @@ showToast('✅ [' + compVal + '] 미입금 내역이 등록되었습니다.');
 if (typeof google !== 'undefined' && google.script && google.script.run) {
 google.script.run
 .withSuccessHandler(function(res) {
-if (res && Array.isArray(res.deposits)) {
+if (!res || !res.success) {
+showToast('⚠️ 미입금 서버 저장 실패: ' + ((res && res.message) || '다시 시도해 주세요.'));
+return;
+}
+try {
+var curLocal = JSON.parse(localStorage.getItem('my_work_manual_deposits_v1') || '[]') || [];
+localStorage.setItem('my_work_manual_deposits_v1', JSON.stringify(curLocal.filter(function(x) { return x && String(x.id) !== String(newDep.id); })));
+} catch (eRm) {}
+if (Array.isArray(res.deposits)) {
 allDeposits = res.deposits;
 renderDepositManagementView();
 }
+})
+.withFailureHandler(function(err) {
+showToast('❌ 미입금 서버 저장 오류: ' + ((err && err.message) || err));
 })
 .syncDepositDirectV2(newDep);
 }
@@ -16264,6 +16749,7 @@ function v3MarkIssuedCurrent(){
   if (!inv || !inv.recvCompany || !(Number(inv.supplyTotal) > 0)) { showCustomAlert('위에서 거래명세서를 먼저 골라 주세요.\n(공급받는자와 금액이 있어야 표시할 수 있어요)', '발행 표시'); return; }
   var amt = (Number(inv.grandTotal) || (Number(inv.supplyTotal) + Number(inv.taxTotal || 0))) || 0;
   showCustomConfirm('[' + inv.recvCompany + '] ' + amt.toLocaleString() + '원\n작성일자 ' + (inv.writeDate || '-') + ' 로 홈택스에서 발행했다고 표시할까요?\n\n날짜가 다르면 아래 [작성일자]를 고친 뒤 다시 눌러 주세요.', function(){
+    inv.status = '홈택스발행완료';
     saveTaxInvoiceToServerAndLocal(inv, '', '', 'application/vnd.ms-excel', false);
     setTimeout(function(){ try { v3RenderTaxDocs(); renderTaxInstantConfirmCard(); } catch (e) {} }, 300);
     setTimeout(function(){ try { v3RenderTaxDocs(); v3RenderToday && v3RenderToday(); } catch (e) {} }, 4000);
@@ -16418,6 +16904,7 @@ function v3DocFromExtract(id){
   document.getElementById('loadingOverlay').style.display = 'flex';
   google.script.run.withSuccessHandler(function(r){
     if (!r || !r.success) { document.getElementById('loadingOverlay').style.display = 'none'; showToast('❌ ' + ((r && r.error) || '파일을 가져오지 못했어요')); return; }
+    window.__exiSkipDriveCopy = true;
     v3RunExtract(exiB64ToFile_(r.base64, r.name, r.mime));
     try { setExtractStatus(id, '열람'); } catch (e) {}
   }).withFailureHandler(function(e){ document.getElementById('loadingOverlay').style.display = 'none'; showToast('❌ ' + (e.message || e)); }).getExtractFileBackend(it.fileId);
@@ -16472,9 +16959,9 @@ v3RenderToday = function(){
   var gQt = liveQ.map(function(x){ var id = v3Esc(String(x.id)); return v3Row('견적', '', v3Esc(x.title), '견적 ' + v3Esc(x.date || '') + ' · ' + x.days + '일 지남', "filterFlowAndOpenModal('견적')", docById[String(x.id)] ? [{ label: '완료', main: true, js: "completeDoc('" + id + "')" }] : null); });
   /* 5. 미입금 (+ 계산서 미발행·발행 대기) — 입금관리에서 찾은 건은 여기서 바로 입금완료 */
   var deps = window.allDeposits || [];
-  var findDep = function(x){ return deps.filter(function(p){ return p && String(p.company || '') && String(x.title || '').indexOf(String(p.company)) === 0 && (Number(p.amount) || 0) === (Number(x.amount) || 0) && String(p.date || '') === String(x.date || ''); })[0]; };
+  var findDep = function(x){ return deps.filter(function(p){ return p && !/입금완료/.test(String(p.status || '')) && String(p.company || '') && String(x.title || '').indexOf(String(p.company)) === 0 && (Number(p.amount) || 0) === (Number(x.amount) || 0) && String(p.date || '') === String(x.date || ''); })[0]; };
   var gMo = [];
-  arr('unpaidOld').forEach(function(x){ var p = findDep(x); if (p && /입금완료/.test(String(p.status || ''))) return; var i = p ? deps.indexOf(p) : -1; gMo.push(v3Row('입금', 'red', v3Esc(x.title), v3Esc(x.supplier || '') + ' · ' + x.days + '일 지남 · ' + v3Won(x.amount), "v3Go('deposit')", i >= 0 ? [{ label: '입금완료', main: true, js: 'v3PaidAt(' + i + ')' }] : null)); });
+  arr('unpaidOld').forEach(function(x){ var p = findDep(x); if (p && /입금완료/.test(String(p.status || ''))) return; var depId = p && p.id ? v3Esc(String(p.id)) : ''; gMo.push(v3Row('입금', 'red', v3Esc(x.title), v3Esc(x.supplier || '') + ' · ' + x.days + '일 지남 · ' + v3Won(x.amount), "v3Go('deposit')", depId ? [{ label: '입금완료', main: true, js: "v3PaidAt('" + depId + "')" }] : null)); });
   var unpaidLive = gMo.length;
   arr('noInvoice').forEach(function(x){ gMo.push(v3Row('계산서', 'orange', v3Esc(x.title) + ' 계산서 발행', v3Esc(x.date || '') + ' · ' + v3Won(x.amount), "openTaxInvoiceForDoc('" + v3Esc(x.id) + "')")); });
   arr('queuedInvoices').forEach(function(x){ gMo.push(v3Row('계산서', 'orange', v3Esc(x.title) + ' 발행 대기', v3Esc(x.supplier || '') + ' · PC에서 엑셀 만들기', "v3Go('doc_INVOICE')")); });
@@ -16497,8 +16984,10 @@ v3RenderToday = function(){
     group('quote', '견적 대기', gQt, '답을 기다리는 견적이 없어요.', '', '') +
     group('money', '미입금 · 계산서', gMo, '오래된 미입금이 없어요.', '입금관리', 'deposit');
 };
-function v3PaidAt(i){
-  var p = (window.allDeposits || [])[i]; if (!p) return;
+function v3PaidAt(depIdOrIdx){
+  var list = window.allDeposits || [];
+  var p = (typeof depIdOrIdx === 'number') ? list[depIdOrIdx] : list.find(function(x){ return x && String(x.id) === String(depIdOrIdx); });
+  if (!p) return;
   showCustomConfirm('입금완료로 바꿀까요?\n' + (p.company || '') + ' · ' + v3Won(p.amount), function(){ completeDepositItem(p); try { v3RenderToday(); } catch (e) {} }, '입금완료', '#1F5FD6');
 }
 setTimeout(function(){ try { if ((window.currentWorkspaceApp || 'hub') === 'hub') v3RenderToday(); } catch (e) {} }, 0);
@@ -16513,6 +17002,14 @@ renderTodos = function(){
   var today = v3Today();
   list.innerHTML = act.length ? act.map(function(t){
     var id = String(t.rowIndex || '').replace(/[^0-9a-zA-Z_-]/g, ''), late = t.date && String(t.date) < today;
+    var gjf = (typeof gjTodoFileId === 'function') ? gjTodoFileId(t) : '';
+    if (gjf) {
+      var eg = v3Esc(gjf);
+      return '<li class="v3li"><span class="v3li-main" onclick="gjPrint(\'' + eg + '\')"><b>' + v3Esc(t.task) + '</b><small class="red">PDF 저장됨 · 인쇄하고 [인쇄 완료]</small></span><span class="v3li-act"><button type="button" class="txt" style="color:#1D4ED8;border-color:#BFDBFE;background:#EFF6FF;" onclick="gjPrint(\'' + eg + '\')">🖨 인쇄</button><button type="button" class="txt" style="color:#fff;background:#1F5FD6;border-color:#1F5FD6;" onclick="gjMarkPrinted(\'' + eg + '\')">인쇄 완료</button></span></li>';
+    }
+    if (String(t.task || '').trim().indexOf('🖨') === 0) {
+      return '<li class="v3li"><span class="v3li-main"><b>' + v3Esc(t.task) + '</b>' + (t.date ? '<small' + (late ? ' class="red"' : '') + '>' + v3Esc(String(t.date).slice(5)) + (late ? ' 부터 밀림' : '') + '</small>' : '') + '</span><span class="v3li-act"><button type="button" class="txt" style="color:#fff;background:#1F5FD6;border-color:#1F5FD6;" onclick="deleteTodo(\'' + id + '\')">출력 완료</button></span></li>';
+    }
     var pg = Array.isArray(t.progress) ? t.progress : [], lastP = pg[pg.length - 1];
     var pgLine = lastP ? '<small class="todo-pg-line">📈 ' + v3Esc(String(lastP.d || '').slice(5)) + ' ' + v3Esc(lastP.t || '') + (lastP.n ? ' → 다음: ' + v3Esc(lastP.n) : '') + (pg.length > 1 ? ' (' + pg.length + '건)' : '') + '</small>' : '';
     return '<li class="v3li"><span class="v3li-main" onclick="editTodo(\'' + id + '\')"><b>' + v3Esc(t.task) + '</b>' + (t.date ? '<small' + (late ? ' class="red"' : '') + '>' + v3Esc(String(t.date).slice(5)) + (late ? ' 부터 밀림' : '') + '</small>' : '') + pgLine + '</span><span class="v3li-act"><button type="button" class="txt" style="color:#1D4ED8;border-color:#BFDBFE;background:#EFF6FF;" onclick="openTodoProgress(\'' + id + '\')">진행' + (pg.length ? ' ' + pg.length : '') + '</button><button type="button" class="txt" onclick="editTodo(\'' + id + '\')">수정</button><button type="button" class="txt del" onclick="deleteTodo(\'' + id + '\')">삭제</button></span></li>';
@@ -16569,12 +17066,12 @@ function v3RenderBizList(kw){
   var box = document.getElementById('v3BizList'); if (!box) return;
   kw = String(kw || '').trim().toLowerCase();
   var list = (allBizPartners || []).filter(function(b){
-    var has = (b.bizNo && b.bizNo !== '-') || (b.company && !b.contact); if (!has && !b.bizNo) return false;
-    return !kw || [b.company, b.bizNo, b.ceo, b.contact, b.phone].join(' ').toLowerCase().indexOf(kw) >= 0;
+    if (!b || (!b.company && !b.bizNo)) return false;
+    return !kw || [b.company, b.bizNo, b.ceo, b.contact, b.tel, b.contactTel].join(' ').toLowerCase().indexOf(kw) >= 0;
   }).sort(function(a, b){ return String(a.company || '').localeCompare(String(b.company || ''), 'ko'); });
   box.innerHTML = list.length ? list.map(function(b){
     var sub = [b.ceo ? '대표 ' + b.ceo : '', b.bizNo, b.contact].filter(Boolean).map(v3Esc).join(' · ');
-    var ph = String(b.phone || b.contactPhone || '').split(/[\/,]/)[0].trim();
+    var ph = String(b.tel || b.contactTel || '').split(/[\/,]/)[0].trim();
     return '<div class="v3li"><span class="v3li-main" onclick="editBizPartner(\'' + v3Esc(b.id) + '\')"><b>' + v3Esc(b.company || '-') + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span><span class="v3li-act">' + (ph ? '<button type="button" aria-label="전화" onclick="callPhone(\'' + v3Esc(ph) + '\')">📞</button>' : '') + '</span></div>';
   }).join('') : '<div class="v3-empty">' + (kw ? '찾는 거래처가 없어요.' : '등록된 거래처가 없어요.') + '</div>';
 }
@@ -17025,6 +17522,25 @@ function feeTextPng_(txt, pt) {
   return { url: c.toDataURL('image/png'), w: c.width / sc, h: c.height / sc };
 }
 
+function feeEnsureSeal_(key, warnIfMissing) {
+  var prof = defaultCompanyProfiles && defaultCompanyProfiles[key];
+  if (!prof || prof.seal) return;
+  google.script.run.withSuccessHandler(function(serverSeal) {
+    if (serverSeal && /^data:image\//i.test(serverSeal)) {
+      prof.seal = serverSeal;
+      var sel = document.getElementById('feeSupp');
+      if (sel) {
+        Array.prototype.forEach.call(sel.options, function(opt) {
+          if (opt.value === key) opt.textContent = prof.name || opt.textContent.replace(/\s*\(도장 없음\)$/, '');
+        });
+      }
+      if (FEE && FEE.key === key) feeSync_();
+    } else if (warnIfMissing) {
+      showToast('⚠️ ' + (prof.name || '') + ' 도장이 등록돼 있지 않아요. 문서관리 ⚙️ 정보/직인에서 올려 주세요.');
+    }
+  }).getStampFromServer(key);
+}
+
 function openCommissionFlow(exId) {
   document.getElementById('loadingOverlay').style.display = 'flex';
   google.script.run.withSuccessHandler(function(ctx) {
@@ -17033,6 +17549,7 @@ function openCommissionFlow(exId) {
     FEE = { ctx: ctx, key: feeGuessSupplier_(ctx.text), boxes: {}, pageW: 595, pageH: 842, scale: 1, isPdf: /pdf/i.test(ctx.mime) || /\.pdf$/i.test(ctx.name), sealSize: 52, fontPt: 11 };
     feeRenderShell_();
     feeRenderPreview_();
+    ['others', 'changwon_yangsan', 'ulsan'].forEach(function(k) { feeEnsureSeal_(k, false); });
   }).withFailureHandler(function(e) { document.getElementById('loadingOverlay').style.display = 'none'; showToast('❌ ' + (e.message || e)); }).getCommissionContextBackend(exId);
 }
 
@@ -17075,7 +17592,7 @@ function feeRenderShell_() {
 function feeOnSupp(key) {
   FEE.key = key; var p = feeProfiles_().filter(function(x) { return x.key === key; })[0] || {};
   document.getElementById('feeName').value = p.name || ''; document.getElementById('feeCeo').value = p.ceo || '';
-  if (!p.seal) showToast('⚠️ ' + (p.name || '') + ' 도장이 등록돼 있지 않아요. 문서관리 ⚙️ 정보/직인에서 올려 주세요.');
+  if (!p.seal) feeEnsureSeal_(key, true);
   feeSync_();
 }
 
@@ -17250,6 +17767,9 @@ function feeToTax() {
   var fl = document.getElementById('feeFlow'); if (fl) fl.remove();
   openSection('taxInvoiceSection'); try { if (typeof renderTaxBatchQueue === 'function') renderTaxBatchQueue(); } catch (e) {}
   setTimeout(function() {
+    currentTaxSourceDocId = '';
+    currentTaxRawItems = [];
+    ['taxHeaderRemark', 'taxRecvBizNo', 'taxRecvCompany', 'taxRecvCeo', 'taxRecvBizType', 'taxRecvBizItem', 'taxRecvAddress', 'taxRecvEmail'].forEach(function(id) { var el = document.getElementById(id); if (el) el.value = ''; });
     try { if (typeof populateTaxRecvBizDropdown === 'function') populateTaxRecvBizDropdown(); } catch (e) {}
     var ks = document.getElementById('taxSupplierKeySelect'); if (ks) { ks.value = key; try { onTaxSupplierKeyChange(key, false); } catch (e) {} }
     var wd = document.getElementById('taxWriteDate'); if (wd) { wd.value = date; try { onTaxWriteDateChange(); } catch (e) {} }
@@ -17258,12 +17778,13 @@ function feeToTax() {
     if (hit && typeof applyBizPartnerToTaxInvoice === 'function') { applyBizPartnerToTaxInvoice(hit.id); }
     else {
       var set = function(id, v) { var el = document.getElementById(id); if (el && v) el.value = v; };
-      set('taxRecvBizNo', rv.bizNo); set('taxRecvCompany', rv.company); set('taxRecvCeo', rv.ceo); set('taxRecvBizType', rv.bizType); set('taxRecvBizItem', rv.bizItem); set('taxRecvAddress', rv.address);
+      set('taxRecvBizNo', rv.bizNo); set('taxRecvCompany', rv.company); set('taxRecvCeo', rv.ceo); set('taxRecvBizType', rv.bizType); set('taxRecvBizItem', rv.bizItem); set('taxRecvAddress', rv.address); set('taxRecvEmail', rv.email);
     }
     var em = document.getElementById('taxRecvEmail'); if (em && (c.cc || [])[0]) em.value = c.cc[0];
     // 수수료 계산서는 품목 하나 '영업수수료', 공급가액은 합계
     var sumAmt = Number(c.total || 0) || (c.items || []).reduce(function(a, x) { return a + Number(x.amount || 0); }, 0);
     var its = [{ name: '영업수수료', amount: sumAmt }];
+    currentTaxRawItems = its.map(function(it) { var a = Number(it.amount || 0); return { name: String(it.name || '수수료').slice(0, 40), spec: '', qty: 1, price: a, supplyAmount: a, taxAmount: Math.round(a * 0.1), note: '' }; });
     try { setTaxItemCondenseMode('manual'); } catch (e) {}
     renderTaxItemRows(its.map(function(it) { var a = Number(it.amount || 0); return { day: date, name: String(it.name || '수수료').slice(0, 40), spec: '', qty: 1, price: a, supplyAmount: a, taxAmount: Math.round(a * 0.1) }; }));
     try { validateTaxInvoiceReadiness(); } catch (e) {}
@@ -17696,7 +18217,7 @@ function v3ChooseDocType(cb){
     var nk = function(x){ return String(x || '').replace(/\s+/g, '').replace(/\(주\)|주식회사|㈜/g, ''); };
     var out = [];
     (window.allContacts || []).forEach(function(c){ var nm = c.name || c[2], org = c.org || c.company || c[1], ph = c.phone || c.mobile || c[6]; if ((nm && nk(nm).indexOf(k) >= 0) || (org && nk(org).indexOf(k) >= 0)) out.push({ who: [org, nm, c.role || c[3]].filter(Boolean).join(' '), phone: ph }); });
-    (window.allBizPartners || []).forEach(function(b){ var co = b.company || b[0]; if (co && nk(co).indexOf(k) >= 0) { out.push({ who: co + (b.contactName ? ' ' + b.contactName : ''), phone: b.contactPhone || b.tel || b.phone }); } });
+    (window.allBizPartners || []).forEach(function(b){ var co = b.company || b[0]; if (co && nk(co).indexOf(k) >= 0) { var cn = b.contact || b.contactName || ''; out.push({ who: co + (cn ? ' ' + cn : ''), phone: b.contactTel || b.tel || b.contactPhone || b.phone }); } });
     return out.filter(function(x){ return x.phone; });
   }
 
@@ -17733,14 +18254,17 @@ function v3ChooseDocType(cb){
       }, 150);
     }, 400);
   }
-  function planMemo(text, region){
+  function planMemo(text, region, name){
     go('fieldlog');
     setTimeout(function(){
+      if (typeof v3EditingLog !== 'undefined') v3EditingLog = null;
+      if (typeof showGenLogForm_ === 'function') showGenLogForm_(true);
       setVal($('genLogMemo'), text);
       if (region && $('genNewRegion')) setVal($('genNewRegion'), region);
+      if ($('genNewName')) setVal($('genNewName'), (name && String(name).trim()) || '현장메모');
       ask('외근 일지에 "' + text + '" 를 적었어요.', function(){
-        if (typeof saveGenLog === 'function' && $('genLogMemo') && $('genLogMemo').value.trim()) { saveGenLog(); return '외근 일지를 저장했어요.'; }
-        return '저장하지 못했어요. 화면에서 저장 버튼을 눌러 주세요.';
+        if (typeof saveGenLog === 'function' && $('genLogMemo') && $('genLogMemo').value.trim() && $('genNewName') && $('genNewName').value.trim()) { saveGenLog(); return '외근 일지를 저장했어요.'; }
+        return '담당자 성명과 내용을 확인한 뒤 화면에서 저장 버튼을 눌러 주세요.';
       });
     }, 350);
   }
@@ -17876,7 +18400,7 @@ function v3ChooseDocType(cb){
       case 'complete_todo': return planCompleteTodo(g.match || '', P.say);
       case 'add_schedule': if (!g.title) break; return planSched('', g);
       case 'move_schedule': return planMoveSched(g, P.say);
-      case 'add_fieldlog': if (!g.memo) break; return planMemo(g.memo, g.region);
+      case 'add_fieldlog': if (!g.memo) break; return planMemo(g.memo, g.region, g.name);
       case 'find_contact': return lookup(g.query || '');
       case 'mark_paid': return planPaid(g);
       case 'todo_progress': return planProgress(g);

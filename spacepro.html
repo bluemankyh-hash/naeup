@@ -412,7 +412,20 @@ function startLogin() {
     access_type: 'offline', prompt: 'consent', include_granted_scopes: 'true', state: state };
   location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + Object.keys(q).map(function (k) { return k + '=' + encodeURIComponent(q[k]); }).join('&');
 }
-function logout() { ls(CFG.RT, null); ls(CFG.AT, null); tok = null; show('vLogin'); }
+function logout() {
+  ls(CFG.RT, null); ls(CFG.AT, null); tok = null; tokExp = 0; refreshing = null;
+  ['sp_book_v1', 'sp_deps_v1', 'sp_docs_v1', 'sp_exmode_v1', 'sp_notes_v1', 'sp_orders_v1', 'sp_prices_v1'].forEach(function (k) { ls(k, null); });
+  try {
+    if (typeof ME !== 'undefined') { ME.email = ''; ME.profile = {}; ME.seal = ''; ME.portalId = undefined; ME.portalHas = undefined; }
+    if (typeof BK !== 'undefined') { BK.biz = []; BK.people = []; BK.cur = null; }
+    if (typeof DC !== 'undefined') { DC.docs = []; DC.cur = null; }
+    if (typeof OD !== 'undefined') { OD.list = []; OD.cur = null; }
+    if (typeof MN !== 'undefined') { MN.deps = []; MN.progress = {}; }
+    if (typeof NT !== 'undefined') { NT.list = []; }
+    if (typeof PR !== 'undefined') { PR.list = []; PR.rates = {}; }
+  } catch (eRst) {}
+  show('vLogin');
+}
 var tok = null, tokExp = 0, refreshing = null;
 try { var c0 = JSON.parse(ls(CFG.AT) || 'null'); if (c0 && c0.exp > Date.now() + 60000) { tok = c0.t; tokExp = c0.exp; } } catch (e) {}
 function loginErr(m) { var e = new Error(m || 'LOGIN'); e.login = true; return e; }
@@ -445,7 +458,7 @@ function run(fn) {
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) {
         if (r.status === 401 && !retried) { tok = null; ls(CFG.AT, null); return go(true); }
-        if (r.status === 403 && /insufficient/i.test(JSON.stringify(j))) { ls(CFG.RT, null); throw loginErr('권한이 바뀌었어요. 다시 로그인해 주세요.'); }
+        if (r.status === 403 && /insufficient/i.test(JSON.stringify(j))) { ls(CFG.RT, null); ls(CFG.AT, null); tok = null; tokExp = 0; throw loginErr('권한이 바뀌었어요. 다시 로그인해 주세요.'); }
         if (j.error) { var d = (j.error.details || [])[0] || {}; throw new Error(d.errorMessage || j.error.message || ('서버 오류 ' + r.status)); }
         return j.response ? j.response.result : undefined;
       });
@@ -571,8 +584,14 @@ function saveSetup() {
   if (sealNew) p.sealB64 = sealNew.split(',')[1]; else if (sealRemove) p.sealRemove = true;
   busy(true);
   var ptId = $('ptId').value.trim(), ptPw = $('ptPw').value.trim();
-  if (ptId !== (ME.portalId || '') || ptPw) run('spSavePortalCred', ptId, ptPw).then(function (r) { if (r && r.success) { ME.portalId = ptId; if (ptPw) ME.portalHas = true; $('ptPw').value = ''; } }).catch(function () {});
-  run('spSaveProfile', p).then(function (r) {
+  var credJob = (ptId !== (ME.portalId || '') || ptPw)
+    ? run('spSavePortalCred', ptId, ptPw).then(function (r) {
+        if (!r || !r.success) throw new Error((r && r.error) || '전산 아이디 저장에 실패했어요');
+        ME.portalId = ptId; if (ptPw) ME.portalHas = true; $('ptPw').value = '';
+      })
+    : Promise.resolve();
+  Promise.all([credJob, run('spSaveProfile', p)]).then(function (resArr) {
+    var r = resArr[1];
     busy(false);
     if (!r || !r.success) { toast('⚠️ ' + ((r && r.error) || '저장하지 못했어요')); return; }
     ME.profile = r.profile || p; ME.seal = r.seal || ''; toast('✅ 저장했어요'); goHome();
@@ -758,22 +777,22 @@ function readForm() {
   DC.cur.type = $('edType').value; DC.cur.company = $('edComp').value.trim(); DC.cur.person = $('edPerson').value.trim();
   DC.cur.site = $('edSite').value.trim(); DC.cur.date = $('edDate').value || today();
 }
-function saveDoc(after) {
+function saveDoc(after, onFail) {
   readForm();
-  if (!DC.cur.company) { toast('거래처를 골라 주세요'); $('edComp').focus(); return; }
+  if (!DC.cur.company) { toast('거래처를 골라 주세요'); $('edComp').focus(); if (onFail) onFail(); return; }
   var items = DC.cur.items.filter(function (it) { return String(it.name).trim(); }).map(function (it) { return { name: it.name, unit: it.unit, qty: num(it.qty), price: num(it.price), note: it.note, base: it.base || 0, calc: it.calc || '' }; });
-  if (!items.length) { toast('품목을 하나 이상 적어 주세요'); return; }
+  if (!items.length) { toast('품목을 하나 이상 적어 주세요'); if (onFail) onFail(); return; }
   busy(true);
   var rate = num($('edRate').value) || 100;
   if (PR.rates) PR.rates[nk(DC.cur.company)] = rate;
   run('spSaveDoc', { id: DC.cur.id, type: DC.cur.type, date: DC.cur.date, company: DC.cur.company, person: DC.cur.person, site: DC.cur.site, rate: rate, items: items }).then(function (r) {
     busy(false);
-    if (!r || !r.success) { toast('⚠️ ' + ((r && r.error) || '저장하지 못했어요')); return; }
+    if (!r || !r.success) { toast('⚠️ ' + ((r && r.error) || '저장하지 못했어요')); if (onFail) onFail(); return; }
     var d = r.doc, i = DC.docs.findIndex(function (x) { return x.id === d.id; });
     if (i >= 0) DC.docs.splice(i, 1); DC.docs.unshift(d); ls('sp_docs_v1', JSON.stringify(DC.docs));
     DC.cur = JSON.parse(JSON.stringify(d)); $('edDel').style.display = ''; edDepShow();
     if (typeof after === 'function') after(d); else toast('✅ ' + d.type + ' 저장했어요');
-  }).catch(fail);
+  }).catch(function (e) { if (onFail) onFail(); fail(e); });
 }
 function delDoc() {
   var d = DC.cur; if (!d || !d.id) return;
@@ -836,8 +855,7 @@ $('edPdf').onclick = function () {
       if (!r || !r.success) { if (w) w.close(); toast('⚠️ ' + ((r && r.error) || 'PDF를 만들지 못했어요')); return; }
       DC.cur.pdf = r.url; if (w) w.location.href = r.url; else location.href = r.url; toast('✅ PDF를 저장했어요');
     }).catch(function (e) { if (w) w.close(); fail(e); });
-  });
-  setTimeout(function () { if (w && !DC.cur.id) { try { w.close(); } catch (x) {} } }, 1500);
+  }, function () { if (w) { try { w.close(); } catch (x) {} } });
 };
 $('edMail').onclick = function () {
   readForm();
@@ -1289,7 +1307,7 @@ function mhCheck(b, idx) {
     else if (p.role === 'OUT' && p.ang !== 0) { out.push(['e', 'OUT 각도는 0°여야 해요 (지금 ' + p.ang + '°) — IN 각도도 OUT 기준으로 다시 확인해 주세요']); bad[p.i] = 1; }
     else if (p.ang < 0 || p.ang >= 360) { out.push(['e', nm + ' 각도 ' + p.ang + '°는 0~359° 밖이에요']); bad[p.i] = 1; }
     if (MH_MAXD[D] && p.dia > MH_MAXD[D]) { out.push(['e', nm + ' D' + p.dia + '는 ' + mhHo(D) + ' 맨홀 최대 D' + MH_MAXD[D] + '를 넘어 제작이 안 돼요']); bad[p.i] = 1; }
-    if (p.h < 0 || (H && p.h * 1000 > H)) { out.push(['e', nm + ' h ' + p.h + 'M가 맨홀 높이를 넘어요']); bad[p.i] = 1; }
+    if (isNaN(p.h) || p.h < 0 || (H && p.h * 1000 > H)) { out.push(['e', nm + ' h ' + (isNaN(p.h) ? '숫자 오류' : (p.h + 'M가 맨홀 높이를 넘어요'))]); bad[p.i] = 1; }
     if (MH_SLAB[D] && H && p.dia) {
       var need = Math.ceil((MH_SLAB[D] + mhOD(p.dia, p.kind) + mhWH(p.dia) + Math.max(0, p.h - 0.03) * 1000) / 100) * 100;
       if (H < need) { out.push(['e', nm + ' D' + p.dia + (p.h > 0.03 ? ' (h ' + p.h + 'M)' : '') + ' → H가 최소 ' + (need / 1000).toFixed(2) + 'M 이상이어야 해요']); bad[p.i] = 1; }

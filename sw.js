@@ -16,9 +16,9 @@ self.addEventListener('activate', function(e) {
 });
 
 function putShell(res) {
-  if (!res || !res.ok || res.type !== 'basic') return;
+  if (!res || !res.ok || res.type !== 'basic') return Promise.resolve();
   var copy = res.clone();
-  caches.open(CACHE).then(function(c) { c.put('./', copy); });
+  return caches.open(CACHE).then(function(c) { return c.put('./', copy); }).catch(function() {});
 }
 
 self.addEventListener('fetch', function(e) {
@@ -30,13 +30,13 @@ self.addEventListener('fetch', function(e) {
   // 나의 업무 첫 화면(./ 또는 index.html)만 보관본으로 열기 — naraj.html 같은 다른 화면은 그대로 인터넷에서
   if (req.mode === 'navigate' && url.origin === location.origin && /\/(index\.html)?$/.test(url.pathname)) {
     if (url.search) {   // 새 버전 적용(?v=)·로그인(?code=) → 인터넷 먼저
-      e.respondWith(fetch(req).then(function(res) { putShell(res); return res; }).catch(function() {
+      e.respondWith(fetch(req, { cache: 'no-cache' }).then(function(res) { e.waitUntil(putShell(res)); return res; }).catch(function() {
         return caches.match('./').then(function(r) { return r || Response.error(); });
       }));
       return;
     }
     e.respondWith(caches.match('./').then(function(cached) {
-      var net = fetch(req, { cache: 'no-cache' }).then(function(res) { putShell(res); return res; });
+      var net = fetch(req, { cache: 'no-cache' }).then(function(res) { e.waitUntil(putShell(res)); return res; });
       if (cached) { e.waitUntil(net.catch(function() {})); return cached; }   // 보관본 바로 + 뒤에서 새로 받기
       return net;
     }));
