@@ -292,7 +292,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261226-1815';
+var APP_BUILD = '20261227-1240';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -19220,6 +19220,18 @@ document.addEventListener('blur', function(e) {
 <style id="exiSplitCss">
 /* ===== [§19-SPLIT] 추출함 한 화면 분할 검수 + 카톡·문자 PDF 공유 ===== */
 body.exs-open #v4Nav, body.exs-open #vaFab { display: none !important; }
+#toastMessage { z-index: 100095 !important; }
+#customConfirmModal, #customAlertModal { z-index: 100090 !important; }
+#loadingOverlay { z-index: 100085 !important; }
+#btnShareDocPdf {
+  background: #FEE500 !important; color: #191919 !important; border: 1px solid #E5CE00 !important;
+  height: 48px !important; min-height: 48px !important; font-size: 14px !important; font-weight: 800 !important;
+  padding: 0 6px !important; border-radius: 12px !important;
+}
+#btnsendclientEmail {
+  height: 48px !important; min-height: 48px !important; font-size: 14px !important;
+  padding: 0 6px !important; border-radius: 12px !important;
+}
 #exiSplitModal {
   position: fixed; inset: 0; z-index: 100065; background: #0F172A;
   display: none; flex-direction: column;
@@ -19302,8 +19314,9 @@ body.exs-open #v4Nav, body.exs-open #vaFab { display: none !important; }
   background: #fff; border: 1px solid #E2E8F0; border-radius: 12px; padding: 8px 10px; margin-bottom: 8px;
 }
 .exs-meta select {
-  height: 34px; border: 1.5px solid #2563EB; border-radius: 9px; padding: 0 8px;
-  font-size: 13.5px !important; font-weight: 800; color: #1E3A8A; background: #EFF6FF;
+  height: 36px !important; min-height: 36px !important; border: 1.5px solid #2563EB !important;
+  border-radius: 9px !important; padding: 0 8px !important;
+  font-size: 14px !important; font-weight: 800 !important; color: #1E3A8A !important; background-color: #EFF6FF !important;
 }
 .exs-banner {
   border-radius: 10px; padding: 8px 10px; font-size: 12.5px; font-weight: 800;
@@ -19317,21 +19330,33 @@ body.exs-open #v4Nav, body.exs-open #vaFab { display: none !important; }
 .exs-fld { display: flex; flex-direction: column; gap: 2px; }
 .exs-fld.full { grid-column: 1 / -1; }
 .exs-fld label { font-size: 11.5px; font-weight: 800; color: #475569; margin: 0; }
-.exs-fld input, .exs-fld textarea {
-  width: 100%; box-sizing: border-box; border: 1px solid #CBD5E1; border-radius: 8px;
-  padding: 7px 9px; font-size: 14px !important; background: #fff; color: #0F172A; font-family: inherit;
+#exiSplitModal .exs-fld input, #exiSplitModal .exs-fld textarea {
+  width: 100%; box-sizing: border-box; border: 1px solid #CBD5E1 !important; border-radius: 8px !important;
+  padding: 6px 9px !important; min-height: 36px !important; height: 36px; font-size: 15px !important;
+  background-color: #fff !important; color: #0F172A !important; font-family: inherit;
 }
-.exs-fld input.suspect, .exs-item input.suspect {
-  background: #FEF3C7 !important; border-color: #F59E0B !important;
+#exiSplitModal .exs-fld input.suspect, #exiSplitModal .exs-item input.suspect {
+  background-color: #FEF3C7 !important; border-color: #F59E0B !important;
 }
 .exs-item {
   background: #fff; border: 1px solid #E2E8F0; border-radius: 10px; padding: 8px; margin-bottom: 6px;
 }
 .exs-item.suspect { border-color: #F59E0B; background: #FFFDF2; }
 .exs-item-top { display: flex; align-items: center; gap: 6px; margin-bottom: 5px; }
-.exs-item-top input { flex: 1 1 auto; min-width: 0; border: 1px solid #CBD5E1; border-radius: 7px; padding: 6px 8px; font-size: 13.5px !important; font-weight: 700; }
-.exs-item-nums { display: grid; grid-template-columns: 56px 1fr 1.2fr auto; gap: 5px; align-items: center; }
-.exs-item-nums input { width: 100%; box-sizing: border-box; border: 1px solid #CBD5E1; border-radius: 7px; padding: 5px 6px; font-size: 13px !important; text-align: right; }
+#exiSplitModal .exs-item-top input {
+  flex: 1 1 auto; min-width: 0; border: 1px solid #CBD5E1 !important; border-radius: 7px !important;
+  padding: 5px 8px !important; min-height: 34px !important; height: 34px; font-size: 14px !important; font-weight: 700;
+}
+.exs-item-nums { display: grid; grid-template-columns: 54px 1fr 1.25fr auto; gap: 5px; align-items: center; }
+#exiSplitModal .exs-item-nums input {
+  width: 100%; box-sizing: border-box; border: 1px solid #CBD5E1 !important; border-radius: 7px !important;
+  padding: 4px 6px !important; min-height: 34px !important; height: 34px; font-size: 14px !important; text-align: right;
+}
+.exs-add-btn {
+  width: 100%; height: 36px !important; min-height: 36px !important; margin-top: 4px;
+  border: 1px dashed #94A3B8 !important; border-radius: 10px !important; background: #fff !important;
+  color: #334155 !important; font-size: 13px !important; font-weight: 700 !important; cursor: pointer;
+}
 .exs-item-amt { font-size: 13px; font-weight: 800; color: #0F172A; text-align: right; white-space: nowrap; }
 .exs-item-warn { font-size: 11.5px; color: #B45309; margin-top: 4px; line-height: 1.4; }
 .exs-foot {
@@ -19368,14 +19393,14 @@ body.exs-open #v4Nav, body.exs-open #vaFab { display: none !important; }
 .pss-box h3 { margin: 0 0 4px; font-size: 17px; font-weight: 900; color: #0F172A; }
 .pss-sub { font-size: 12.5px; color: #64748B; margin-bottom: 14px; word-break: break-all; }
 .pss-main {
-  width: 100%; height: 50px !important; border: none; border-radius: 14px !important;
-  background: #FEE500; color: #191919; font-size: 16px !important; font-weight: 900 !important;
+  width: 100%; height: 50px !important; min-height: 50px !important; border: 1px solid #E5CE00 !important; border-radius: 14px !important;
+  background: #FEE500 !important; color: #191919 !important; font-size: 16px !important; font-weight: 900 !important;
   cursor: pointer; margin-bottom: 8px;
 }
 .pss-row { display: flex; gap: 8px; }
 .pss-row button {
-  flex: 1; height: 42px !important; border-radius: 12px !important; border: 1px solid #CBD5E1;
-  background: #fff; color: #1E293B; font-size: 13.5px !important; font-weight: 800 !important; cursor: pointer;
+  flex: 1; height: 42px !important; min-height: 42px !important; border-radius: 12px !important; border: 1px solid #CBD5E1 !important;
+  background: #fff !important; color: #1E293B !important; font-size: 13.5px !important; font-weight: 800 !important; cursor: pointer;
 }
 </style>
 <script id="exiSplitScript">
@@ -19388,6 +19413,7 @@ body.exs-open #v4Nav, body.exs-open #vaFab { display: none !important; }
     modeData: null, loadingExtract: false
   };
   var FILE_CACHE = {}, FILE_CACHE_KEYS = [];
+  var EXTRACT_CACHE = {};
 
   function esc(v){ return String(v == null ? '' : v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
   function digits(v){ return String(v || '').replace(/[^0-9]/g, ''); }
@@ -19939,7 +19965,7 @@ body.exs-open #v4Nav, body.exs-open #vaFab { display: none !important; }
         '<label style="font-size:12px;font-weight:700;color:#B45309;display:inline-flex;align-items:center;gap:4px;margin:0;"><input type="checkbox" ' + (q.vatIncluded ? 'checked' : '') + ' onchange="exsQHead(\'vatIncluded\',this.checked)"> 부가세 포함</label>' +
       '</div>' +
       itemsHtml +
-      '<button type="button" class="exs-hbtn" style="width:100%;margin-top:4px;border-style:dashed;" onclick="exsQAdd()">＋ 품목 추가</button>';
+      '<button type="button" class="exs-add-btn" onclick="exsQAdd()">＋ 품목 추가</button>';
     ft.innerHTML =
       (isBuy
         ? '<button type="button" class="exs-fbtn teal" onclick="exsQuoteToBuyCheck()">🔍 매입 마진 확인</button><button type="button" class="exs-fbtn main" onclick="exsQuoteToDoc()">📄 내 서류로</button>'
@@ -19973,7 +19999,7 @@ body.exs-open #v4Nav, body.exs-open #vaFab { display: none !important; }
     window.portalExtractItems = (q.items || []).map(function(x){
       var qn = (x.qty === '' || x.qty == null) ? '' : (Number(x.qty) || 0);
       var pr = Number(x.unitPrice) || 0;
-      return { name: x.name || '', raw: x.raw || x.name || '', unit: x.unit || 'EA', qty: qn, unitPrice: pr, amount: Math.round((Number(qn) || 0) * pr) || Number(x.amount) || 0, note: x.note || '' };
+      return { name: x.name || '', raw: x.raw || x.name || '', unit: x.unit || 'EA', qty: qn, unitPrice: pr, amount: Math.round((Number(qn) || 0) * pr) || Number(x.amount) || 0, note: x.note || '', diff: x.diff || null, xv: x.xv || null };
     });
     window.portalExtractMeta = Object.assign({}, q.rawRes || {}, { site: q.site, company: q.company, phone: q.phone, vatIncluded: !!q.vatIncluded, docTotal: q.docTotal || 0, fileName: (S.item && S.item.name) || '' });
     var setv = function(id, v){ var e = document.getElementById(id); if (e) e.value = v || ''; };
@@ -19984,10 +20010,14 @@ body.exs-open #v4Nav, body.exs-open #vaFab { display: none !important; }
   window.exsQuoteToDoc = function(){
     if (!syncQuoteToPortal_() || !window.portalExtractItems.length) { showToast('⚠️ 품목이 1개 이상 있어야 서류를 만들 수 있어요.'); return; }
     var curId = S.id;
-    exiCloseSplitReview();
-    if (typeof closeSection === 'function') closeSection('extractInboxSection');
-    if (typeof setExtractStatus === 'function') setExtractStatus(curId, '완료');
-    if (typeof applyPortalExtractToDocWriter === 'function') applyPortalExtractToDocWriter();
+    try {
+      exiCloseSplitReview();
+      if (typeof closeSection === 'function') closeSection('extractInboxSection');
+      if (typeof applyPortalExtractToDocWriter === 'function') applyPortalExtractToDocWriter();
+      if (typeof setExtractStatus === 'function') setExtractStatus(curId, '완료');
+    } catch (eD) {
+      showToast('❌ 서류 화면 열기 오류: ' + (eD && eD.message || eD));
+    }
   };
   window.exsQuoteToBuyCheck = function(){
     if (!syncQuoteToPortal_()) return;
@@ -20050,26 +20080,41 @@ body.exs-open #v4Nav, body.exs-open #vaFab { display: none !important; }
     if (!selList.length) return;
     var sum = selList.reduce(function(a, d){ return a + (Number(d.amount) || 0); }, 0);
     var diff = sum - (Number(m.amount) || 0);
-    var al = (diff > 2000 && typeof bankAlloc_ === 'function') ? bankAlloc_(selList, m.amount) : null;
+    var alc = (diff > 2000 && typeof bankAlloc_ === 'function') ? bankAlloc_(selList, m.amount) : null;
     var btn = document.getElementById('exsBankOkBtn'); if (btn) btn.disabled = true;
-    var payload = {
-      ids: al ? al.full.map(function(d){ return d.id; }) : selList.map(function(d){ return d.id; }),
-      partialId: (al && al.part) ? al.part.d.id : '',
-      partialReceived: (al && al.part) ? al.part.recv : 0,
-      paidDate: m.date || todayKst(),
-      note: m.note || (m.depositor + ' ' + won(m.amount) + '원'),
-      exId: S.id
-    };
-    google.script.run.withSuccessHandler(function(r){
+    var toItem = function(d){ return { id: d.id, rowIndex: d.rowIndex, company: d.company, amount: d.amount, date: d.date, supplierName: d.supplierName, memo: d.memo, bizNo: d.bizNo, email: d.email }; };
+    var runApply = function(payload){ return new Promise(function(ok, bad){ google.script.run.withSuccessHandler(ok).withFailureHandler(bad).applyBankDepositBackend(payload); }); };
+    var paidDate = m.date || todayKst();
+    var note = m.note || (m.depositor + ' ' + won(m.amount) + '원');
+    var chain;
+    if (alc) {
+      var fullDone = alc.full.length ? runApply({ items: alc.full.map(toItem), paidDate: paidDate, note: note, partialReceived: 0 }) : Promise.resolve({ success: true, linkedDocs: [] });
+      chain = fullDone.then(function(r1){
+        if (!r1 || !r1.success) return r1;
+        return (alc.part ? runApply({ items: [toItem(alc.part.d)], paidDate: paidDate, note: note, partialReceived: alc.part.recv }) : Promise.resolve(r1)).then(function(r2){
+          if (r2 && r2.success) r2.linkedDocs = (r1.linkedDocs || []).concat(r2.linkedDocs || []);
+          return r2;
+        });
+      });
+    } else {
+      chain = runApply({ items: selList.map(toItem), paidDate: paidDate, note: note, partialReceived: 0 });
+    }
+    chain.then(function(r){
       if (btn) btn.disabled = false;
-      if (!r || !r.success) { showToast('❌ 입금 처리 실패: ' + ((r && r.error) || '')); return; }
+      if (!r || !r.success) { showToast('❌ 입금 처리 실패: ' + ((r && (r.message || r.error)) || '다시 시도해 주세요.')); return; }
+      var doneList = alc ? alc.full : selList;
+      doneList.forEach(function(d){ d.status = '입금완료'; if (typeof markDepositCompletedInLocal === 'function') markDepositCompletedInLocal(d); });
+      if (Array.isArray(r.deposits)) window.allDeposits = r.deposits;
+      (r.linkedDocs || []).forEach(function(ld){ if (!ld || !ld.changed) return; var doc = (window.allDocRecords || []).find(function(x){ return String(x.id) === String(ld.id); }); if (doc) { doc.flowStatus = '완료'; doc.hidden = true; } });
+      if (typeof updatePipelineSummaryCounts === 'function') updatePipelineSummaryCounts();
+      if (typeof renderDepositManagementView === 'function') renderDepositManagementView();
       if (typeof setExtractStatus === 'function') setExtractStatus(S.id, '완료');
-      if (typeof fetchInitialData === 'function') fetchInitialData(false, true);
-      exsAdvanceAfterDone_('✅ 입금완료 처리했어요!');
-    }).withFailureHandler(function(err){
+      if (typeof loadHubBriefing === 'function') setTimeout(loadHubBriefing, 400);
+      exsAdvanceAfterDone_(alc && alc.part ? ('✅ 부분입금 처리 완료 · 남은 돈 ' + won(alc.part.remain) + '원') : ('✅ ' + selList.length + '건 입금완료 처리했어요!'));
+    }).catch(function(err){
       if (btn) btn.disabled = false;
       showToast('❌ 입금 처리 오류: ' + (err && err.message || err));
-    }).applyBankDepositBackend(payload);
+    });
   };
 
   /* 5) 세금계산서 / 맨홀·일반발주 / 기타 검수 UI */
@@ -20089,7 +20134,7 @@ body.exs-open #v4Nav, body.exs-open #vaFab { display: none !important; }
         '<div class="exs-banner info">🧮 받은 전자세금계산서입니다. 출력이 필요하면 나의수첩에 출력 할 일을 자동 등록하고 바로 정리할 수 있어요.</div>' + cardHtml;
       ft.innerHTML =
         '<button type="button" class="exs-fbtn danger" onclick="exsQuickStatus(\'제외\')">제외</button>' +
-        '<button type="button" class="exs-fbtn teal" onclick="exsTaxTodoAndNext()">🖨 출력 할 일 등록 & 다음 →</button>' +
+        '<button type="button" class="exs-fbtn teal" id="exsTaxTodoBtn" onclick="exsTaxTodoAndNext()">🖨 출력 할 일 등록 & 다음 →</button>' +
         '<button type="button" class="exs-fbtn main" onclick="exsQuickStatus(\'완료\')">✅ 완료</button>';
       return;
     }
@@ -20115,15 +20160,18 @@ body.exs-open #v4Nav, body.exs-open #vaFab { display: none !important; }
 
   window.exsTaxTodoAndNext = function(){
     if (!S.item) return;
+    var btn = document.getElementById('exsTaxTodoBtn'); if (btn) btn.disabled = true;
     var it = S.item;
     var myCo = (document.getElementById('suppName') && document.getElementById('suppName').innerText.trim()) || '(주)성원산업';
     var amt = Number(String(it.total || '').replace(/[^0-9.-]/g, '')) || 0;
     var task = (it.company || it.sender || '거래처') + ' → ' + myCo + ' 세금계산서 출력' + (amt ? ' (' + amt.toLocaleString() + '원)' : '');
-    google.script.run.withSuccessHandler(function(){
+    google.script.run.withSuccessHandler(function(res){
+      if (btn) btn.disabled = false;
+      if (!res || !res.success) { showToast('❌ 할 일 등록 실패: ' + ((res && (res.message || res.error)) || '다시 시도해 주세요.')); return; }
       if (typeof setExtractStatus === 'function') setExtractStatus(S.id, '완료');
       if (typeof fetchInitialData === 'function') fetchInitialData(false, true);
       exsAdvanceAfterDone_('🖨 나의수첩에 출력 할 일을 등록했어요!');
-    }).withFailureHandler(function(e){ showToast('❌ 할 일 등록 오류: ' + (e && e.message || e)); })
+    }).withFailureHandler(function(e){ if (btn) btn.disabled = false; showToast('❌ 할 일 등록 오류: ' + (e && e.message || e)); })
       .handleAction({ action: 'saveTodo', rowData: [todayKst(), task, '진행중'] });
   };
 
@@ -20152,17 +20200,20 @@ body.exs-open #v4Nav, body.exs-open #vaFab { display: none !important; }
     if (typeof openExtractItem === 'function') openExtractItem(it.id, true);
   };
 
-  /* ---------- 종류별 하단 패널 자동 추출 로더 ---------- */
+  /* ---------- 종류별 하단 패널 자동 추출 로더 (세션 캐시로 중복 OCR·중복 드라이브 저장 차단) ---------- */
   async function loadPanelForType_(it, ty, seq){
     if (seq !== S.renderSeq) return;
     S.modeData = null;
+    var cKey = it.id + ':' + ty;
     if (ty === '입금문자') { renderBankPanel_(it); return; }
     if (ty === '사업자등록증') {
+      if (EXTRACT_CACHE[cKey]) { renderBizPanel_(it, EXTRACT_CACHE[cKey], ''); return; }
       renderBizPanel_(it, { company: it.company || '', ceo: it.contact || '', tel: it.phone || '' }, '');
       google.script.run.withSuccessHandler(function(rb){
         if (seq !== S.renderSeq) return;
         if (!rb || !rb.success || !rb.data) { renderBizPanel_(it, { company: it.company || '', ceo: it.contact || '', tel: it.phone || '' }, (rb && rb.error) || '자동 판독 실패 — 위 원본을 보고 입력해 주세요.'); return; }
         var d = (typeof bizTidy_ === 'function') ? bizTidy_(rb.data) : rb.data;
+        EXTRACT_CACHE[cKey] = d;
         renderBizPanel_(it, d, '');
       }).withFailureHandler(function(err){
         if (seq !== S.renderSeq) return;
@@ -20171,6 +20222,7 @@ body.exs-open #v4Nav, body.exs-open #vaFab { display: none !important; }
       return;
     }
     if (ty === '명함') {
+      if (EXTRACT_CACHE[cKey]) { renderCardPanel_(it, EXTRACT_CACHE[cKey].d, EXTRACT_CACHE[cKey].diffs, ''); return; }
       var pre = { name: it.contact || '', company: it.company || '', phone: it.phone || '', memo: it.site ? ('현장: ' + it.site) : '' };
       if (!S.fileObj) { renderCardPanel_(it, pre, [], ''); return; }
       renderCardPanel_(it, pre, [], '명함을 정밀 판독하고 있어요...');
@@ -20181,6 +20233,7 @@ body.exs-open #v4Nav, body.exs-open #vaFab { display: none !important; }
           if (!res || !res.success || !res.data) { renderCardPanel_(it, pre, [], ''); return; }
           var d = Object.assign({}, pre, res.data);
           if (!d.memo && (d.site || d.siteAddress)) d.memo = '현장: ' + [d.site, d.siteAddress].filter(Boolean).join(' · ');
+          EXTRACT_CACHE[cKey] = { d: d, diffs: res.cardDiffs || [] };
           renderCardPanel_(it, d, res.cardDiffs || [], '');
         }).withFailureHandler(function(){
           if (seq !== S.renderSeq) return;
@@ -20207,6 +20260,7 @@ body.exs-open #v4Nav, body.exs-open #vaFab { display: none !important; }
       return;
     }
     if (ty === '견적·명세' || ty === '납품송장') {
+      if (EXTRACT_CACHE[cKey]) { S.modeData = { kind: 'quote', q: EXTRACT_CACHE[cKey] }; renderQuotePanel_(it, ty, EXTRACT_CACHE[cKey], '', ''); return; }
       if (!S.fileObj) { renderQuotePanel_(it, ty, { items: [], company: it.company || '', site: it.site || '', contact: it.contact || '', phone: it.phone || '', docTotal: Number(String(it.total || '').replace(/[^0-9.-]/g,'')) || 0 }, '', '파일을 불러오지 못했어요.'); return; }
       renderQuotePanel_(it, ty, { items: [] }, '품목과 금액을 읽어 원본 합계와 대조하는 중...');
       try {
@@ -20258,7 +20312,7 @@ body.exs-open #v4Nav, body.exs-open #vaFab { display: none !important; }
           }
           var q = {
             items: (res.items || []).map(function(x){
-              return { name: x.name || '', raw: x.raw || x.name || '', unit: x.unit || 'EA', qty: (x.qty === '' || x.qty == null) ? '' : (Number(x.qty) || 0), unitPrice: Number(x.unitPrice) || 0, amount: Number(x.amount) || 0, note: x.note || '', diff: x.diff || null };
+              return { name: x.name || '', raw: x.raw || x.name || '', unit: x.unit || 'EA', qty: (x.qty === '' || x.qty == null) ? '' : (Number(x.qty) || 0), unitPrice: Number(x.unitPrice) || 0, amount: Number(x.amount) || 0, note: x.note || '', diff: x.diff || null, xv: x.xv || null };
             }),
             company: res.company || it.company || '',
             site: res.site || it.site || '',
@@ -20269,6 +20323,7 @@ body.exs-open #v4Nav, body.exs-open #vaFab { display: none !important; }
             vatIncluded: !!res.vatIncluded,
             rawRes: res
           };
+          EXTRACT_CACHE[cKey] = q;
           S.modeData = { kind: 'quote', q: q };
           renderQuotePanel_(it, ty, q, '', '');
         }).withFailureHandler(function(err){
