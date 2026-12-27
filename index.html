@@ -292,7 +292,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261227-1240';
+var APP_BUILD = '20261227-1248';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -2711,17 +2711,15 @@ style="padding: 6px 8px; border: 1px solid #86efac; border-radius: 4px; font-siz
 <div style="font-weight:bold; font-size:11px; margin-bottom:3px;">📌 특이사항 및 전달사항</div>
 <div class="editable-cell" contenteditable="true" id="docRemarks" style="min-height:35px; font-size:11px;"></div>
 </div>
-<div style="margin-top:8px; display:flex; justify-content:space-between;">
+</div>
+</div>
+</div>
 <div id="docItemControlBar" class="no-print" style="margin-top:8px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
 <div style="display:flex; gap:6px; align-items:center;">
 <button type="button" class="btn-header no-print" style="background:#475569;" onclick="addItemRow()">+ 품목</button>
 <button type="button" class="btn-header no-print btn-ledger" onclick="openDocLedgerFromWriter()">📋 대장관리</button>
 </div>
 <span id="orderDocStatus" class="no-print" style="font-size:12px; font-weight:bold; color:#0284c7; display:none;"></span>
-</div>
-</div>
-</div>
-</div>
 </div>
 <!-- 규격 설정 바 -->
 <div class="form-row no-print" id="flangePipeSpecBar" style="background:#f0fdf4; border:1.5px solid #86efac; border-radius:8px; padding:10px; margin-top:12px; margin-bottom:6px; box-sizing:border-box;">
@@ -2790,7 +2788,7 @@ style="padding: 6px 8px; border: 1px solid #86efac; border-radius: 4px; font-siz
 <button class="btn-header" style="background:#16a34a; color:#fff; height:48px; font-size:15px; font-weight:bold; border-radius:8px; width:100%; display:flex; justify-content:center; align-items:center; gap:6px;" onclick="saveCurrentDocument(false)">
 <span>💾</span> <span>대장 저장</span>
 </button>
-<div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:8px; width:100%;">
+<div id="docPdfShareMailRow" style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:8px; width:100%;">
 <button class="btn-big-action" style="background:linear-gradient(135deg, #1e3a8a, #2563eb); height:48px; padding:0; font-size:14px; font-weight:bold; border-radius:8px; margin:0; display:flex; justify-content:center; align-items:center; gap:4px;" onclick="saveAndExportDrivePdf()">
 <span>☁️</span> <span>PDF 저장</span>
 </button>
@@ -19223,14 +19221,16 @@ body.exs-open #v4Nav, body.exs-open #vaFab { display: none !important; }
 #toastMessage { z-index: 100095 !important; }
 #customConfirmModal, #customAlertModal { z-index: 100090 !important; }
 #loadingOverlay { z-index: 100085 !important; }
+#docPdfShareMailRow > button {
+  height: 48px !important; min-height: 48px !important; font-size: 14px !important; font-weight: 800 !important;
+  padding: 0 6px !important; border-radius: 12px !important; margin: 0 !important; width: 100% !important;
+}
 #btnShareDocPdf {
   background: #FEE500 !important; color: #191919 !important; border: 1px solid #E5CE00 !important;
-  height: 48px !important; min-height: 48px !important; font-size: 14px !important; font-weight: 800 !important;
-  padding: 0 6px !important; border-radius: 12px !important;
 }
-#btnsendclientEmail {
-  height: 48px !important; min-height: 48px !important; font-size: 14px !important;
-  padding: 0 6px !important; border-radius: 12px !important;
+#docItemControlBar button {
+  height: 36px !important; min-height: 36px !important; font-size: 13.5px !important; font-weight: 700 !important;
+  padding: 0 12px !important; border-radius: 10px !important;
 }
 #exiSplitModal {
   position: fixed; inset: 0; z-index: 100065; background: #0F172A;
