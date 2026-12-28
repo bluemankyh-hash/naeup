@@ -292,7 +292,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261227-1255';
+var APP_BUILD = '20261228-1654';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -2645,10 +2645,10 @@ style="padding: 6px 8px; border: 1px solid #86efac; border-radius: 4px; font-siz
 <input id="hqInvProject" type="text" autocomplete="off" placeholder="예) 김해 장유 신문지구" oninput="hqInvSetProject_(this.value)" style="height:46px; border:1px solid #CBD5E1; border-radius:10px; padding:0 12px; font-size:16px;">
 <button type="button" id="hqInvEditBtn" onclick="hqInvToggleEdit_()" style="height:44px; border:1px solid #1F5FD6; color:#1F5FD6; background:#fff; border-radius:10px; font-weight:800; font-size:15px;">✏️ 내용 고치기 (거래처·품목·날짜)</button>
 </div>
+<div id="hqInvPreview" style="display:none; width:100%; margin:0 0 10px; background:#fff; border:1px solid #E2E8F0; border-radius:8px; overflow:hidden;"></div>
 <div class="sheet-wrapper" id="sheetWrapper">
 <div class="sheet" id="printSheet">
 <!-- 송장: 화면에서도 H송장(거래명세서 납품·송장) 양식 그대로 보기 · 입력 칸은 [✏️ 내용 고치기]로 열고 닫음 -->
-<div id="hqInvPreview" style="display:none;"></div>
 <div id="standardView">
 <div class="doc-title" id="docMainTitle">발&nbsp;&nbsp;주&nbsp;&nbsp;서</div>
 <table class="doc-table">
@@ -5843,7 +5843,8 @@ function hqInvPreviewSync_(type) {
   var on = type === 'INV';
   pv.style.display = on ? 'block' : 'none';
   bar.style.display = on ? 'flex' : 'none';
-  sv.style.display = (!on || __hqEditOpen) ? '' : 'none';
+  sv.style.display = '';
+  var sw = document.getElementById('sheetWrapper'); if (sw) sw.style.display = (!on || __hqEditOpen) ? '' : 'none';
   var eb = document.getElementById('hqInvEditBtn'); if (eb) eb.textContent = __hqEditOpen ? '✔ 고치기 닫기' : '✏️ 내용 고치기 (거래처·품목·날짜)';
   if (on) {
     var pj = document.getElementById('hqInvProject'), fp = document.getElementById('fieldProject');
@@ -5855,6 +5856,17 @@ function hqInvPreviewSync_(type) {
     hqInvPreviewRender_(); hqInvLoadStamps_();
   }
   try { updateSheetScale(); } catch (eSc) {}
+}
+// 송장 미리보기를 화면 폭에 꼭 맞게: A4 폭(794px)으로 그린 뒤 비율만큼 줄여서(휴대폰) 또는 그대로(PC) 보여 줌
+function hqInvFitPreview_() {
+  try {
+    var pv = document.getElementById('hqInvPreview'), fr = pv && pv.querySelector('iframe'); if (!fr || !fr.contentDocument || !fr.contentDocument.body) return;
+    var b = fr.contentDocument.body, w = fr.clientWidth || pv.clientWidth; if (!w) return;
+    var sc = Math.min(1.2, w / 722);   // 722 = 송장 글자 폭 698 + 좌우 여백 12
+    b.style.transform = 'scale(' + sc + ')';
+    var hh = Math.ceil(b.scrollHeight * sc) + 2 + 'px';
+    if (fr.style.height !== hh) fr.style.height = hh;
+  } catch (e) {}
 }
 function hqInvKey_() {   // 같은 송장인지: 이 화면에서 같은 공사명·같은 날짜
   return String((document.getElementById('fieldProject') || {}).innerText || '').trim() + '|' + String((document.getElementById('fieldDate') || {}).value || '');
@@ -5882,14 +5894,15 @@ function hqInvPreviewRender_() {
   var fr = pv.querySelector('iframe');
   if (!fr) {
     fr = document.createElement('iframe'); fr.title = '송장 미리보기';
-    fr.style.cssText = 'width:100%; border:0; display:block; background:#fff; height:1123px;';
-    fr.addEventListener('load', function() { try { var hh = (fr.contentDocument.documentElement.scrollHeight + 2) + 'px'; if (fr.style.height !== hh) { fr.style.height = hh; updateSheetScale(); } } catch (e) {} });
+    fr.style.cssText = 'width:100%; border:0; display:block; background:#fff; height:600px;';
+    fr.addEventListener('load', hqInvFitPreview_);
     pv.appendChild(fr);
+    window.addEventListener('resize', function() { clearTimeout(window.__hqFitT); window.__hqFitT = setTimeout(hqInvFitPreview_, 150); });
   }
-  var w = pv.clientWidth || 774, pad = Math.max(6, Math.round((w - 698) / 2));   // PDF와 같은 글자 폭(698px)으로
+  var pad = 12;   // 화면에서는 여백을 좁게(글자 폭 698px + 여백) → 화면 폭에 맞춰 통째로 줄임(hqInvFitPreview_)
   var lastNo = (window.__hqInvLast && window.__hqInvLast.key === hqInvKey_()) ? ((String(window.__hqInvLast.fileName).match(/-(\d+)\.pdf$/) || [])[1] || '') : '';
   var html = buildHqInvoiceHtml_().split('__INVNO__').join(lastNo || '자동').split('__SPF_SEAL__').join(st.seal || blank).split('__SPF_CHK__').join(st.chk || blank)
-    .replace('</head>', '<style>body{padding:' + pad + 'px ' + pad + 'px 16px;background:#fff;}.pg+.pg{margin-top:30px;border-top:2px dashed #CBD5E1;padding-top:20px;}</style></head>');
+    .replace('</head>', '<style>html{overflow:hidden;}body{width:722px;box-sizing:border-box;padding:' + pad + 'px ' + pad + 'px 24px;background:#fff;transform-origin:0 0;}.pg+.pg{margin-top:30px;border-top:2px dashed #CBD5E1;padding-top:20px;}</style></head>');
   if (pv.__lastHtml === html) return;   // 바뀐 게 없으면 그대로 (다시 그리면 화면이 흔들림)
   pv.__lastHtml = html;
   fr.srcdoc = html;
