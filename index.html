@@ -292,7 +292,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261229-1621';
+var APP_BUILD = '20261229-1639';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -20480,8 +20480,45 @@ body.exs-open #v4Nav, body.exs-open #vaFab { display: none !important; }
     copyLinkFallback_(url);
   }
 
-  function copyLinkFallback_(url){
+  // PC(윈도우·맥 컴퓨터)인지: 휴대폰·태블릿이 아니면 PC
+  function isPcShare_(){
+    var ua = navigator.userAgent || '';
+    return !(/iPhone|iPad|iPod|Android/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1));
+  }
+  function shareMsgText_(meta){
+    var proj = (meta && meta.project) || ((document.getElementById('fieldProject') || {}).innerText || '').trim();
+    var docName = ({ EST:'견적서', PO:'발주서', TAX:'거래명세서', INV:'거래송장' })[(meta && meta.docType) || window.currentDocType || 'PO'] || '서류';
+    return '[' + docName + '] ' + proj + ' 송부드립니다.';
+  }
+  // PC: PDF 파일을 컴퓨터에 받기 → 카톡 PC 대화방에 끌어다 놓으면 보내짐 (컴퓨터는 파일을 '복사'해서 붙일 수가 없음)
+  function pcDownloadPdf_(meta){
+    meta = meta || {};
+    var name = meta.name || (shareMsgText_(meta).replace(/^\[|\]| 송부드립니다\.$/g, '').trim() + '.pdf');
+    if (!/\.pdf$/i.test(name)) name += '.pdf';
+    name = name.replace(/[\\/:*?"<>|]/g, '_');
+    if (!meta.b64) {   // 파일 내용이 없으면 PDF를 열어서 받게
+      if (typeof openGeneratedPdf === 'function') openGeneratedPdf();
+      showToast('📄 열린 PDF 화면에서 ⬇️(다운로드)를 누른 뒤, 카톡 대화방에 끌어다 놓아 주세요.');
+      return;
+    }
+    try {
+      var blob = new Blob([b64ToUint8_(meta.b64)], { type: 'application/pdf' });
+      var u = URL.createObjectURL(blob), a = document.createElement('a');
+      a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function(){ URL.revokeObjectURL(u); }, 60000);
+      showToast('⬇️ ' + name + ' 받았어요. 카톡 대화방에 끌어다 놓으면 보내져요.');
+    } catch (e) { showToast('❌ 파일을 받지 못했어요: ' + (e && e.message || e)); }
+  }
+  function copyLinkFallback_(url, msg){
     if (!url) { showToast('⚠️ 먼저 [PDF 저장]을 눌러 PDF를 만들어 주세요.'); return; }
+    if (msg) {   // 카톡·문자에 붙이면 무슨 서류인지 보이게 문구 + 링크를 같이 복사
+      var txt = msg + '\n' + url, ok = false;
+      try { var ta = document.createElement('textarea'); ta.value = txt; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed; top:0; left:0; opacity:0;'; document.body.appendChild(ta); ta.select(); ok = document.execCommand('copy'); ta.remove(); } catch (eC) {}
+      var done = function(){ showToast('📋 문구와 PDF 링크를 복사했어요. 카톡이나 문자 창에서 Ctrl+V(붙여넣기) 해 주세요!'); };
+      if (ok) { done(); return; }
+      if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(txt).then(done, function(){ prompt('아래 내용을 복사(Ctrl+C)해 주세요', txt); }); return; }
+      prompt('아래 내용을 복사(Ctrl+C)해 주세요', txt); return;
+    }
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(url).then(function(){ showToast('📋 PDF 링크를 복사했어요. 카톡이나 문자에 붙여넣기 해 주세요!'); }, function(){ showToast('📋 아래 PDF 링크를 복사해 보내 주세요: ' + url); });
     } else {
@@ -20494,6 +20531,7 @@ body.exs-open #v4Nav, body.exs-open #vaFab { display: none !important; }
     var proj = ((document.getElementById('fieldProject') || {}).innerText || '').trim();
     if (!proj) { showToast('⚠️ 공사명을 먼저 입력해 주세요.'); return; }
     if (currentPdfMatchesCache_()) {
+      if (isPcShare_()) { exiOpenPdfShareSheet_(); return; }   // PC: 윈도우 공유 창에는 카톡이 없어서
       exsSharePdfBytesNow_(window.lastPdfBytesB64);
       return;
     }
@@ -20514,12 +20552,20 @@ body.exs-open #v4Nav, body.exs-open #vaFab { display: none !important; }
       document.body.appendChild(sh);
       sh.addEventListener('click', function(e){ if (e.target === sh) sh.classList.remove('open'); });
       document.getElementById('pssCloseBtn').onclick = function(){ sh.classList.remove('open'); };
-      document.getElementById('pssGoBtn').onclick = function(){ sh.classList.remove('open'); exsSharePdfBytesNow_(window.lastPdfBytesB64 || { url: window.lastGeneratedPdfUrl }); };
-      document.getElementById('pssCopyBtn').onclick = function(){ sh.classList.remove('open'); copyLinkFallback_((window.lastPdfBytesB64 && window.lastPdfBytesB64.url) || window.lastGeneratedPdfUrl); };
+      document.getElementById('pssGoBtn').onclick = function(){
+        var m = window.lastPdfBytesB64 || { url: window.lastGeneratedPdfUrl };
+        if (isPcShare_()) { pcDownloadPdf_(m); return; }   // PC: 시트는 열어 둠 (이어서 링크 복사도 할 수 있게)
+        sh.classList.remove('open'); exsSharePdfBytesNow_(m);
+      };
+      document.getElementById('pssCopyBtn').onclick = function(){ sh.classList.remove('open'); var m = window.lastPdfBytesB64 || {}; copyLinkFallback_(m.url || window.lastGeneratedPdfUrl, shareMsgText_(m)); };
       document.getElementById('pssOpenBtn').onclick = function(){ sh.classList.remove('open'); if (typeof openGeneratedPdf === 'function') openGeneratedPdf(); };
     }
     var fn = (window.lastPdfBytesB64 && window.lastPdfBytesB64.name) || (window.lastPdfMeta && window.lastPdfMeta.name) || 'PDF 저장 완료';
     var fEl = document.getElementById('pssFile'); if (fEl) fEl.textContent = fn;
+    var pc = isPcShare_(), gb = document.getElementById('pssGoBtn'), tip = document.getElementById('pssPcTip');
+    if (gb) gb.textContent = pc ? '⬇️ PDF 파일 받기 (카톡에 끌어다 놓기)' : '💬 지금 카톡·문자로 바로 보내기';
+    if (pc && !tip && gb) { tip = document.createElement('div'); tip.id = 'pssPcTip'; tip.style.cssText = 'font-size:13px; line-height:1.55; color:#475569; margin:-2px 0 10px;'; gb.parentNode.insertBefore(tip, gb.nextSibling); }
+    if (tip) { tip.style.display = pc ? '' : 'none'; tip.innerHTML = '① 받은 파일을 카톡 PC 대화방에 <b>끌어다 놓으면</b> 파일로 보내져요.<br>② 또는 <b>[🔗 링크 복사]</b> → 카톡·문자 창에서 <b>Ctrl+V</b>.'; }
     sh.classList.add('open');
   };
 })();
