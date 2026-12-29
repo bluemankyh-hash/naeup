@@ -292,7 +292,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261228-1654';
+var APP_BUILD = '20261229-1621';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -340,8 +340,8 @@ function pdfItemsToText_(items) {
    · 앱이 뜬 뒤 한가할 때 미리 받아 둠 → 대부분은 누를 때 이미 준비돼 있음
    · 아직 안 받았는데 파일을 고르거나 엑셀 버튼을 누르면: 받은 다음 그 동작을 그대로 이어서 함 */
 (function(){
-  var SRC = { pdf: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js', xlsx: 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js' };
-  var ready = { pdf: function(){ return typeof window.pdfjsLib !== 'undefined'; }, xlsx: function(){ return typeof window.XLSX !== 'undefined'; } };
+  var SRC = { pdf: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js', xlsx: 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js', qr: 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js' };
+  var ready = { pdf: function(){ return typeof window.pdfjsLib !== 'undefined'; }, xlsx: function(){ return typeof window.XLSX !== 'undefined'; }, qr: function(){ return typeof window.qrcode === 'function'; } };
   var loading = {};
   window.naeupLib = function(name) {
     if (ready[name]()) return Promise.resolve();
@@ -4400,7 +4400,51 @@ showToast("⚠️ 전화번호가 없습니다.");
 return;
 }
 const cleanNum = num.replace(/[^0-9]/g, '');
-window.location.href = `sms:${cleanNum}`;
+var ua = navigator.userAgent || '';
+if (/iPhone|iPad|iPod|Android/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) { window.location.href = `sms:${cleanNum}`; return; }
+smsPcBox_(cleanNum);   // PC는 문자 앱이 없음 → 여기서 내용을 적고, 휴대폰 카메라로 그림(QR)을 찍으면 휴대폰 문자 앱이 이 번호·내용으로 열림
+}
+function smsPcBox_(digits) {
+var old = document.getElementById('smsPcBox'); if (old) old.remove();
+var esc = function(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function(m) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]; }); };
+var c = (typeof allContacts !== 'undefined' && allContacts || []).filter(function(x) { return String(x.phone || '').replace(/[^0-9]/g, '') === digits; })[0] || {};
+var nm = String(c.name || '').trim(), rl = String(c.role || '').trim();
+var fmt = digits.replace(/^(\d{3})(\d{3,4})(\d{4})$/, '$1-$2-$3');
+var wrap = document.createElement('div'); wrap.id = 'smsPcBox';
+wrap.style.cssText = 'position:fixed; inset:0; z-index:100000; background:rgba(15,23,42,.45); display:flex; align-items:center; justify-content:center; padding:16px; box-sizing:border-box;';
+wrap.innerHTML = '<div style="background:#fff; border-radius:16px; width:100%; max-width:560px; max-height:92vh; overflow:auto; padding:18px; box-sizing:border-box;">' +
+'<div style="font-weight:900; font-size:17px; color:#0F172A;">💬 문자 보내기</div>' +
+'<div style="font-size:14px; color:#475569; margin:4px 0 10px;">받는 사람: <b style="color:#0F172A;">' + esc((nm ? nm + ' ' : '') + fmt) + '</b></div>' +
+'<textarea id="smsPcMsg" placeholder="보낼 내용을 적어 주세요" style="width:100%; min-height:120px; border:1px solid #CBD5E1; border-radius:10px; padding:10px 12px; font-size:16px; line-height:1.5; box-sizing:border-box; resize:vertical;">' + esc(nm ? '안녕하세요, ' + nm + (rl ? ' ' + rl : '') + '님.\n' : '') + '</textarea>' +
+'<div style="display:flex; gap:14px; align-items:center; margin-top:12px; flex-wrap:wrap;">' +
+'<div id="smsPcQr" style="width:220px; height:220px; flex:none; display:flex; align-items:center; justify-content:center; border:1px solid #E2E8F0; border-radius:10px; background:#fff; color:#94A3B8; font-size:13px;">준비 중…</div>' +
+'<div style="flex:1; min-width:180px; font-size:14px; line-height:1.6; color:#334155;"><b>📱 휴대폰 카메라로 이 그림을 찍어 주세요.</b><br>휴대폰 문자 앱이 이 번호와 내용으로 열려요. <span style="white-space:nowrap;">[보내기]만</span> 누르면 돼요.<br><span style="color:#64748B; font-size:13px;">내용을 고치면 그림도 바로 바뀌어요.</span></div></div>' +
+'<div style="display:flex; gap:8px; margin-top:14px;">' +
+'<button type="button" id="smsPcCopy" style="flex:1; height:46px; border:1px solid #1F5FD6; border-radius:12px; background:#fff; color:#1F5FD6; font-size:15px; font-weight:800; cursor:pointer;">📋 내용 복사</button>' +
+'<button type="button" id="smsPcClose" style="flex:1; height:46px; border:none; border-radius:12px; background:#F1F5F9; color:#0F172A; font-size:15px; font-weight:800; cursor:pointer;">닫기</button></div></div>';
+document.body.appendChild(wrap);
+var ta = document.getElementById('smsPcMsg'), box = document.getElementById('smsPcQr'), t = null;
+var draw = function() {
+if (typeof window.qrcode !== 'function') return;
+try {
+qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
+var q = qrcode(0, 'L'); q.addData('SMSTO:' + digits + ':' + ta.value, 'Byte'); q.make();
+var n = q.getModuleCount(), m = 2, cell = Math.max(2, Math.floor(216 / (n + m * 2))), size = (n + m * 2) * cell;
+var cv = document.createElement('canvas'); cv.width = size; cv.height = size; cv.style.cssText = 'width:' + size + 'px; height:' + size + 'px; image-rendering:pixelated;';
+var g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, size, size); g.fillStyle = '#000';
+for (var r = 0; r < n; r++) for (var k = 0; k < n; k++) if (q.isDark(r, k)) g.fillRect((k + m) * cell, (r + m) * cell, cell, cell);
+box.innerHTML = ''; box.appendChild(cv);
+} catch (e) { box.textContent = '내용이 너무 길어요. 조금 줄여 주세요.'; }
+};
+ta.addEventListener('input', function() { clearTimeout(t); t = setTimeout(draw, 250); });
+document.getElementById('smsPcCopy').onclick = function() {
+var body = ta.value, done = function() { showToast('📋 문자 내용을 복사했어요.'); };
+try { navigator.clipboard.writeText(body).then(done).catch(function() { dlvFallbackCopy_(body); done(); }); } catch (e) { dlvFallbackCopy_(body); done(); }
+};
+document.getElementById('smsPcClose').onclick = function() { wrap.remove(); };
+wrap.addEventListener('click', function(ev) { if (ev.target === wrap) wrap.remove(); });
+setTimeout(function() { try { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } catch (e) {} }, 50);
+naeupLib('qr').then(draw).catch(function() { box.textContent = '그림을 못 불러왔어요. [내용 복사]를 눌러 주세요.'; });
 }
 function getMyDefaultMailSignature() {
 return "\n\n----------------------------------------\n강영환 부장\n(주)성원산업 / (주)영화 / 예연산업\n연락처: 010-9179-8510\n팩스: 055-352-4999\n이메일: yh3524996@hanmail.net";
