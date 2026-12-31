@@ -334,6 +334,7 @@ function logout() {
   tok = null; tokExp = 0;
   ls(NARAJ_AUTH.AT, null); ls(NARAJ_AUTH.RT, null);
   try { localStorage.removeItem(CACHE); } catch (e) {}
+  try { if (typeof IDB !== 'undefined') IDB.set(null); } catch (e) {} // v2.34: 로그아웃하면 저장된 자료도 지움
   $('app').hidden = true; $('logoutBtn').hidden = true;
   $('login').style.display = 'flex';
   showErr('');
@@ -379,7 +380,7 @@ function api(path, opt, retried) {
 var TABS = {
   sangsu: '상수_입찰공고!A1:Z', hasu: '하수_입찰공고!A1:Z', big50: '추진관_예상공사_50억이상!A1:Z', big10: '추진관_예상용역_10억이상!A1:Z',
   prespec: '사전규격!A1:Z', bidres: '개찰결과!A1:Z', envcorp: '환경공단_도시침수!A1:Z', material: '관급자재_계약!A1:Z',
-  ended: '사업종료!A1:K', fixes: '분류수정!A1:F', contacts: '업체연락처!A1:J', progress: '사업별_진행현황!A1:Z', aside: '어사이드_확인목록!A1:P',
+  ended: '사업종료!A1:K', fixes: '분류수정!A1:F', contacts: '업체연락처!A1:J', aside: '어사이드_확인목록!A1:P',
   design: '설계용역_상세현황!A1:R',
   kwBid: '수자원공사_입찰공고!A1:Z', kwRes: '수자원공사_입찰결과!A1:Z', kwPre: '수자원공사_사전규격!A1:Z', // v2.27
   kwCon: '수자원공사_계약현황!A1:Z' // v2.30
@@ -520,7 +521,7 @@ function pickAmt(r, keys) {
 }
 function cleanWinner(raw) {
   var s = String(raw || '').trim();
-  if (!s) return { name: '', amt: null, rate: null };
+  if (!s || /낙찰\s*예정자\s*다수|^낙찰\s*예정|^유찰|^개찰/.test(s)) return { name: '', amt: null, rate: null }; // v2.34
   var p = s.split('^');
   if (p.length >= 5) {
     return { name: p[0].trim(), amt: Math.round(+p[3] / 1e6) / 100, rate: +p[4] };
@@ -551,6 +552,10 @@ function excludeReason(title, org) {
   }
   if (/한국환경공단|환경관리공단/.test(o + ' ' + t) && !/하수|상수|오수|우수|관로|맨홀|침수|저류|차집|배수분구|압송|수도|처리시설|처리장/.test(t)) {
     return '환경공단 상하수도 외 사업';
+  }
+  // v2.34 전체 검증: 관로·맨홀 자재와 무관한 정보화·교육·운영·설비 용역/공사 (사업명에 하수관로가 들어 있어도 제외)
+  if (/데이터\s*베이스\s*(구축)?|데이테베이스|DB\s*구축|도시\s*정보\s*시스템|UIS|공간\s*정보|시스템\s*(구축|고도화|운영|교체|실용화)|시스템구축|그룹웨어|원격\s*검침|인공\s*지능|AI\s*(활용|고도화|기반)|모델링|제안서\s*작성|타당성\s*검토|사용료|홍보\s*용역|초청\s*연수|연수\s*운영|교육\s*(행사|용역|운영)|워크숍|방과후|시험\s*운영|컨설팅|상황실|실험실|수질\s*(검사|개선|및\s*공정)|정화\s*활동|오염\s*저감|소방\s*설비|태양광|여과\s*장치|급식실|급식소|(^|\s)청사\s|대피\s*안내|수방\s*장비|지하\s*시설물도|적정성\s*검토/.test(t)) {
+    return '정보화·교육·운영·설비 용역 제외';
   }
   if (/회계\s*감사|결산|특별\s*회계|모니터링\s*용역|미처리\s*하수|강우\s*시\s*미처리/.test(t)) { // v2.32: 회계감사·강우시 미처리 하수 모니터링 같은 용역 제외
     return '회계·모니터링 용역 제외';
@@ -1041,6 +1046,9 @@ function calcProjects(items, fixes, contacts) {
       .replace(/[\[(][^\[\]()]*(P\.?\s*Q|가격|입찰|긴급|지명|경쟁|공고|평가|수정|새로|사전\s*규격|수의|협상|적격|전자|\d{2,4}-\d{3,4}-\d{4})[^\[\]()]*[\])]/gi, ' ')
       // v2.31: '집행계획 및 사업수행능력평가자료 제출안내 공고', '(2차년도)' 같은 꼬리말도 같은 사업으로
       .replace(/[\[(]?\s*\d+\s*차\s*년도\s*[\])]?/g, ' ')
+      // v2.34: (총괄 및 1차분)·(설계변경 1차)·(장기,1차)·(본공사)·(조달)·(원심력철근콘크리트추진관) 같은 괄호, '외 1개 사업', '재공고'
+      .replace(/\([^()]*(총괄|차분|설계\s*변경|장기|본공사|조달|맨홀|GRP|PE|PVC|PFP|흄관|추진관|강관|유리섬유|주철관|이형관)[^()]*\)/gi, ' ')
+      .replace(/외\s*\d+\s*개\s*사업|재공고/g, ' ')
       .replace(/사업\s*수행\s*능력\s*평가\s*(서|자료)?\s*(\(?\s*P\.?\s*Q\s*\)?)?\s*(제출)?\s*(안내)?\s*(공고)?\s*-?|(사업\s*)?집행\s*계획\s*(및)?|제출\s*안내\s*(공고)?|전자\s*입찰\s*(공고)?|가격\s*입찰\s*공고|입찰\s*공고|지명\s*경쟁\s*(입찰)?|사전\s*규격\s*(공개)?|P\.?\s*Q\s*(후)?|새로\s*공고|긴급|외\s*\d+\s*건/gi, ' ')
       .replace(/감독\s*권한\s*대행\s*(등)?|(시공\s*단계\s*)?(통합\s*)?건설\s*사업\s*관리(?!\s*용역)/g, ' ')
       .replace(/용역사업\s*집행계획\s*(및\s*사업수행능력평가서\s*제출\s*안내\s*공고)?/g, '')
@@ -1760,10 +1768,11 @@ function render() {
   // v2.24: 부장님 기준 — 영업은 설계(납품 3개월 전)와 시공입찰(내역 확인)까지, 시공계약 뒤는 진행만 보기, 맨홀·관 자재계약이면 종료
   var TODOS = [
     { k: 'all', t: '전체', f: function (x) { return !x.종료됨 || !!S.q; } },
-    { k: 'design', t: '설계 영업', f: function (x) { return /설계계약|건설사업단/.test(x.단계) && x.납품남은일 != null && x.납품남은일 <= 90; } },
+    // v2.34: 납품이 한참 지난 설계(시공입찰을 못 찾은 것)는 영업 대상이 아니라 '멈춘 사업'으로 — 영업은 납품 90일 전 ~ 납품 후 30일
+    { k: 'design', t: '설계 영업', f: function (x) { return /설계계약|건설사업단/.test(x.단계) && x.납품남은일 != null && x.납품남은일 <= 90 && x.납품남은일 >= -30; } },
     { k: 'gong', t: '시공입찰 내역 확인', f: function (x) { return x.단계 === '시공입찰'; } },
     { k: 'watch', t: '진행·자재 확인', f: function (x) { return !x.종료됨 && /시공계약|자재입찰|자재계약/.test(x.단계); } },
-    { k: 'stuck', t: '멈춘 사업', f: function (x) { return x.멈춤; } },
+    { k: 'stuck', t: '멈춘 사업', f: function (x) { return x.멈춤 || (!x.종료됨 && /설계계약|건설사업단/.test(x.단계) && x.납품남은일 != null && x.납품남은일 < -30); } },
     { k: 'end', t: '종료', f: function (x) { return x.종료됨; } }
   ];
   if (!TODOS.some(function (t) { return t.k === S.todo; })) S.todo = 'all';
@@ -1809,6 +1818,18 @@ function render() {
 
 /* ===== 불러오기 ===== */
 var CACHE = 'naraj_cache_v1';
+// v2.34: 자료가 커져서(약 9MB) 휴대폰 localStorage(5MB)에 저장이 안 되던 것 → IndexedDB에 저장(실패하면 예전 방식)
+var IDB = {
+  open: function () { return new Promise(function (ok, no) { try { var r = indexedDB.open('naraj', 1); r.onupgradeneeded = function () { r.result.createObjectStore('c'); }; r.onsuccess = function () { ok(r.result); }; r.onerror = function () { no(r.error); }; } catch (e) { no(e); } }); },
+  get: function () { return IDB.open().then(function (db) { return new Promise(function (ok) { var q = db.transaction('c').objectStore('c').get(CACHE); q.onsuccess = function () { ok(q.result || null); }; q.onerror = function () { ok(null); }; }); }).catch(function () { return null; }); },
+  set: function (v) { return IDB.open().then(function (db) { db.transaction('c', 'readwrite').objectStore('c').put(v, CACHE); }).catch(function () {}); }
+};
+function loadCache() {
+  return IDB.get().then(function (c) {
+    if (!c) { try { c = JSON.parse(localStorage.getItem(CACHE) || 'null'); } catch (e) { c = null; } }
+    if (c && c.raw && !DATA.fresh) apply(c.raw, c.t);
+  });
+}
 function apply(raw, when) {
   var items = calcItems(raw);
   DATA.projects = calcProjects(items, raw.fixes, raw.contacts);
@@ -1821,7 +1842,9 @@ function refresh() {
   $('reload').disabled = true; $('reload').textContent = '…';
   return loadAll().then(function (raw) {
     var now = Date.now();
-    try { localStorage.setItem(CACHE, JSON.stringify({ t: now, raw: raw })); } catch (e) {}
+    DATA.fresh = true;
+    IDB.set({ t: now, raw: raw });
+    try { localStorage.removeItem(CACHE); } catch (e) {}
     showErr(''); apply(raw, now);
   }, function (e) {
     if (e.login) { $('login').style.display = 'flex'; $('app').hidden = true; $('logoutBtn').hidden = true; }
@@ -1861,7 +1884,7 @@ $('logoutBtn').onclick = logout;
     if (!(tok && Date.now() < tokExp) && !(NARAJ_AUTH.authUrl && ls(NARAJ_AUTH.RT))) {
       $('login').style.display = 'flex'; $('logoutBtn').hidden = true; return;
     }
-    try { var c = JSON.parse(localStorage.getItem(CACHE) || 'null'); if (c && c.raw) apply(c.raw, c.t); } catch (e) {}
+    loadCache();
     refresh();
   }, function (e) {
     $('login').style.display = 'flex'; $('logoutBtn').hidden = true;
