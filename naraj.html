@@ -551,9 +551,6 @@ function excludeReason(title, org) {
   if (/한국환경공단|환경관리공단/.test(o + ' ' + t) && !/하수|상수|오수|우수|관로|맨홀|침수|저류|차집|배수분구|압송|수도|처리시설|처리장/.test(t)) {
     return '환경공단 상하수도 외 사업';
   }
-  if (/회계\s*감사|결산|특별\s*회계|모니터링\s*용역|미처리\s*하수|강우\s*시\s*미처리/.test(t)) { // v2.32: 회계감사·강우시 미처리 하수 모니터링 같은 용역 제외
-    return '회계·모니터링 용역 제외';
-  }
   if (/이용\s*협의|협의\s*용역|운영\s*·?\s*관리\s*용역|처리시설\s*관리\s*용역|위탁\s*운영|시공\s*및\s*준공\s*검사|준공\s*검사\s*용역|공공\s*측량|노선\s*측량|측량\s*용역|수압\s*시험\s*용역|침수\s*흔적도|계장\s*제어|추락\s*방지|맨홀\s*보조물|스케일링\s*용역|물가변동\s*검토|재정분석|지반탐사|GPR탐사|내진성능평가|연계촬영|설계\s*VE\s*리딩/i.test(t)) {
     return '이용협의·운영·검사·측량·부대용역 제외';
   }
@@ -967,7 +964,15 @@ function parseResearchText(raw) {
       if (/취소/.test(tag)) res.cancel = val;
       else if (/추적/.test(tag)) res.track = val;
       else if (/자재\s*계약/.test(tag)) { /* v2.25: [자재계약]은 자재 단계에서 따로 표시 */ }
-      else if (/관종|관경|자재|내역/.test(tag)) addPipeParts(val);
+      else if (/추진관/.test(tag)) {
+        res.pipeBullets.push({ k: '추진관', v: val });
+        if (!res.pipeShort) res.pipeShort = '추진관 ' + val;
+      } else if (/공사\s*범위/.test(tag)) {
+        res.pipeBullets.push({ k: '공사범위', v: val });
+        if (!res.pipeShort) res.pipeShort = val;
+      } else if (/용역\s*기간/.test(tag)) {
+        if (!res.period) res.period = val;
+      } else if (/관종|관경|자재|내역/.test(tag)) addPipeParts(val);
       else if (/위치|공기/.test(tag)) {
         var lp = val.split(/\s*\/\s*/);
         res.location = lp[0] ? lp[0].trim() : '';
@@ -1030,9 +1035,7 @@ function calcProjects(items, fixes, contacts) {
       .replace(/[［〔【]/g, '[').replace(/[］〕】]/g, ']').replace(/[（]/g, '(').replace(/[）]/g, ')').replace(/[「」『』《》<>]/g, ' ')
       .replace(/[\[(][^\[\]()]*(P\.?\s*Q|가격|입찰|긴급|지명|경쟁|공고|평가|수정|새로|사전\s*규격|수의|협상|적격|전자|\d{2,4}-\d{3,4}-\d{4})[^\[\]()]*[\])]/gi, ' ')
       .replace(/[\[(][^\[\]()]*(P\.?\s*Q|가격|입찰|긴급|지명|경쟁|공고|평가|수정|새로|사전\s*규격|수의|협상|적격|전자|\d{2,4}-\d{3,4}-\d{4})[^\[\]()]*[\])]/gi, ' ')
-      // v2.31: '집행계획 및 사업수행능력평가자료 제출안내 공고', '(2차년도)' 같은 꼬리말도 같은 사업으로
-      .replace(/[\[(]?\s*\d+\s*차\s*년도\s*[\])]?/g, ' ')
-      .replace(/사업\s*수행\s*능력\s*평가\s*(서|자료)?\s*(\(?\s*P\.?\s*Q\s*\)?)?\s*(제출)?\s*(안내)?\s*(공고)?\s*-?|(사업\s*)?집행\s*계획\s*(및)?|제출\s*안내\s*(공고)?|전자\s*입찰\s*(공고)?|가격\s*입찰\s*공고|입찰\s*공고|지명\s*경쟁\s*(입찰)?|사전\s*규격\s*(공개)?|P\.?\s*Q\s*(후)?|새로\s*공고|긴급|외\s*\d+\s*건/gi, ' ')
+      .replace(/사업\s*수행\s*능력\s*평가서?\s*(\(?\s*P\.?\s*Q\s*\)?)?\s*(제출)?\s*(안내)?\s*(공고)?\s*-?|사업\s*집행\s*계획\s*(및)?|전자\s*입찰\s*(공고)?|가격\s*입찰\s*공고|입찰\s*공고|지명\s*경쟁\s*(입찰)?|사전\s*규격\s*(공개)?|P\.?\s*Q\s*(후)?|새로\s*공고|긴급|외\s*\d+\s*건/gi, ' ')
       .replace(/감독\s*권한\s*대행\s*(등)?|(시공\s*단계\s*)?(통합\s*)?건설\s*사업\s*관리(?!\s*용역)/g, ' ')
       .replace(/용역사업\s*집행계획\s*(및\s*사업수행능력평가서\s*제출\s*안내\s*공고)?/g, '')
       .replace(/\[?\s*사업수행능력평가서\s*제출\s*안내\s*(공고)?\s*\]?/g, '')
@@ -1063,22 +1066,12 @@ function calcProjects(items, fixes, contacts) {
   var nmReg = new Map();
   items.forEach(function (i) {
     var nm = norm(i.사업명);
-    if (nm.length >= 6 && i.지역 && i.지역 !== '기타·공공기관' && !i.수자원공사 && !i.농어촌공사 && !nmReg.has(nm)) nmReg.set(nm, i.지역);
-  });
-  items.forEach(function (i) { // 수자원공사·농어촌공사는 사업명 속 지역(김해시 등)으로만 보탬
-    var nm = norm(i.사업명);
-    if (nm.length >= 6 && (i.수자원공사 || i.농어촌공사) && !nmReg.has(nm)) { var tr = N.region('', i.사업명); if (tr !== '기타·공공기관') nmReg.set(nm, tr); }
+    if (nm.length >= 6 && i.지역 && i.지역 !== '기타·공공기관' && !nmReg.has(nm)) nmReg.set(nm, i.지역);
   });
   var groups = new Map();
   items.forEach(function (i) {
     var nm = norm(i.사업명);
-    // v2.31: 수자원공사·농어촌공사는 발주 부서(예: 부산권지사) 지역이 사업 지역과 달라서, 같은 이름의 지자체 공고 지역을 따라감
     var regKey = (i.지역 && i.지역 !== '기타·공공기관') ? i.지역 : (nmReg.get(nm) || i.지역);
-    if (i.수자원공사 || i.농어촌공사) {
-      var tReg = N.region('', i.사업명);
-      regKey = nmReg.get(nm) || (tReg !== '기타·공공기관' ? tReg : regKey);
-      if (regKey && regKey !== '기타·공공기관') i.지역 = regKey; // 카드 지역도 사업 지역으로
-    }
     var key = nm.length >= 4 ? regKey + '|' + nm : 'NO|' + i.기본번호;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(i);
@@ -1217,10 +1210,38 @@ function calcProjects(items, fixes, contacts) {
     });
     var amts = list.map(function (i) { return i.금액억; }).filter(function (v) { return v != null && v > 0; });
     var 연락대상 = 단계 === '설계계약' ? 설계사 : 단계 === '건설사업단계약' ? 건설사업단 : 단계 === '시공계약' ? 시공사 : 단계 === '자재계약' ? 자재업체 : (시공사 || 건설사업단 || 설계사 || 자재업체);
-    var asideItems = list.filter(function (i) { return i.어사이드; });
+    // v2.31: 복수 공고 묶음에서 첫 공고 1개만 읽지 않고 전체 공고의 자재·추진관·추적·설계사·감리단·취소 정보를 병합
+    var asideItems = list.filter(function (i) { return i.어사이드; }).slice().sort(function (a, b) {
+      var score = function (x) {
+        var t = String(x.어사이드 || '');
+        return (/\[관종·관경\]/.test(t) ? 4 : 0) + (x.종류 === '공사' || x.종류 === '자재' ? 2 : 0) + (/\[추진관\]/.test(t) ? 1 : 0);
+      };
+      return score(b) - score(a);
+    });
     var asideItem = asideItems[0] || null;
     var parsedAside = parseResearchText(asideItem ? asideItem.어사이드 : '');
-    if (!parsedAside.cancel) asideItems.some(function (i) { var c = parseResearchText(i.어사이드).cancel; if (c) { parsedAside.cancel = c; parsedAside.hasData = true; } return !!c; });
+    if (asideItems.length > 1) {
+      var seenBul = {};
+      (parsedAside.pipeBullets || []).forEach(function (b) { seenBul[(b.k || '') + '|' + (b.v || '')] = true; });
+      for (var ai = 1; ai < asideItems.length; ai++) {
+        var pa = parseResearchText(asideItems[ai].어사이드);
+        if (!pa.hasData) continue;
+        parsedAside.hasData = true;
+        (pa.pipeBullets || []).forEach(function (b) {
+          var bk = (b.k || '') + '|' + (b.v || '');
+          if (!seenBul[bk]) { seenBul[bk] = true; parsedAside.pipeBullets.push(b); }
+        });
+        if (!parsedAside.pipeShort && pa.pipeShort) parsedAside.pipeShort = pa.pipeShort;
+        if (!parsedAside.cancel && pa.cancel) parsedAside.cancel = pa.cancel;
+        if (!parsedAside.track && pa.track) parsedAside.track = pa.track;
+        if (!parsedAside.location && pa.location) parsedAside.location = pa.location;
+        if (!parsedAside.period && pa.period) parsedAside.period = pa.period;
+        if (!parsedAside.designer && pa.designer) parsedAside.designer = pa.designer;
+        if (!parsedAside.cm && pa.cm) parsedAside.cm = pa.cm;
+        if (!parsedAside.contractor && pa.contractor) parsedAside.contractor = pa.contractor;
+        if (!parsedAside.owner && pa.owner) parsedAside.owner = pa.owner;
+      }
+    }
     if (!설계사 && parsedAside.designer && parsedAside.designer.name) 설계사 = parsedAside.designer.name;
     if (!건설사업단 && parsedAside.cm && parsedAside.cm.name) 건설사업단 = parsedAside.cm.name;
     var dsList = list.map(function (i) { return i.설계상세; }).filter(Boolean);
@@ -1540,16 +1561,20 @@ function buildDossier(p) {
       }
     });
     step(3, '건설사업단', !!fl.건설사업단, function (v) { line(v, mkFirmInline(fl.건설사업단)); });
+    var appendPipeBullets = function (v) {
+      if (!(pr.pipeBullets && pr.pipeBullets.length)) return;
+      var bul = N.el('ul', 'dosBullets');
+      pr.pipeBullets.forEach(function (it) { var li = N.el('li'); if (it.k) li.append(N.el('b', null, it.k)); li.append(document.createTextNode(it.v)); bul.append(li); });
+      line(v, bul);
+    };
     step(4, '시공', !!fl.시공, function (v) {
       line(v, mkFirmInline(fl.시공));
       if (!(pr.pipeBullets && pr.pipeBullets.length) && p.단계 === '시공입찰') line(v, N.el('span', 'dosSub', '내역 확인 전'));
-      if (pr.pipeBullets && pr.pipeBullets.length) {
-        var bul = N.el('ul', 'dosBullets');
-        pr.pipeBullets.forEach(function (it) { var li = N.el('li'); if (it.k) li.append(N.el('b', null, it.k)); li.append(document.createTextNode(it.v)); bul.append(li); });
-        line(v, bul);
-      }
+      appendPipeBullets(v);
     });
-    step(5, '자재', !!((fl.자재 && fl.자재.length) || (p.자재추가 && p.자재추가.length)), function (v) {
+    var hasMatStep = !!((fl.자재 && fl.자재.length) || (p.자재추가 && p.자재추가.length) || (!fl.시공 && pr.pipeBullets && pr.pipeBullets.length));
+    step(5, '자재', hasMatStep, function (v) {
+      if (!fl.시공 && pr.pipeBullets && pr.pipeBullets.length) appendPipeBullets(v); // v2.31: 사전규격·설계·자재 단계 자재 내역 표시
       (p.자재추가 || []).forEach(function (x) { var w = N.el('span'); w.append(N.el('b', null, (x.업체 || '') + ' '), document.createTextNode([x.품목, x.금액, x.날짜, x.출처].filter(Boolean).join(' · '))); line(v, w); });
       (fl.자재 || []).forEach(function (j) {
         var w = N.el('span');
