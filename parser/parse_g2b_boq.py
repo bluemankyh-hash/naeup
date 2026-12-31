@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-나의 입찰 — 나라장터 내역서·과업지시서 자동 파서 (parse_g2b_boq.py v1.1, 2026-12-24 클로드)
+나의 입찰 — 나라장터 내역서·과업지시서 자동 파서 (parse_g2b_boq.py v1.3, 2026-12-31)
+[v1.3] 정의된 이름(인쇄영역 등)이 깨진 xlsx를 openpyxl이 못 열던 오류 수정: 못 열면 엑셀 안의 시트 글자를 직접 읽음(클로드)
+[v1.2] 자재 누락 보강: ① 기본 1회 실행 한도 40→100건 상향 ② 조달청 전용 .BID(Base64/ZIP/XML) 물량내역서 파싱 지원 추가
 [v1.1] 실전 40건 점검 반영: ① 공고 첨부를 1번 파일만 받던 것 → 같은 공고의 첨부 1~10번을 모두 받아 내역서를 찾음
         ② 공고문 글에서만 읽은 공사범위는 [공사범위(공고문)]으로 따로 표시하고 '수동확인필요(내역서 없음)'로 남겨 7일 뒤 다시 시도
         ③ 청렴계약 같은 앞 문장·영문 줄 제거 ④ 자재 줄 없이 시공(접합·부설) 줄만 있는 관은 수량 대신 관경만 표시(접합 개소를 관 수량으로 오해하지 않게)
@@ -23,6 +25,7 @@
 [필요한 프로그램]  pip install requests openpyxl xlrd olefile pdfplumber
 """
 import argparse
+import base64
 import html
 import io
 import json
@@ -32,11 +35,12 @@ import struct
 import sys
 import tempfile
 import time
+import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 from datetime import datetime
 
-VERSION = '1.1'
+VERSION = '1.3'
 HERE = os.path.dirname(os.path.abspath(__file__))
 MAX_FILE_BYTES = 80 * 1024 * 1024
 MAX_ZIP_DEPTH = 3
@@ -76,7 +80,19 @@ def sniff(path):
             return 'docx'
         return 'zip'
     if head[:5].lower() in (b'<!doc', b'<html') or head[:1] == b'<':
+        if low.endswith('.bid'):
+            return 'bid_xml'
         return 'html' if not low.endswith('.xml') else 'xml'
+    if low.endswith('.bid'):
+        try:
+            with open(path, 'rb') as f:
+                sample = re.sub(rb'\s+', b'', f.read(256))
+            if sample and re.fullmatch(rb'[A-Za-z0-9+/=]+', sample):
+                dec = base64.b64decode(sample[:64] + b'===')
+                if dec.startswith(b'PK') or dec.lstrip().startswith(b'<'):
+                    return 'bid_b64'
+        except Exception:
+            pass
     if low.endswith('.txt'):
         return 'txt'
     return 'unknown'
@@ -97,6 +113,19 @@ def expand(paths, workdir, depth=0):
     out = []
     for p in paths:
         kind = sniff(p)
+        if kind == 'bid_b64' and depth < MAX_ZIP_DEPTH:
+            d = tempfile.mkdtemp(prefix='b', dir=workdir)
+            try:
+                raw_b64 = re.sub(rb'\s+', b'', open(p, 'rb').read())
+                decoded = base64.b64decode(raw_b64)
+                ext = '.zip' if decoded.startswith(b'PK') else '.xml'
+                target = os.path.join(d, os.path.splitext(os.path.basename(p))[0] + ext)
+                with open(target, 'wb') as f:
+                    f.write(decoded)
+                out.extend(expand([target], workdir, depth + 1))
+            except Exception as e:
+                out.append((p, 'broken', 'BID 복호화 실패: %s' % e))
+            continue
         if kind == 'zip' and depth < MAX_ZIP_DEPTH:
             d = tempfile.mkdtemp(prefix='z', dir=workdir)
             inner = []
@@ -216,10 +245,97 @@ def rows_xlsx(path):
     import openpyxl
     import warnings
     warnings.filterwarnings('ignore')
-    wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
-    for ws in wb.worksheets:
-        for r in ws.iter_rows(values_only=True):
-            yield ws.title, list(r)
+    rows = []
+    try:
+        wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
+        for ws in wb.worksheets:
+            for r in ws.iter_rows(values_only=True):
+                rows.append((ws.title, list(r)))
+    except Exception as e:
+        # 정의된 이름·서식이 깨진 파일: 처음부터 다시, 시트 XML을 직접 읽음(중간까지 읽은 줄은 버려 중복 방지)
+        print('  · openpyxl로 못 열어 직접 읽음:', os.path.basename(path), type(e).__name__, str(e)[:100], file=sys.stderr)
+        rows = rows_xlsx_raw(path)
+    for row in rows:
+        yield row
+
+
+def _ln(tag):
+    return tag.rsplit('}', 1)[-1]
+
+
+def _xl_text(el):
+    """<si>/<is> 안의 글자만 모음(윗주 rPh는 뺌)."""
+    out = []
+    for ch in el:
+        n = _ln(ch.tag)
+        if n == 't':
+            out.append(ch.text or '')
+        elif n == 'r':
+            out.extend(t.text or '' for t in ch if _ln(t.tag) == 't')
+    return ''.join(out)
+
+
+def rows_xlsx_raw(path):
+    """openpyxl 없이 xlsx의 시트 이름·칸 값만 읽음. 정의된 이름·서식은 보지 않음."""
+    out = []
+    with zipfile.ZipFile(path) as z:
+        names = {n.lstrip('/').lower(): n for n in z.namelist()}
+
+        def member(target):
+            t = target.replace('\\', '/')
+            t = t.lstrip('/') if t.startswith('/') else 'xl/' + t
+            return names.get(os.path.normpath(t).replace('\\', '/').lower())
+
+        shared = []
+        if 'xl/sharedstrings.xml' in names:
+            with z.open(names['xl/sharedstrings.xml']) as f:
+                for _, el in ET.iterparse(f):
+                    if _ln(el.tag) == 'si':
+                        shared.append(_xl_text(el))
+                        el.clear()
+        rels = {}
+        for r in ET.fromstring(z.read(names['xl/_rels/workbook.xml.rels'])):
+            if r.get('Type', '').endswith('/worksheet'):
+                rels[r.get('Id')] = r.get('Target', '')
+        for sh in ET.fromstring(z.read(names['xl/workbook.xml'])).iter():
+            if _ln(sh.tag) != 'sheet':
+                continue
+            rid = next((v for k, v in sh.attrib.items() if k.endswith('}id')), None)
+            m = member(rels[rid]) if rid in rels else None
+            if not m:
+                continue
+            title = sh.get('name', '')
+            with z.open(m) as f:
+                for _, el in ET.iterparse(f):
+                    if _ln(el.tag) != 'row':
+                        continue
+                    row = []
+                    for c in el:
+                        if _ln(c.tag) != 'c':
+                            continue
+                        col = 0
+                        for a in re.match(r'[A-Za-z]*', c.get('r', '')).group(0).upper():
+                            col = col * 26 + ord(a) - 64
+                        while col and len(row) < col - 1:
+                            row.append(None)
+                        typ, val = c.get('t', 'n'), None
+                        for x in c:
+                            if _ln(x.tag) == 'is':
+                                val = _xl_text(x)
+                            elif _ln(x.tag) == 'v':
+                                val = x.text
+                        if val is not None and typ == 's':
+                            val = shared[int(val)]
+                        elif val is not None and typ == 'n':
+                            try:
+                                fv = float(val)
+                                val = int(fv) if fv.is_integer() else fv
+                            except (ValueError, OverflowError):
+                                pass
+                        row.append(val)
+                    out.append((title, row))
+                    el.clear()
+    return out
 
 
 def rows_xls(path):
@@ -228,6 +344,45 @@ def rows_xls(path):
     for sh in b.sheets():
         for i in range(sh.nrows):
             yield sh.name, sh.row_values(i)
+
+
+def rows_xml_boq(path):
+    """조달청 .BID / 내역서 XML에서 공종·품명·규격·단위·수량 행을 추출해요."""
+    raw = open(path, 'rb').read()
+    text = ''
+    for enc in ('utf-8-sig', 'utf-8', 'cp949', 'euc-kr'):
+        try:
+            text = raw.decode(enc)
+            break
+        except Exception:
+            continue
+    if not text:
+        text = raw.decode('utf-8', 'ignore')
+    try:
+        root = ET.fromstring(text.encode('utf-8'))
+    except Exception:
+        # XML 파싱 실패 시 태그 텍스트 줄 단위로 폴백
+        plain = html.unescape(re.sub(r'<[^>]+>', ' ', text))
+        for line in plain.splitlines():
+            cols = [c.strip() for c in re.split(r'\t|\s{2,}', line) if c.strip()]
+            if len(cols) >= 3:
+                yield 'BID_XML', cols
+        return
+    for elem in root.iter():
+        children = list(elem)
+        if not children:
+            continue
+        leaf_vals = []
+        has_nested = False
+        for ch in children:
+            if list(ch):
+                has_nested = True
+                break
+            v = (ch.text or '').strip()
+            if v:
+                leaf_vals.append(v)
+        if not has_nested and len(leaf_vals) >= 3:
+            yield (elem.tag.split('}')[-1] or 'BID_XML'), leaf_vals
 
 # ---------------------------------------------------------------------------
 # 3. 관종 분류 규칙
@@ -554,8 +709,15 @@ def parse_bundle(paths, kind_hint=''):
                 texts.append((label, open(p, encoding='utf-8', errors='ignore').read())); used.append(label)
             elif kind == 'html':
                 problems.append('%s: 파일 대신 웹페이지가 내려옴(로그인·만료 링크)' % label[:40])
-            elif kind in ('xml',):
-                pass
+            elif kind in ('bid_xml', 'xml'):
+                before = len(items) + len(jack)
+                parse_boq_rows(rows_xml_boq(p), label, items, jack, notes)
+                if len(items) + len(jack) > before:
+                    used.append(label)
+                elif kind == 'bid_xml':
+                    plain = html.unescape(re.sub(r'<[^>]+>', '\n', open(p, 'rb').read().decode('utf-8', 'ignore')))
+                    if plain.strip():
+                        texts.append((label, plain)); used.append(label)
             else:
                 problems.append('%s: 읽을 수 없는 형식(%s)' % (label[:40], kind))
         except Exception as e:
@@ -693,7 +855,7 @@ def expand_links(links):
     return out[:14]
 
 
-def run(cfg, dry=False, limit=40):
+def run(cfg, dry=False, limit=100):
     q = call(cfg, 'getParseQueue', limit=limit)
     if not q.get('ok'):
         sys.exit('목록 받기 실패: %s %s' % (q.get('error'), q.get('desc', '')))
@@ -747,7 +909,7 @@ def main():
     ap.add_argument('--kind', default='', help="'시공' 또는 '설계'")
     ap.add_argument('--run', action='store_true', help='시트 연동 실행')
     ap.add_argument('--dry', action='store_true', help='시트에 보내지 않고 화면에만 표시')
-    ap.add_argument('--limit', type=int, default=40)
+    ap.add_argument('--limit', type=int, default=100)
     a = ap.parse_args()
     if a.files:
         groups = [[f] for f in a.files] if a.each else [a.files]
