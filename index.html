@@ -292,7 +292,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261231-1409';
+var APP_BUILD = '20261231-1842';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -4088,7 +4088,9 @@ function extractExplicitDateFromTaskText(taskStr, fallbackTodayStr) {
     var mm = parseInt(mMd[1], 10);
     var dd = parseInt(mMd[2], 10);
     if (mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31) {
-      return bYear + '-' + String(mm).padStart(2, '0') + '-' + String(dd).padStart(2, '0');
+      var yy = parseInt(bYear, 10), gap = (new Date(yy, mm - 1, dd) - new Date(yy, parseInt(bMonth, 10) - 1, parseInt(baseParts[2], 10) || 1)) / 86400000;
+      if (gap < -183) yy++; else if (gap > 183) yy--;   // 해가 바뀌는 때: 오늘에서 가까운 해로
+      return yy + '-' + String(mm).padStart(2, '0') + '-' + String(dd).padStart(2, '0');
     }
   }
   // 2) 맨 앞이나 공백 뒤 '26일' 형태
@@ -5946,7 +5948,8 @@ function hqInvPreviewRender_() {
   var pad = 12;   // 화면에서는 여백을 좁게(글자 폭 698px + 여백) → 화면 폭에 맞춰 통째로 줄임(hqInvFitPreview_)
   var lastNo = (window.__hqInvLast && window.__hqInvLast.key === hqInvKey_()) ? ((String(window.__hqInvLast.fileName).match(/-(\d+)\.pdf$/) || [])[1] || '') : '';
   var html = buildHqInvoiceHtml_().split('__INVNO__').join(lastNo || '자동').split('__SPF_SEAL__').join(st.seal || blank).split('__SPF_CHK__').join(st.chk || blank)
-    .replace('</head>', '<style>html{overflow:hidden;}body{width:722px;box-sizing:border-box;padding:' + pad + 'px ' + pad + 'px 24px;background:#fff;transform-origin:0 0;}.pg+.pg{margin-top:30px;border-top:2px dashed #CBD5E1;padding-top:20px;}</style></head>');
+    .replace('</head>', '<style>html{overflow:hidden;}body{width:722px;box-sizing:border-box;padding:' + pad + 'px ' + pad + 'px 24px;background:#fff;transform-origin:0 0;}.pg+.pg{margin-top:30px;border-top:2px dashed #CBD5E1;padding-top:20px;}</style><style>#v3DocSrc>.photo3{margin:0 14px 10px !important}</style>
+</head>');
   if (pv.__lastHtml === html) return;   // 바뀐 게 없으면 그대로 (다시 그리면 화면이 흔들림)
   pv.__lastHtml = html;
   fr.srcdoc = html;
@@ -6219,7 +6222,7 @@ function priceCommaize_(inp) {
   inp.addEventListener('focus', function() { if (/^\s*0\s*$/.test(inp.value)) setTimeout(function() { try { inp.select(); } catch (e2) {} }, 0); });   // '0'이면 눌렀을 때 통째로 골라져서 바로 새 단가를 적음
   inp.addEventListener('input', function() {
     var v = String(inp.value || ''), pos = (inp.selectionStart == null) ? v.length : inp.selectionStart;
-    var before = v.slice(0, pos).replace(/[^\d.]/g, '').length, neg = /^\s*-/.test(v);
+    var before = v.slice(0, pos).replace(/[^\d.]/g, '').length, neg = /^\s*[-−–－]/.test(v);
     var clean = v.replace(/[^\d.]/g, ''), parts = clean.split('.'), ip = (parts.shift() || '').replace(/^0+(?=\d)/, '');
     var dp = parts.length ? '.' + parts.join('').slice(0, 3) : '';
     var f = (neg ? '-' : '') + ip.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + dp;
@@ -6572,12 +6575,14 @@ tr.children[0].innerText = idx + 1;
 calculateTotals();
 setTimeout(updateSheetScale, 60);
 }
+// 받침에 맞는 조사: 송장을 / 거래명세서를
+function josa_(word, withFinal, noFinal) { var c = String(word || '').replace(/[^가-힣]/g, '').slice(-1).charCodeAt(0); return (c >= 44032 && c <= 55203 && (c - 44032) % 28) ? withFinal : noFinal; }
 function calculateRow(inputElem) {
 const tr = inputElem.closest('tr');
 const qty = parseFloat(tr.querySelector('.item-qty').value) || 0;
 const priceStr = tr.querySelector('.item-price').value.replace(/[^\d.-]/g, '');
 const price = parseFloat(priceStr) || 0;
-const amt = Math.round(qty * price);
+const amt = Math.round(qty * price) || 0;
 tr.querySelector('.item-amount').innerText = amt.toLocaleString();
 calculateTotals();
 }
@@ -7618,9 +7623,9 @@ var dDate = (document.getElementById('fieldDate') || {}).value || '';
 var isEst = /견적/.test(docTitle), isTax = /명세/.test(docTitle);
 var subj_ = `[${company}] ${project} - ${docTitle}${revised ? ' (수정본)' : ''} 송부 건`;
 let bodyContent = `안녕하십니까, ${company} 담당자님.\n${txt_('suppName') || '(주)성원산업'} 강영환입니다.\n\n`;
-if (revised) bodyContent += `[${project}] 관련 ${docTitle}를 수정하여 다시 보내드립니다.\n앞서 보내드린 ${docTitle}는 폐기해 주시고, 이번 수정본으로 확인 부탁드립니다.\n번거롭게 해 드려 죄송합니다.`;
+if (revised) bodyContent += `[${project}] 관련 ${docTitle}${josa_(docTitle, '을', '를')} 수정하여 다시 보내드립니다.\n앞서 보내드린 ${docTitle}${josa_(docTitle, '은', '는')} 폐기해 주시고, 이번 수정본으로 확인 부탁드립니다.\n번거롭게 해 드려 죄송합니다.`;
 else if (isEst) bodyContent += `요청하신 [${project}] 관련 견적서를 보내드립니다.\n검토하시고 궁금하신 점이나 조정이 필요한 부분은 편하게 말씀해 주세요.`;
-else bodyContent += `[${project}] 관련 ${docTitle}를 보내드립니다.\n내용 확인 부탁드리며, 이상이 있으시면 연락 주세요.`;
+else bodyContent += `[${project}] 관련 ${docTitle}${josa_(docTitle, '을', '를')} 보내드립니다.\n내용 확인 부탁드리며, 이상이 있으시면 연락 주세요.`;
 bodyContent += `\n\n■ 문서 내용${revised ? ' (수정본)' : ''}\n- 공사명: ${project}` + (dDate ? `\n- 문서 일자: ${dDate}` : '') + (nItems ? `\n- 품목: ${nItems}개` : '');
 if (txt_('subTotal')) bodyContent += `\n- 공급가액: ${txt_('subTotal')}원` + (txt_('vatTotal') && !/포함/.test(txt_('vatTotal')) ? ` / 부가세: ${txt_('vatTotal')}원` : '') + (txt_('grandTotal') ? ` / 합계: ${txt_('grandTotal').replace(/[₩\s원]/g, '')}원` : '');
 if (isTax && !revised) bodyContent += `\n\n확인해 주시면 세금계산서를 발행하겠습니다.`;
@@ -19008,7 +19013,7 @@ body:has(.custom-modal:not(#docHistoryModal):not(#bizModal)[style*="display: fle
       '<div class="ie-grab"></div><div class="ie-top"><b id="ieTitle">품목 1</b><span id="ieCount"></span></div>' +
       '<label for="ieName">품명·규격</label><input id="ieName" type="text" autocomplete="off" placeholder="예) 맨홀 900*300 H1500">' +
       '<div class="ie-sug" id="ieSug"></div><div id="iePast"></div>' +
-      '<div class="ie-g3"><div><label for="ieUnit">단위</label><input id="ieUnit" type="text"></div><div><label for="ieQty">수량</label><input id="ieQty" type="text" inputmode="decimal"></div><div><label for="iePrice">단가</label><input id="iePrice" type="text" inputmode="numeric"></div></div>' +
+      '<div class="ie-g3"><div><label for="ieUnit">단위</label><input id="ieUnit" type="text"></div><div><label for="ieQty">수량</label><input id="ieQty" type="text" inputmode="decimal"></div><div><label for="iePrice">단가</label><div style="position:relative"><input id="iePrice" type="text" inputmode="decimal" style="padding-right:46px"><button type="button" id="ieSign" aria-label="빼는 금액으로 바꾸기" style="position:absolute;right:4px;top:0;bottom:0;margin:auto 0;width:36px;height:34px !important;min-height:0 !important;padding:0 !important;border:none;border-radius:9px !important;background:#EEF0F3;color:#15171A;font-size:17px;font-weight:800">±</button></div></div></div>' +
       '<label for="ieNote">비고</label><input id="ieNote" type="text">' +
       '<div class="ie-amt"><span>금액</span><b id="ieAmt">0원</b></div>' +
       '<div class="ie-bar"><button type="button" onclick="ieMove(-1)">◀ 이전</button><button type="button" onclick="ieMove(1)">다음 ▶</button><button type="button" onclick="ieAdd()">＋ 새 품목</button><button type="button" class="ie-del" onclick="ieDel()">삭제</button></div>' +
@@ -19016,6 +19021,7 @@ body:has(.custom-modal:not(#docHistoryModal):not(#bizModal)[style*="display: fle
     document.body.appendChild(box);
     var bind = function(id, k){ el(id).addEventListener('input', function(){ push(k, this.value); }); };
     bind('ieUnit', 'unit'); bind('ieQty', 'qty'); bind('iePrice', 'price'); bind('ieNote', 'note');
+    el('ieSign').onclick = function(){ var p = el('iePrice'), v = String(p.value || '').trim(); if (!/\d/.test(v)) { p.value = /^-/.test(v) ? '' : '-'; p.focus(); return; } p.value = /^[-−–－]/.test(v) ? v.replace(/^[-−–－]\s*/, '') : '-' + v; push('price', p.value); };
     el('ieName').addEventListener('input', function(){ push('name', this.value); sug(this.value); });
     el('ieName').addEventListener('focus', function(){ sug(this.value); });
     return box;
@@ -19023,7 +19029,7 @@ body:has(.custom-modal:not(#docHistoryModal):not(#bizModal)[style*="display: fle
   function fire(inp){ try { inp.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) {} }
   function push(k, v){
     if (!cur) return; var inp = f(cur, k); if (!inp) return;
-    if (k === 'price') { var n = String(v).replace(/[^\d]/g, ''); inp.value = n ? Number(n).toLocaleString() : ''; }
+    if (k === 'price') { var sv = String(v), n = sv.replace(/[^\d.]/g, ''); inp.value = /\d/.test(n) ? (/^\s*[-−–－]/.test(sv) ? '-' : '') + (parseFloat(n) || 0).toLocaleString('ko-KR', { maximumFractionDigits: 3 }) : ''; }
     else inp.value = v;
     if (k === 'name') { try { filterItemListDropdown(inp, true); } catch (e) {} hideInline(); refresh(['ieUnit', 'iePrice', 'ieNote']); }
     else fire(inp);
