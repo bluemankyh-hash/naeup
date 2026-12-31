@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-나의 입찰 — 나라장터 내역서·과업지시서 자동 파서 (parse_g2b_boq.py v1.5, 2026-12-31)
+나의 입찰 — 나라장터 내역서·과업지시서 자동 파서 (parse_g2b_boq.py v1.6, 2026-12-31)
+[v1.6] 피클 최종 요청 반영(재민): 내역·시방에 VG1·VG2 표기가 있는 PVC/내충격PVC는 반드시 VG1·VG2를 함께 기재(예: 내충격PVC(VG1), 내충격PVC(VG2), 내충격PVC(VG1, VG2), PVC(VG1)) — 품명·규격 및 같은 행 비고 열까지 탐지
 [v1.5] 피클 실파일 점검 버그 2건 수정(재민):
        ① 재료비목록표 등 수량 없이 단가·금액만 있는 시트에서 금액(원)을 관 길이(m)로 오인하던 버그 수정(대야역 PE L=7,242km 오류 해결):
           SHEET_SKIP에 재료비·목록표·자재목록·가격조사 추가 + 시트별 머리글(수량 vs 단가·금액) 검사로 금액 전용 시트 차단 + 수량 열 고정 추출 + 단일 행 비정상 대량(m≥20만·km≥500·개≥10만) 가드
@@ -580,8 +581,11 @@ def parse_boq_rows(rows, file_label, items, jack, notes):
             continue
         is_labor = bool(LABOR_RX.search(name_spec))
         supply = supply_file or section or ('관급' if any(isinstance(c, str) and c == '관급' for c in cells) else '사급')
+        row_txt = ' '.join(c for c in cells if isinstance(c, str))
+        vg_list = sorted({'VG' + m for m in re.findall(r'(?<![A-Z0-9])VG\s*-?\s*([12])(?![0-9])', row_txt, re.I)}) if t == 'PVC' else []
+        impact_pvc = bool(t == 'PVC' and re.search(r'내\s*충격', name_spec))
         items.append({'type': t, 'dia': dia, 'qty': qty, 'unit': unit, 'labor': is_labor, 'supply': supply, 'piece': piece,
-                      'bottom': bool(is_mh and MH_BOTTOM.search(name_spec))})
+                      'bottom': bool(is_mh and MH_BOTTOM.search(name_spec)), 'vg': vg_list, 'impact_pvc': impact_pvc})
         used_sheets.add(sheet)
     if used_sheets:
         notes.append('%s(%s)' % (os.path.basename(file_label)[:40], ','.join(sorted(used_sheets))[:30]))
@@ -641,7 +645,13 @@ def summarize_items(items, jack, has_gwan=False):
             stxt = '/'.join(sup)
         else:
             stxt = ('시공수량, ' if q else '시공 항목만, ') + ('관급자재 목록에 없음' if has_gwan else '자재 공급구분 미표기')
-        parts.append(re.sub(r'\s+', ' ', '%s%s %s(%s)' % (t, dtxt, ' '.join(q), stxt)))
+        label = t
+        if t == 'PVC':
+            vgs = sorted({v for x in lst for v in (x.get('vg') or [])})
+            has_imp = any(x.get('impact_pvc') for x in lst)
+            if vgs:
+                label = ('내충격PVC' if has_imp else 'PVC') + '(' + ', '.join(vgs) + ')'
+        parts.append(re.sub(r'\s+', ' ', '%s%s %s(%s)' % (label, dtxt, ' '.join(q), stxt)))
     jtxt = ''
     if jack:
         dias = sorted({d for j in jack for d in j['dia']})
