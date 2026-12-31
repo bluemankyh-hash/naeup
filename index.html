@@ -292,7 +292,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261231-2238';
+var APP_BUILD = '20261231-2239';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -2237,21 +2237,10 @@ try { fetchInitialData(false); } catch (e) { ov.style.display = 'none'; }
 <div id="bankMsgResult"></div>
 </div>
 
-<!-- [기능 1] 담당자 검색 및 거래명세서·서류 메일 바로 보내기 (모바일 화면 100% 맞춤 & 입금관리 배경 내 메일쓰기 내장) -->
-<div style="background:#EFF6FF; border:1.5px solid #93C5FD; border-radius:10px; padding:10px; margin-bottom:12px; width:100%; max-width:100%; box-sizing:border-box; overflow:hidden;">
-<div style="font-size:13px; font-weight:900; color:#1E3A8A; margin-bottom:6px;">📧 담당자 검색 · 거래명세서 메일 쓰기</div>
-<div style="display:flex; flex-direction:column; gap:6px; width:100%; box-sizing:border-box;">
-<div style="width:100%; box-sizing:border-box;">
-<input type="text" id="depositContactSearchInput" placeholder="🔍 거래처·담당자·지역 검색" oninput="filterDepositContactList(this.value)" style="width:100%; min-width:0; height:38px; padding:0 10px; border:1.5px solid #3B82F6; border-radius:6px; background:#fff; font-size:14px !important; box-sizing:border-box;" />
-</div>
-<select id="depositContactSelect" onchange="onSelectDepositContact(this.value)" style="width:100%; max-width:100%; min-width:0; height:38px; padding:0 8px; border:1px solid #93C5FD; border-radius:6px; background:#fff; font-size:13px !important; font-weight:700; box-sizing:border-box; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
-<option value="">-- 담당자 선택 --</option>
-</select>
-</div>
-<div id="depositContactQuickResults" style="display:none; margin-top:8px; max-height:150px; overflow-y:auto; background:#fff; border:1px solid #BFDBFE; border-radius:6px; padding:6px; width:100%; box-sizing:border-box;"></div>
-
+<!-- 담당자 검색 칸은 뺌(카드의 [명세서 메일]과 겹침). 메일 쓰기 창만 남김 -->
+<div>
 <!-- [입금관리 배경 내부에 바로 열리는 인라인 메일 쓰기 창] -->
-<div id="depositInlineMailComposeBox" style="display:none; margin-top:10px; background:#FFFFFF; border:1.5px solid #3B82F6; border-radius:8px; padding:10px; width:100%; box-sizing:border-box;">
+<div id="depositInlineMailComposeBox" style="display:none; margin:0 0 12px; background:#FFFFFF; border:1.5px solid #3B82F6; border-radius:8px; padding:10px; width:100%; box-sizing:border-box;">
 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; padding-bottom:6px; border-bottom:1px solid #DBEAFE;">
 <span style="font-size:13px; font-weight:900; color:#1E3A8A;">✏️ 거래명세서·서류 메일 보내기</span>
 <button type="button" onclick="closeDepositInlineMailBox()" style="background:#F1F5F9; color:#475569; border:1px solid #CBD5E1; border-radius:6px; padding:3px 9px; font-size:11.5px; font-weight:800; cursor:pointer;">닫기</button>
@@ -15925,7 +15914,6 @@ if (tileBadge) {
 tileBadge.innerText = '미입금 ' + unpaidList.length + '건';
 }
 
-renderDepositContactSelectOptions(document.getElementById('depositContactSearchInput') ? document.getElementById('depositContactSearchInput').value : '');
 
 var container = document.getElementById('depositUnpaidListContainer');
 if (!container) return;
@@ -16104,105 +16092,6 @@ showToast('❌ 미입금 서버 저장 오류: ' + ((err && err.message) || err)
 })
 .syncDepositDirectV2(newDep);
 }
-}
-
-function renderDepositContactSelectOptions(keyword) {
-var sel = document.getElementById('depositContactSelect');
-var quickBox = document.getElementById('depositContactQuickResults');
-if (!sel) return;
-var prevVal = sel.value;
-var fullList = typeof getUnifiedDocContactList === 'function' ? getUnifiedDocContactList() : [];
-(allBizPartners || []).forEach(function(b) {
-if (!b || !b.company) return;
-var exists = fullList.some(function(c) { return c.org === b.company && (c.email === b.compEmail || c.email === b.contactEmail); });
-if (!exists) {
-fullList.push({
-uid: 'bizonly_' + b.id,
-name: b.contact || b.ceo || '담당자',
-role: b.contactRole || (b.ceo ? '대표' : ''),
-org: b.company,
-region: b.contactRegion || '',
-phone: b.contactTel || b.tel || '',
-email: b.contactEmail || b.compEmail || ''
-});
-}
-});
-
-var kw = String(keyword || '').trim().toLowerCase();
-var matched = kw ? fullList.filter(function(c) {
-var hay = [c.name, c.org, c.region, c.role, c.phone, c.email].join(' ').toLowerCase();
-return hay.indexOf(kw) !== -1;
-}) : fullList;
-
-sel.innerHTML = '<option value="">-- 담당자 선택 (' + matched.length + '명) --</option>';
-matched.forEach(function(c) {
-var opt = document.createElement('option');
-opt.value = c.uid;
-opt.dataset.email = c.email || '';
-opt.dataset.org = c.org || '';
-opt.dataset.name = c.name || '';
-opt.dataset.role = c.role || '';
-var regStr = c.region ? '[' + c.region + '] ' : '';
-var orgShort = String(c.org || '').replace(/주식회사\s*|\(주\)|㈜/g, '').trim();
-var labelStr = regStr + (orgShort ? orgShort + ' · ' : '') + (c.name || '') + (c.role ? ' ' + c.role : '');
-if (labelStr.length > 26) labelStr = labelStr.slice(0, 25) + '…';
-opt.innerText = labelStr;
-sel.appendChild(opt);
-});
-if (prevVal) sel.value = prevVal;
-
-if (quickBox) {
-if (!kw) {
-quickBox.style.display = 'none';
-quickBox.innerHTML = '';
-} else {
-quickBox.style.display = 'block';
-if (matched.length === 0) {
-quickBox.innerHTML = '<div style="padding:8px; color:#94A3B8; font-size:12px; text-align:center;">일치하는 담당자가 없습니다.</div>';
-} else {
-quickBox.innerHTML = '';
-matched.slice(0, 10).forEach(function(c) {
-var row = document.createElement('div');
-row.style.cssText = 'display:flex; justify-content:space-between; align-items:center; padding:6px 4px; border-bottom:1px solid #F1F5F9; font-size:12px; gap:6px;';
-row.innerHTML =
-'<div style="min-width:0; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"><b>[' + (c.org || c.region || '거래처') + '] ' + (c.name || '') + ' ' + (c.role || '') + '</b></div>' +
-'<button type="button" style="background:#1D4ED8; color:#fff; border:none; border-radius:5px; padding:4px 8px; font-size:11px; font-weight:800; cursor:pointer; flex-shrink:0;">✉️ 메일 쓰기</button>';
-row.querySelector('button').onclick = function() {
-openDepositContactMailModal(c.email, c.org, c.name, c.role);
-};
-quickBox.appendChild(row);
-});
-}
-}
-}
-}
-
-function filterDepositContactList(val) {
-renderDepositContactSelectOptions(val);
-var sel = document.getElementById('depositContactSelect');
-if (val && sel && sel.options.length > 1) {
-sel.selectedIndex = 1;
-}
-}
-
-function onSelectDepositContact(uid) {
-if (!uid) return;
-openMailForSelectedDepositContact();
-}
-
-function openMailForSelectedDepositContact() {
-var sel = document.getElementById('depositContactSelect');
-if (!sel || !sel.value) {
-// 선택 안 된 상태에서도 빈 인라인 메일쓰기 창을 입금관리 내부에 열어줌
-openDepositContactMailModal('', '', '', '');
-return;
-}
-var opt = sel.selectedOptions[0];
-var email = opt ? (opt.dataset.email || '') : '';
-var org = opt ? (opt.dataset.org || '') : '';
-var name = opt ? (opt.dataset.name || '') : '';
-var role = opt ? (opt.dataset.role || '') : '';
-openDepositContactMailModal(email, org, name, role);
 }
 
 function openDepositStatementMailForCompany(companyName, fallbackEmail, memoText) {
