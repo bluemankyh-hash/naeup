@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-나의 입찰 — 나라장터 내역서·과업지시서 자동 파서 (parse_g2b_boq.py v1.3, 2026-12-31)
+나의 입찰 — 나라장터 내역서·과업지시서 자동 파서 (parse_g2b_boq.py v1.4, 2026-12-31)
+[v1.4] 관종에 '내충격수도관(HIVP)' 추가: 내충격수도관·HIVP·HI-VP·내충격 PVC 수도관을 PVC와 따로 표시(D13부터), '염화비닐관' 줄을 비닐로 오해해 건너뛰던 것 수정(클로드)
 [v1.3] 정의된 이름(인쇄영역 등)이 깨진 xlsx를 openpyxl이 못 열던 오류 수정: 못 열면 엑셀 안의 시트 글자를 직접 읽음(클로드)
 [v1.2] 자재 누락 보강: ① 기본 1회 실행 한도 40→100건 상향 ② 조달청 전용 .BID(Base64/ZIP/XML) 물량내역서 파싱 지원 추가
 [v1.1] 실전 40건 점검 반영: ① 공고 첨부를 1번 파일만 받던 것 → 같은 공고의 첨부 1~10번을 모두 받아 내역서를 찾음
@@ -10,7 +11,7 @@
 
 [하는 일]
   시공입찰 내역서(xlsx/xls/zip)와 설계용역 과업지시서(hwpx/hwp/pdf)를 읽어서
-  - 시공: 관종(GRP맨홀·GRP관·유리섬유복합추진관·흄관·PE·PVC·PFP·PC맨홀·덕타일주철관·강관), 관경, 수량(단위 그대로), 관급/사급, 추진·비굴착 구간
+  - 시공: 관종(GRP맨홀·GRP관·유리섬유복합추진관·흄관·PE·내충격수도관(HIVP)·PVC·PFP·PC맨홀·덕타일주철관·강관), 관경, 수량(단위 그대로), 관급/사급, 추진·비굴착 구간
   - 설계: 용역(과업)기간, 예정공사비, 관로 관종·관경·연장
   을 원문에 적힌 그대로만 뽑아요. 원문에 없으면 쓰지 않아요(추측·빈말 금지).
 
@@ -40,7 +41,7 @@ import zipfile
 import zlib
 from datetime import datetime
 
-VERSION = '1.3'
+VERSION = '1.4'
 HERE = os.path.dirname(os.path.abspath(__file__))
 MAX_FILE_BYTES = 80 * 1024 * 1024
 MAX_ZIP_DEPTH = 3
@@ -388,7 +389,7 @@ def rows_xml_boq(path):
 # 3. 관종 분류 규칙
 # ---------------------------------------------------------------------------
 
-SKIP_ROW = re.compile(r'철거|절단|하차|운반|준설|조사|세척|보수|CCTV|시험|깨기|기존|수밀\s*벨트|수밀\s*밸트|지수판|뚜껑|명판|사다리|키퍼|가시설|필름|비닐|천막|타포린|안전\s*철책|휀스|펜스|우수받이|전선관|분기관|분기구|보호판|표시|차수|충전|그라우팅|양생|물푸기|배수설비|천공(?!.*추진)|폐기물|처리비|철판|라벨|PE\s*백|마대', re.I)
+SKIP_ROW = re.compile(r'철거|절단|하차|운반|준설|조사|세척|보수|CCTV|시험|깨기|기존|수밀\s*벨트|수밀\s*밸트|지수판|뚜껑|명판|사다리|키퍼|가시설|필름|(?<!염화)비닐|천막|타포린|안전\s*철책|휀스|펜스|우수받이|전선관|분기관|분기구|보호판|표시|차수|충전|그라우팅|양생|물푸기|배수설비|천공(?!.*추진)|폐기물|처리비|철판|라벨|PE\s*백|마대', re.I)
 SHEET_SKIP = re.compile(r'일위|단가|산출|산근|집계|원가|노임|자재조서|^자재$|중기|경비|제비율|갑지|표지|결재|노무', re.I)
 
 TYPES = [
@@ -404,6 +405,7 @@ TYPES = [
     ('덕타일주철관', lambda s: re.search(r'덕타일|주철관|DCIP', s, re.I)),
     ('강관', lambda s: re.search(r'강관|STWW|도복장', s, re.I) and not re.search(r'백관|아연도', s)),
     ('PFP', lambda s: re.search(r'PFP', s, re.I)),
+    ('내충격수도관(HIVP)', lambda s: re.search(r'(?<![A-Z])HI\s*-?\s*VP(?![A-Z])', s, re.I) or (re.search(r'내\s*충격', s) and not re.search(r'하수|오수|우수', s) and re.search(r'수도|PVC|염화비닐|VP', s, re.I))),
     ('PVC', lambda s: re.search(r'PVC|폴리염화비닐', s, re.I)),
     ('PE', lambda s: re.search(r'(?<![A-Z])PE(?![A-Z])|폴리에틸렌|HDPE|다중벽|이중벽', s, re.I)),
 ]
@@ -424,18 +426,18 @@ def pipe_type(s):
     return None
 
 
-def diameters(s):
+def diameters(s, lo=50):
     out = []
     for m in re.finditer(r'(?:Ø|ø|φ|Φ|∅|D|DN|d|ID|OD)\s*=?\s*([\d,]{2,5})(?:\s*[~∼\-]\s*([\d,]{2,5}))?\s*(?:㎜|mm|MM)?', s):
         for g in (m.group(1), m.group(2)):
             if g:
                 v = int(g.replace(',', ''))
-                if 50 <= v <= 3600:
+                if lo <= v <= 3600:
                     out.append(v)
     if not out:
         for m in re.finditer(r'(?<![\d.])([\d,]{2,5})\s*(?:㎜|mm)', s):
             v = int(m.group(1).replace(',', ''))
-            if 50 <= v <= 3600:
+            if lo <= v <= 3600:
                 out.append(v)
     return out
 
@@ -512,7 +514,7 @@ def parse_boq_rows(rows, file_label, items, jack, notes):
             continue
         if is_mh and FITTING_RX.search(name_spec):
             continue
-        dia = diameters(name_spec)
+        dia = diameters(name_spec, 13 if 'HIVP' in t else 50)  # 내충격수도관은 D13~40도 씀
         if is_mh and dia:
             dia = [max(dia)]
         piece = None
@@ -538,7 +540,7 @@ def summarize_items(items, jack, has_gwan=False):
     by = {}
     for it in items:
         by.setdefault(it['type'], []).append(it)
-    order = ['GRP맨홀', 'GRP펌프장맨홀', 'GRP관', '유리섬유복합추진관', 'PC맨홀', '소형맨홀', '흄관', '흄관추진', 'PE', 'PVC', 'PFP', '덕타일주철관', '강관']
+    order = ['GRP맨홀', 'GRP펌프장맨홀', 'GRP관', '유리섬유복합추진관', 'PC맨홀', '소형맨홀', '흄관', '흄관추진', 'PE', '내충격수도관(HIVP)', 'PVC', 'PFP', '덕타일주철관', '강관']
     parts = []
     for t in order + [k for k in by if k not in order]:
         if t not in by:
@@ -654,7 +656,7 @@ def text_pipes(text):
             continue
         has_len = re.search(r'L\s*=\s*[\d,.]+\s*(?:㎞|km|m|M)', s)
         has_dia = diameters(s)
-        has_pipe = re.search(r'관로|관거|관망|하수관|상수관|오수관|우수관|송수관|배수관|도수관|맨홀|추진|' + '|'.join(['GRP', 'PE', 'PVC', '흄관', '주철', '강관']), s, re.I)
+        has_pipe = re.search(r'관로|관거|관망|하수관|상수관|오수관|우수관|송수관|배수관|도수관|맨홀|추진|' + '|'.join(['GRP', 'PE', 'PVC', 'HI-?VP', '내충격', '흄관', '주철', '강관']), s, re.I)
         if has_pipe and (has_len or has_dia):
             if re.search(r'과업|용역비|범위|목적|제\d+조', s) and not has_len:
                 continue
