@@ -292,7 +292,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261231-1844';
+var APP_BUILD = '20261231-2158';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -11875,6 +11875,7 @@ showToast(val ? '✅ 독립 앱 주소가 연결되었습니다!' : 'ℹ️ 연�
 }
 
 function switchPortalParserTab(mode) {
+if (mode === 'pump') { location.href = 'pump.html?from=naeup'; return; }
 var views = { manhole: 'portalManholeSubView', po: 'portalGeneralPoSubView', extract: 'portalExtractSubView', pump: 'portalPumpSubView' };
 var btns = { manhole: 'portalTabBtnManhole', po: 'portalTabBtnPo', extract: 'portalTabBtnExtract', pump: 'portalTabBtnPump' };
 if (!views[mode]) mode = 'manhole';
@@ -11884,7 +11885,6 @@ if (v) v.style.display = (k === mode) ? 'block' : 'none';
 var b = document.getElementById(btns[k]);
 if (b) b.classList.toggle('active', k === mode);
 });
-if (mode === 'pump') mountPumpApp();
 if (mode === 'extract') fillPortalExtractCompanyList();
 try { localStorage.setItem('portal_order_tab_v1', mode); } catch (e) {}
 }
@@ -14194,32 +14194,13 @@ setTimeout(updateSheetScale, 80);
 showToast('📄 협의 품목 ' + portalExtractItems.length + '건이 [문서 작성]에 반영되었습니다.' + (vatIn ? ' 부가세 포함 금액 그대로 넣었어요 (부가세 줄: V.A.T 포함).' : ''));
 }
 
-// ==================== [§7-P] 펌프장 맨홀 주문서 (별도 앱 내장) ====================
-var PUMP_APP_URL = 'https://grppumpmanhole-order.netlify.app/';
+// ==================== [§7-P] 펌프장 맨홀 주문서 (조달사업·스페이스프로와 동일한 전체 화면 전용 페이지) ====================
+var PUMP_APP_URL = 'pump.html?from=naeup';
 function mountPumpApp() {
-var host = document.getElementById('pumpAppHost');
-if (!host || host.getAttribute('data-mounted') === '1') return;
-// 펌프장 앱은 한 곳(넷리파이 공개 주소)에만 두고 그대로 보여 줌 → 펌프장 앱을 고쳐 올리면 여기도 항상 최신본 (사본 없음)
-var ifr = document.createElement('iframe');
-ifr.setAttribute('allow', 'clipboard-write; fullscreen');
-ifr.setAttribute('title', '펌프장 맨홀 주문서');
-ifr.style.cssText = 'width:100%; height:calc(100vh - 210px); min-height:620px; border:0; display:block;';
-ifr.onload = function() { try { ifr.contentWindow.openInNewFullWindow = openPumpAppInNewWindow; } catch (e) {} };
-ifr.onerror = function() { host.innerHTML = '<div style="padding:20px; color:#DC2626;">펌프장 앱을 불러오지 못했습니다.</div>'; };
-ifr.src = PUMP_APP_URL;
-host.appendChild(ifr);
-host.setAttribute('data-mounted', '1');
-// 휴대폰: 프레임 높이를 내용 길이에 맞춰 페이지 전체가 자연스럽게 스크롤되도록
-var syncH = function() {
-if (window.innerWidth > 820) { ifr.style.height = 'calc(100vh - 210px)'; return; }
-try { ifr.style.height = Math.max(600, ifr.contentDocument.documentElement.scrollHeight) + 'px'; } catch (e) {}
-};
-ifr.addEventListener('load', function() { try { if (window.ResizeObserver) new ResizeObserver(syncH).observe(ifr.contentDocument.body); } catch (e) {} syncH(); });
-window.addEventListener('resize', syncH);
-setTimeout(syncH, 300);
+location.href = PUMP_APP_URL;
 }
 function openPumpAppInNewWindow() {
-var w = window.open(PUMP_APP_URL, '_blank');
+var w = window.open('pump.html', '_blank');
 if (!w) { showToast('⚠️ 팝업이 차단되었습니다. 팝업 허용 후 다시 눌러 주세요.'); return; }
 }
 
@@ -17222,7 +17203,7 @@ function v3OpenMyApp_(key) {
     showToast('🖥 월마감·경조사를 새 탭으로 열었어요. 다 보시면 탭을 닫으면 나의 업무로 돌아와요. 「연결할 수 없음」이 나오면 바탕화면의 월마감·경조사를 먼저 켜 주세요.');
   }
 }
-v3Go = function(key){ if (key === 'app_spacepro' || key === 'app_wolmagam') { v3OpenMyApp_(key); return; } if (key === 'naraj') { try { v3CloseMenu(); } catch (e) {} location.href = 'naraj.html?from=naeup'; return; }   /* ?from=naeup → 나의 입찰 왼쪽 위에 [← 나의 업무] 버튼 */ return _v3GoNaraj.apply(this, arguments); };
+v3Go = function(key){ if (key === 'app_spacepro' || key === 'app_wolmagam') { v3OpenMyApp_(key); return; } if (key === 'naraj') { try { v3CloseMenu(); } catch (e) {} location.href = 'naraj.html?from=naeup'; return; } if (key === 'order_pump') { try { v3CloseMenu(); } catch (e) {} location.href = 'pump.html?from=naeup'; return; }   /* ?from=naeup → 왼쪽 위에 [← 나의 업무] 버튼 */ return _v3GoNaraj.apply(this, arguments); };
 setTimeout(function(){ try { v3SyncTitle(); } catch (e) {} }, 0);
 </script>
 
