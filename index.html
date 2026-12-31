@@ -292,7 +292,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261231-2208';
+var APP_BUILD = '20261231-2238';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -2306,9 +2306,10 @@ try { fetchInitialData(false); } catch (e) { ov.style.display = 'none'; }
 </div>
 <div>
 <label style="font-size:11px; font-weight:800; color:#78350F;">미입금 금액 (원)</label>
-<input type="text" id="addDepAmount" placeholder="예: 396000" style="width:100%; height:38px; border:1px solid #CBD5E1; border-radius:6px; padding:0 8px; background:#fff; font-weight:800;" />
+<input type="text" id="addDepAmount" inputmode="numeric" oninput="dqVat(window.depVat)" placeholder="예: 396000" style="width:100%; height:38px; border:1px solid #CBD5E1; border-radius:6px; padding:0 8px; background:#fff; font-weight:800;" />
 </div>
 </div>
+<div class="dq-vat"><button type="button" class="dq-b" id="dqVat_in" aria-pressed="false" onclick="dqVat('in')">부가세 포함</button><button type="button" class="dq-b" id="dqVat_ex" aria-pressed="false" onclick="dqVat('ex')">부가세 별도</button></div><div id="dqVatSum" style="text-align:right;font-size:16px;font-weight:800;margin-bottom:8px"></div>
 <div style="margin-bottom:8px;">
 <label style="font-size:11px; font-weight:800; color:#78350F;">공사명 / 품목 비고</label>
 <input type="text" id="addDepMemo" placeholder="예: 울산 현장 상부슬라브 외" style="width:100%; height:38px; border:1px solid #CBD5E1; border-radius:6px; padding:0 8px; background:#fff;" />
@@ -14256,7 +14257,6 @@ chip('', '📦 발행 대기', (d.queuedInvoices || []).length, 'queuedInvoices'
 chip('', '🚚 납품', d.delivery.length, 'delivery');
 chip('warn', '🧾 계산서 미발행', d.noInvoice.length, 'noInvoice');
 chip('alert', '💰 미입금 ' + 30 + '일↑', d.unpaidOld.length, 'unpaidOld');
-chip('', '📨 견적 대기', d.staleQuotes.length, 'staleQuotes');
 chip('', '📅 일정', d.schedules.length, 'schedules');
 chip(d.todos.some(function(t) { return t.overdue; }) ? 'warn' : '', '✅ 나의수첩', d.todos.length, 'todos');
 if (d.unpaidAll && d.unpaidAll.count) chips.push('<span class="brief-chip" onclick="switchWorkspaceApp(\'deposit\')">미입금 합계 ' + briefWon_(d.unpaidAll.sum) + '</span>');
@@ -14270,7 +14270,6 @@ html += sec('queuedInvoices', '📦 계산서 발행 대기 (PC에서 엑셀 만
 html += sec('delivery', '🚚 오늘·내일 납품', d.delivery.map(function(x) { return row('<b>' + x.when + '</b> ' + briefEsc_(x.title), briefWon_(x.amount)); }), '예정된 납품이 없어요.');
 html += sec('noInvoice', '🧾 계산서 미발행 (출고 후) · 누르면 계산서 작성', d.noInvoice.map(function(x) { return briefLink_(row(briefEsc_(x.title) + '<small>' + briefEsc_(x.date) + (x.days != null ? ' · ' + x.days + '일 경과' : '') + ' · 🧾 계산서 작성 ›</small>', briefWon_(x.amount)), "openTaxInvoiceForDoc('" + x.id + "')"); }), '출고했는데 계산서를 안 낸 건이 없어요.');
 html += sec('unpaidOld', '💰 미입금 30일 경과', d.unpaidOld.map(function(x) { return briefLink_(row(briefEsc_(x.title) + '<small>' + briefEsc_(x.supplier) + ' · ' + x.days + '일 · 입금관리 ›</small>', briefWon_(x.amount)), "switchWorkspaceApp('deposit')"); }), '오래된 미입금이 없어요.');
-html += sec('staleQuotes', '📨 견적 대기 (완료 누를 때까지)', d.staleQuotes.map(function(x) { return briefLink_(row(briefEsc_(x.title) + '<small>견적 ' + briefEsc_(x.date) + ' · ' + x.days + '일 경과 · 대장 ›</small>', briefWon_(x.amount)), "filterFlowAndOpenModal('견적')"); }), '답을 기다리는 견적이 없어요.');
 html += sec('schedules', '📅 오늘 일정', d.schedules.map(function(x) { return row(briefEsc_(x.title) + (x.location ? '<small>@' + briefEsc_(x.location) + '</small>' : ''), briefEsc_(x.category)); }), '등록된 일정이 없어요.');
 html += sec('todos', '✅ 나의수첩', d.todos.map(function(x) { return row(briefEsc_(x.title), x.overdue ? '<span style="color:#DC2626;">' + briefEsc_(String(x.date).slice(5)) + ' 밀림</span>' : '오늘'); }), '남은 나의수첩가 없어요.');
 document.getElementById('briefBody').innerHTML = html;
@@ -14895,6 +14894,9 @@ var list = (unpaid || []).filter(function(d) { return d && d.status !== '입금�
 var same = msg.depositor ? list.filter(function(d) { return bankNameMatch_(msg.depositor, d.company); }) : [];
 var ex = same.filter(function(d) { return amt(d) === A; });
 if (ex.length) return { kind: 'exact', label: '업체·금액이 딱 맞아요', picks: [ex[0]], pool: same };
+// 부가세를 뺀 금액으로 적힌 미수금: 입금액이 '금액 + 부가세 10%'와 맞으면 그 건을 먼저 추천
+var vat = same.filter(function(d) { return Math.abs(Math.round(amt(d) * 1.1) - A) <= 1; });
+if (vat.length) return { kind: 'vat', label: '부가세를 더한 금액과 맞아요', picks: [vat[0]], pool: same };
 var combo = bankFindCombo_(same, A, 0);
 if (combo) return { kind: 'combo', label: '같은 업체 ' + combo.length + '건을 합친 금액과 맞아요', picks: combo, pool: same };
 var near = same.filter(function(d) { var df = amt(d) - A; return df > 0 && df <= 2000; });
@@ -14963,7 +14965,7 @@ var m = st.msg, r = st.match;
 var head = '<div class="bm-head"><div style="min-width:0;"><div class="bm-who">' + esc(m.depositor || '입금자 이름 없음') + '</div>' +
 '<div class="bm-meta">🏦 ' + esc(m.bank || '은행') + ' · ' + esc((m.date || '날짜 없음') + (m.time ? ' ' + m.time : '')) + '</div></div><div class="bm-amt">' + won(m.amount) + '</div></div>';
 if (st.done) return '<div class="bm-card done">' + head + '<div class="bm-label ok">✅ 이미 입금완료로 처리한 문자예요</div></div>';
-var cls = (r.kind === 'exact' || r.kind === 'combo') ? 'ok' : (r.kind === 'none' ? 'none' : 'warn');
+var cls = (r.kind === 'exact' || r.kind === 'combo' || r.kind === 'vat') ? 'ok' : (r.kind === 'none' ? 'none' : 'warn');
 var pool = bankPool_(st);
 var rows = pool.map(function(d) {
 return '<label class="bm-row" onclick="event.preventDefault(); bankToggleSel_(' + i + ', \'' + String(d.id).replace(/'/g, "\\'") + '\')"><input type="checkbox"' + (st.sel[d.id] ? ' checked' : '') + ' />' +
@@ -15008,6 +15010,7 @@ else if (diff > 0) {
     (al.part ? '➖ ' + al.part.d.company + '\n남은 돈 ' + al.part.remain.toLocaleString() + '원' : '');
   st._alloc = al;
 }
+else if (selList.length === 1 && Math.abs(Math.round((Number(selList[0].amount) || 0) * 1.1) - m.amount) <= 1) q = '부가세를 더한 금액과 맞아요. 입금완료할까요?\n' + names;
 else q = '입금액이 ' + (-diff).toLocaleString() + '원 더 많아요. 그래도 입금완료할까요?\n' + names;
 showCustomConfirm(q, function() {
 document.getElementById('loadingOverlay').style.display = 'flex';
@@ -16053,6 +16056,8 @@ if (!compVal || amtVal <= 0) {
 showToast('⚠️ 거래처명과 미입금 금액을 입력해 주세요.');
 return;
 }
+if (window.depVat !== 'in' && window.depVat !== 'ex') { showToast('부가세 포함 · 별도를 골라 주세요'); return; }
+if (window.depVat === 'ex') { memoVal = [memoVal, '공급가 ' + amtVal.toLocaleString() + '원 + 부가세'].filter(Boolean).join(' · '); amtVal = Math.round(amtVal * 1.1); }
 var newDep = {
 mode: 'saveDeposit',
 action: 'saveDeposit',
@@ -16073,6 +16078,7 @@ localStorage.setItem('my_work_manual_deposits_v1', JSON.stringify(localArr));
 document.getElementById('addDepCompany').value = '';
 document.getElementById('addDepAmount').value = '';
 document.getElementById('addDepMemo').value = '';
+dqVat('');
 document.getElementById('manualDepositFormBox').style.display = 'none';
 renderDepositManagementView();
 showToast('✅ [' + compVal + '] 미입금 내역이 등록되었습니다.');
@@ -17043,14 +17049,14 @@ v3RenderToday = function(){
   var deps = window.allDeposits || [];
   var findDep = function(x){ return deps.filter(function(p){ return p && !/입금완료/.test(String(p.status || '')) && String(p.company || '') && String(x.title || '').indexOf(String(p.company)) === 0 && (Number(p.amount) || 0) === (Number(x.amount) || 0) && String(p.date || '') === String(x.date || ''); })[0]; };
   var gMo = [];
-  arr('unpaidOld').forEach(function(x){ var p = findDep(x); if (p && /입금완료/.test(String(p.status || ''))) return; var depId = p && p.id ? v3Esc(String(p.id)) : ''; gMo.push(v3Row('입금', 'red', v3Esc(x.title), v3Esc(x.supplier || '') + ' · ' + x.days + '일 지남 · ' + v3Won(x.amount), "v3Go('deposit')", depId ? [{ label: '입금완료', main: true, js: "v3PaidAt('" + depId + "')" }] : null)); });
+  (window.depDue_ ? depDue_() : []).forEach(function(g){ gMo.push(v3Row(g.label, g.state === 'near' ? 'orange' : 'red', v3Esc(g.company) + ' ' + v3Won(g.sum), (g.days || 0) + '일' + (g.report ? ' · 보고' : ''), "v3Go('deposit')", [{ label: '약속일', main: true, js: "dqPromiseKey('" + v3Esc(g.key) + "')" }])); });
   var unpaidLive = gMo.length;
   arr('noInvoice').forEach(function(x){ gMo.push(v3Row('계산서', 'orange', v3Esc(x.title) + ' 계산서 발행', v3Esc(x.date || '') + ' · ' + v3Won(x.amount), "openTaxInvoiceForDoc('" + v3Esc(x.id) + "')")); });
   arr('queuedInvoices').forEach(function(x){ gMo.push(v3Row('계산서', 'orange', v3Esc(x.title) + ' 발행 대기', v3Esc(x.supplier || '') + ' · PC에서 엑셀 만들기', "v3Go('doc_INVOICE')")); });
   var unpaidN = (d.unpaidAll && d.unpaidAll.count) || arr('unpaidOld').length;
   var set = function(id, v){ var el = document.getElementById(id); if (el) el.textContent = v; };
   set('v3sEx', exN); set('v3sSched', gSc.length); set('v3sTodo', td.length); set('v3sQuote', gQt.length); set('v3sUnpaid', unpaidLive);
-  set('v3Count', (exN ? 1 : 0) + gSc.length + gTd.length + gQt.length + gMo.length + '건');
+  set('v3Count', (exN ? 1 : 0) + gSc.length + gTd.length + gMo.length + '건');
   var on = document.getElementById('v3BriefOn'); if (on) on.checked = !!d.enabled;
   var group = function(k, title, rows, empty, more, moreKey){
     var LIMIT = 3, open = !!v3GroupOpen[k];
@@ -17063,7 +17069,6 @@ v3RenderToday = function(){
   box.innerHTML = group('ex', '추출 대기', gEx, '새로 받은 서류가 없어요.', '', '') +
     group('sched', '오늘 일정', gSc, '오늘 일정이 없어요.', '일정', 'schedule') +
     group('todo', '나의수첩', gTd, '남은 나의수첩가 없어요.', '추가 · 관리', 'todo') +
-    group('quote', '견적 대기', gQt, '답을 기다리는 견적이 없어요.', '', '') +
     group('money', '미입금 · 계산서', gMo, '오래된 미입금이 없어요.', '입금관리', 'deposit');
 };
 function v3PaidAt(depIdOrIdx){
@@ -17189,7 +17194,7 @@ V3_PAGE_TITLES = [ ['bizModal', '업체관리'], ['docHistoryModal', '대장관�
 v3RenderMenu = function(){
   var d = window.hubBriefingData || {};
   var cur = v3CurKey();
-  var unpaid = (d.unpaidOld || []).length, noInv = (d.noInvoice || []).length, todoN = v3ActiveTodos().length;
+  var unpaid = window.depDue_ ? depDue_().length : (d.unpaidOld || []).length, noInv = (d.noInvoice || []).length, todoN = v3ActiveTodos().length;
   var it = function(key, label, badge, red, cls){ return '<button type="button" class="v3-mi' + (cls ? ' ' + cls : '') + (cur === key ? ' on' : '') + '" onclick="v3Go(\'' + key + '\')"><span>' + label + '</span><em' + (red ? ' class="red"' : '') + '>' + (badge || '') + '</em></button>'; };
   var car = '<svg class="v3-car" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
   var oo = v3OrderOpen || /^order_/.test(cur), dd = v3DocOpen || /^doc_/.test(cur);
@@ -17202,7 +17207,7 @@ v3RenderMenu = function(){
   if (oo) html += it('order_manhole', '맨홀발주', '', false, 'sub') + it('order_po', '일반발주', '', false, 'sub') + it('order_extract', '파일추출', '', false, 'sub') + it('order_pump', '펌프맨홀', '', false, 'sub');
   html += '<button type="button" class="v3-mi' + (dd ? ' open' : '') + '" onclick="v3DocOpen=!v3DocOpen; v3RenderMenu();"><span>문서관리</span>' + car + '</button>';
   if (dd) html += it('doc_EST', '견적서', '', false, 'sub') + it('doc_PO', '발주서', '', false, 'sub') + it('doc_TAX', '거래명세서', '', false, 'sub') + it('doc_INVOICE', '세금계산서', noInv ? '미발행 ' + noInv : '', !!noInv, 'sub') + it('doc_INV', '거래송장', '', false, 'sub');
-  html += it('delivery', '납품현황');
+  html += it('quotes', '견적관리') + it('delivery', '납품현황');
   html += '<div class="v3-gt">돈 · 연락</div>' + it('deposit', '입금관리', unpaid ? '미입금 ' + unpaid : '', !!unpaid) + it('mail', '메일관리');
   html += '<div class="v3-gt">내 앱</div>' + it('app_wolmagam', '월마감·경조사');
   document.getElementById('v3MenuList').innerHTML = html;
@@ -18790,24 +18795,14 @@ body:has(.custom-modal:not(#docHistoryModal):not(#bizModal)[style*="display: fle
 (function(){
   var CHECK = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1F8A4C" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"></path></svg>';
   var DONE = { ex: '추출 대기 없음', sched: '오늘 일정 없음', todo: '나의수첩 없음', quote: '견적 대기 없음', money: '미입금 없음' };
-  /* 먼저 챙길 일: 오래된 미입금(30일↑), 답 없는 견적(3일↑) 중 가장 급한 2건 */
+  /* 먼저 챙길 일: 약속 지난 미수금 → 오늘·내일 약속 → 30일 지났는데 약속 없는 곳, 2건 */
   function v4First(){
     var d = window.hubBriefingData || {}, out = [];
     var arr = function(k){ return Array.isArray(d[k]) ? d[k] : []; };
     var deps = window.allDeposits || [];
     var docById = {}; (window.allDocRecords || []).forEach(function(r){ if (r && r.id) docById[String(r.id)] = r; });
-    arr('unpaidOld').forEach(function(x){
-      if ((Number(x.days) || 0) < 30) return;
-      var p = deps.filter(function(q){ return q && q.company && String(x.title || '').indexOf(String(q.company)) === 0 && (Number(q.amount) || 0) === (Number(x.amount) || 0) && String(q.date || '') === String(x.date || ''); })[0];
-      if (p && /입금완료/.test(String(p.status || ''))) return;
-      var depId = p && p.id ? v3Esc(String(p.id)) : '';
-      out.push({ w: Number(x.days) + 1000, t: v3Esc(x.title) + ' 미입금 ' + v3Won(x.amount), s: x.days + '일째 입금이 없어요', a: [depId ? { l: '입금완료', d: 1, js: "v3PaidAt('" + depId + "')" } : null, { l: '입금관리', js: "v3Go('deposit')" }] });
-    });
-    arr('staleQuotes').forEach(function(x){
-      if ((Number(x.days) || 0) < 3) return;
-      var r = docById[String(x.id)]; if (r && (r.hidden || String(r.flowStatus || '').trim() !== '견적')) return;
-      var id = v3Esc(String(x.id));
-      out.push({ w: Number(x.days), t: v3Esc(x.title) + ' 견적', s: x.days + '일째 답이 없어요 · 연락해 보세요', a: [r ? { l: '완료로 빼기', js: "completeDoc('" + id + "')" } : null, { l: '대장에서 보기', d: 1, js: "filterFlowAndOpenModal('견적')" }] });
+    (window.depDue_ ? depDue_() : []).forEach(function(g, i){
+      out.push({ w: 1000 - i, t: v3Esc(g.company) + ' ' + v3Won(g.sum), s: [g.label, (g.days || 0) + '일', g.report ? '보고' : ''].filter(Boolean).join(' · '), a: [{ l: '약속일', d: 1, js: "dqPromiseKey('" + v3Esc(g.key) + "')" }, { l: '입금관리', js: "v3Go('deposit')" }] });
     });
     out.sort(function(a, b){ return b.w - a.w; });
     out = out.slice(0, 2);
@@ -20817,5 +20812,226 @@ textarea:not(.cell-input):not(#printSheet *):not(#sheetWrapper *):not(#rcSheet *
   border-radius: var(--u-subcard-r) !important;
 }
 </style>
+<style id="mqCss">
+.dq-card{background:#fff;border:1px solid #E6E8EB;border-radius:16px;padding:14px;box-sizing:border-box;width:100%}
+.dq-card.late{border-color:#F3B4AE;background:#FFFafa}
+.dq-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.dq-name{font-size:16px;font-weight:800;color:#15171A;word-break:keep-all;min-width:0}
+.dq-sum{font-size:17px;font-weight:800;color:#15171A;white-space:nowrap}
+.dq-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.dq-tag{font-size:12.5px;font-weight:700;padding:4px 9px;border-radius:8px;background:#EEF0F3;color:#4A4F57}
+.dq-tag.red{background:#FDECEA;color:#C0362B}.dq-tag.orange{background:#FEF3E2;color:#B45309}.dq-tag.blue{background:#EAF1FD;color:#1D4ED8}.dq-tag.green{background:#E6F5EE;color:#0F7A55}
+.dq-inv{display:flex;align-items:center;gap:8px;padding:10px 0;border-top:1px solid #EEF0F3}
+.dq-inv:first-child{margin-top:10px}
+.dq-inv>span{flex:1;min-width:0;font-size:14px;color:#15171A;font-weight:700}
+.dq-inv small{display:block;font-size:12.5px;color:#5B6170;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dq-btns{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;margin-top:6px}
+.dq-b,.dq-btns .dq-b{height:44px !important;min-height:44px !important;border:none;border-radius:12px;background:#EEF0F3;color:#15171A;font-size:14px;font-weight:700;padding:0 8px;cursor:pointer;display:flex;align-items:center;justify-content:center;text-decoration:none;white-space:nowrap;box-sizing:border-box}
+.dq-b.main{background:#1D4ED8;color:#fff}
+.dq-sheet{position:fixed;inset:0;z-index:100060;background:rgba(15,23,42,.55);display:none;align-items:flex-end;justify-content:center}
+.dq-sheet>div{background:#fff;width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));box-sizing:border-box}
+.dq-sheet input[type=date]{width:100%;height:50px;box-sizing:border-box;border:1px solid #CBD5E1;border-radius:12px;padding:0 12px;font-size:17px;background:#fff;margin:12px 0}
+#quoteLogSection{position:fixed;top:var(--ql-top,56px);left:0;right:0;bottom:0;z-index:9000;background:#F4F5F7;overflow:auto;display:none;-webkit-overflow-scrolling:touch}
+#quoteLogSection .ql-in{max-width:760px;margin:0 auto;padding:12px 14px 90px;box-sizing:border-box}
+#quoteLogSection .ql-h{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}
+#qlSearch{width:100%;height:48px;box-sizing:border-box;border:1px solid #D5D9DE;border-radius:12px;padding:0 14px;font-size:16px;background:#fff}
+.ql-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0}
+.ql-tabs .on{background:#1D4ED8;color:#fff}
+#qlList{display:flex;flex-direction:column;gap:10px}
+.dq-vat{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 8px}
+.dq-vat .on{background:#1D4ED8;color:#fff}
+</style>
+<script>
+/* ===== [§42] 미수금 챙기기 (업체별 한 장 · 입금 약속일) + 보낸 견적 기록 =====
+ * 약속일: '입금진행' 탭의 다음 진행 칸에 "입금 약속 YYYY-MM-DD"로 저장 (새 칸·새 탭 없음)
+ * 다시 볼 날: '일정' 탭에 "견적 확인 · 업체 · 현장"으로 저장 → 그날 오늘 일정에 한 번만 보임 */
+(function(){
+  function $(i){ return document.getElementById(i); }
+  function esc(x){ return String(x == null ? '' : x).replace(/[&<>"']/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]; }); }
+  function key(n){ return String(n || '').replace(/\(주\)|㈜|주식회사|\(유\)|유한회사|\s+|[().·,\-]/g, '').toLowerCase(); }
+  function num(v){ return Number(String(v == null ? '' : v).replace(/[^\d.-]/g, '')) || 0; }
+  function won(v){ return num(v).toLocaleString('ko-KR') + '원'; }
+  function p2(n){ return String(n).padStart(2, '0'); }
+  function gap(a, b){ var x = Date.parse(String(a).slice(0, 10) + 'T00:00:00Z'), y = Date.parse(String(b).slice(0, 10) + 'T00:00:00Z'); return isNaN(x) || isNaN(y) ? null : Math.round((y - x) / 86400000); }
+  function md(d){ var m = String(d || '').match(/^\d{4}-(\d{2})-(\d{2})/); return m ? Number(m[1]) + '/' + Number(m[2]) : ''; }
+  function real(y, m, d){ var t = new Date(Date.UTC(y, m - 1, d)); return t.getUTCMonth() === m - 1 && t.getUTCDate() === d ? y + '-' + p2(m) + '-' + p2(d) : ''; }
+
+  /* 진행기록 → 가장 최근 약속일. '입금 약속 없음'은 지운 것. 손으로 적은 "1월 10일 이내 입금 예정"도 읽음 */
+  window.depPromise_ = function(list){
+    var a = Array.isArray(list) ? list : [];
+    for (var i = a.length - 1; i >= 0; i--) {
+      var x = a[i] || {}, s = String(x.n || '') + '\n' + String(x.t || ''), m;
+      if (/입금 약속 없음/.test(s)) return '';
+      if ((m = s.match(/입금 약속\s*(\d{4})-(\d{1,2})-(\d{1,2})/))) return real(+m[1], +m[2], +m[3]);
+      if ((m = s.match(/(\d{1,2})월\s*(\d{1,2})일[^\n]{0,10}입금\s*(?:예정|약속)/))) {
+        var base = String(x.d || '').match(/^(\d{4})-(\d{2})/); if (!base) continue;
+        return real(+base[1] + (+m[1] < +base[2] ? 1 : 0), +m[1], +m[2]);
+      }
+    }
+    return '';
+  };
+  function telOf(comp, prog){
+    var k = key(comp), re = /01[016789][-.\s]?\d{3,4}[-.\s]?\d{4}/, any = /0\d{1,2}[-.\s]\d{3,4}[-.\s]\d{4}/, m, i;
+    for (i = (prog || []).length - 1; i >= 0; i--) if ((m = String((prog[i] || {}).t || '').match(re))) return m[0];
+    var docs = (window.allDocRecords || []).filter(function(r){ return r && key(r.recvCompany) === k; }).sort(function(a, b){ return String(b.date).localeCompare(String(a.date)); });
+    for (i = 0; i < docs.length; i++) if ((m = (String(docs[i].recvTel || '') + ' ' + String(docs[i].recvContact || '')).match(re))) return m[0];
+    var c = (window.allContacts || []).filter(function(x){ return x && key(x.org) === k && (x.phone || x.mobile); })[0]; if (c) return c.phone || c.mobile;
+    var b = (window.allBizPartners || []).filter(function(x){ return x && key(x.company) === k; })[0]; if (b && (b.contactTel || b.tel)) return (String(b.contactTel || b.tel).match(any) || [b.contactTel || b.tel])[0];
+    for (i = 0; i < docs.length; i++) if ((m = String(docs[i].recvTel || '').match(any))) return m[0];
+    return '';
+  }
+  function telHref(t){ return 'tel:' + String(t || '').replace(/[^0-9+]/g, ''); }
+
+  /* 업체별로 묶기 · 챙길 순서: 약속 지남 → 오늘·내일 약속 → 30일 지났는데 약속 없음 → 나머지 */
+  window.depGroups_ = function(list){
+    var t = v3Today(), map = {}, out = [];
+    (list || getMergedUnpaidDeposits()).forEach(function(d){
+      var k = key(d.company); if (!k) return;
+      if (!map[k]) { map[k] = { key: k, company: d.company, items: [], sum: 0, days: null, prog: [] }; out.push(map[k]); }
+      var g = map[k], n = gap(d.date, t);
+      g.items.push(d); g.sum += num(d.amount);
+      if (n !== null && (g.days === null || n > g.days)) g.days = n;
+      if (Array.isArray(d.progress) && d.progress.length > g.prog.length) g.prog = d.progress;
+    });
+    out.forEach(function(g){
+      g.items.sort(function(a, b){ return String(a.date).localeCompare(String(b.date)); });
+      g.promise = depPromise_(g.prog); g.left = g.promise ? gap(t, g.promise) : null;
+      g.state = g.promise ? (g.left < 0 ? 'late' : g.left <= 1 ? 'near' : 'wait') : ((g.days || 0) >= 30 ? 'none' : '');
+      g.rank = { late: 0, near: 1, none: 2 }[g.state]; if (g.rank === undefined) g.rank = 3;
+      g.report = (g.days || 0) >= 60 && (g.state === 'late' || g.state === 'none');
+      g.label = g.state === 'late' ? '약속 ' + (-g.left) + '일 지남' : g.state === 'near' ? (g.left === 0 ? '오늘 약속' : '내일 약속') : g.state === 'wait' ? md(g.promise) + ' 약속' : g.state === 'none' ? '약속 없음' : '';
+    });
+    return out.sort(function(a, b){ return a.rank - b.rank || (a.rank === 0 || a.rank === 1 ? a.left - b.left : 0) || (b.days || 0) - (a.days || 0); });
+  };
+  window.depDue_ = function(){ return depGroups_().filter(function(g){ return g.rank < 3; }); };
+
+  var groups = [];
+  function drawDeposits(){
+    var box = $('depositUnpaidListContainer'); if (!box) return;
+    groups = depGroups_(getMergedUnpaidDeposits().filter(function(d){ return currentDepositSupplierFilter === 'ALL' || normalizeClientSuppName(d.supplierName) === currentDepositSupplierFilter; }));
+    if (!groups.length) return;
+    box.innerHTML = groups.map(function(g, i){
+      var tel = telOf(g.company, g.prog), cls = { late: 'red', near: 'orange', none: 'red', wait: 'blue' }[g.state] || '';
+      return '<div class="dq-card' + (g.state === 'late' ? ' late' : '') + '"><div class="dq-top"><div class="dq-name">' + esc(g.company) + '</div><div class="dq-sum">' + won(g.sum) + '</div></div>' +
+        '<div class="dq-tags">' + (g.label ? '<span class="dq-tag ' + cls + '">' + g.label + '</span>' : '') + (g.days !== null ? '<span class="dq-tag">' + g.days + '일</span>' : '') + (g.report ? '<span class="dq-tag red">보고</span>' : '') + '</div>' +
+        '<div>' + g.items.map(function(d, j){
+          return '<div class="dq-inv"><span>' + won(d.amount) + '<small>' + esc([md(d.date), normalizeClientSuppName(d.supplierName), d.memo].filter(Boolean).join(' · ')) + '</small></span><button type="button" class="dq-b" onclick="dqPaid(' + i + ',' + j + ')">입금완료</button></div>';
+        }).join('') + '</div><div class="dq-btns">' +
+        (tel ? '<a class="dq-b" href="' + esc(telHref(tel)) + '">전화</a>' : '') +
+        '<button type="button" class="dq-b main" onclick="dqPromise(' + i + ')">약속일</button>' +
+        '<button type="button" class="dq-b" onclick="dqProg(' + i + ')">기록' + (g.prog.length ? ' ' + g.prog.length : '') + '</button>' +
+        '<button type="button" class="dq-b" onclick="dqMail(' + i + ')">메일</button></div></div>';
+    }).join('');
+  }
+  var orig = renderDepositManagementView;
+  renderDepositManagementView = function(){ orig.apply(this, arguments); drawDeposits(); };
+  window.dqPaid = function(i, j){ var d = groups[i] && groups[i].items[j]; if (!d) return; showCustomConfirm('입금완료로 바꿀까요?\n' + d.company + ' · ' + won(d.amount), function(){ completeDepositItem(d); }, '입금완료', '#1D4ED8'); };
+  window.dqProg = function(i){ if (groups[i]) openDepositProgress(groups[i].company); };
+  window.dqMail = function(i){ var d = groups[i] && groups[i].items[0]; if (d) openDepositStatementMailForCompany(d.company, d.email, d.memo); };
+
+  /* 날짜 고르는 창 (약속일 · 다시 볼 날 함께 씀) */
+  var cb = null;
+  function ask(title, val, canClear, fn){
+    var m = $('dqSheet');
+    if (!m) {
+      m = document.createElement('div'); m.id = 'dqSheet'; m.className = 'dq-sheet';
+      m.innerHTML = '<div role="dialog" aria-modal="true"><b id="dqTitle" style="font-size:17px;word-break:keep-all"></b><input type="date" id="dqDate" aria-label="날짜"><div class="dq-btns"><button type="button" class="dq-b" id="dqX">닫기</button><button type="button" class="dq-b" id="dqClr">지우기</button><button type="button" class="dq-b main" id="dqOk">저장</button></div></div>';
+      document.body.appendChild(m);
+      var close = function(){ m.style.display = 'none'; };
+      m.onclick = function(e){ if (e.target === m) close(); };
+      $('dqX').onclick = close;
+      $('dqClr').onclick = function(){ close(); if (cb) cb(''); };
+      $('dqOk').onclick = function(){ var v = $('dqDate').value; if (!v) { showToast('날짜를 골라 주세요'); return; } if (v < v3Today()) { showToast('오늘부터 고를 수 있어요'); return; } close(); if (cb) cb(v); };
+    }
+    cb = fn; $('dqTitle').textContent = title; $('dqDate').value = val || ''; $('dqClr').style.display = canClear ? '' : 'none'; m.style.display = 'flex';
+  }
+  window.dqPromise = function(i){ if (groups[i]) dqPromiseFor(groups[i].company); };
+  window.dqPromiseKey = function(k){ var g = depGroups_().filter(function(x){ return x.key === k; })[0]; if (g) dqPromiseFor(g.company); };
+  window.dqPromiseFor = function(comp){
+    var g = depGroups_().filter(function(x){ return x.key === key(comp); })[0]; if (!g) return;
+    ask(g.company, g.promise, !!g.promise, function(v){
+      var before = g.prog.slice(), list = before.concat([{ d: v3Today(), t: '', n: v ? '입금 약속 ' + v : '입금 약속 없음' }]);
+      var put = function(l){ (window.allDeposits || []).forEach(function(d){ if (d && key(d.company) === g.key) d.progress = l.slice(); }); renderDepositManagementView(); try { v3RenderToday(); } catch (e) {} };
+      var bad = function(m){ put(before); showToast('⚠️ 저장하지 못했어요' + (m ? ': ' + m : '')); };
+      put(list);
+      google.script.run.withSuccessHandler(function(r){ if (r && r.success) showToast(v ? '✅ ' + md(v) + ' 약속' : '✅ 약속일을 지웠어요'); else bad(r && r.message); })
+        .withFailureHandler(function(e){ bad(e && e.message || e); }).handleAction({ action: 'saveDepositProgress', company: g.company, progress: list });
+    });
+  };
+
+  /* ---------- 미입금 직접추가: 부가세 확인 ---------- */
+  window.depVat = '';
+  window.dqVat = function(v){
+    depVat = v; ['in', 'ex'].forEach(function(k){ var b = $('dqVat_' + k); if (b) { b.classList.toggle('on', k === v); b.setAttribute('aria-pressed', String(k === v)); } });
+    var a = num(($('addDepAmount') || {}).value), o = $('dqVatSum'); if (o) o.textContent = v && a ? won(v === 'ex' ? Math.round(a * 1.1) : a) : '';
+  };
+
+  /* ---------- 보낸 견적 ---------- */
+  var tab = 'open', rows = [];
+  function site(s){ return String(s || '').replace(/[\s()（）·.,\-_/]/g, '').toLowerCase(); }
+  function same(a, b){
+    a = site(a); b = site(b); if (a.length < 4 || b.length < 4) return false;
+    if (a.indexOf(b) >= 0 || b.indexOf(a) >= 0) return true;
+    var A = {}, n = 0, i; for (i = 0; i < a.length - 1; i++) A[a.substr(i, 2)] = 1;
+    for (i = 0; i < b.length - 1; i++) if (A[b.substr(i, 2)]) n++;
+    return n / Math.max(1, Math.min(a.length, b.length) - 1) >= 0.6;
+  }
+  function lookTitle(q){ return '견적 확인 · ' + [q.recvCompany, String(q.project || '').replace(/\s+/g, ' ').trim()].filter(Boolean).join(' · '); }
+  function lookOf(q){ var t = lookTitle(q), n = v3Today(); return (window.allSchedules || []).filter(function(s){ return s && String(s.title || '') === t && String(s.date || '') >= n; }).sort(function(a, b){ return String(a.date).localeCompare(String(b.date)); })[0] || null; }
+  window.quoteRows_ = function(){
+    var t = v3Today(), ships = []; try { ships = collectShipments_(); } catch (e) {}
+    return (window.allDocRecords || []).filter(function(r){ return r && String(r.docType).toUpperCase() === 'EST' && !(r.hidden && String(r.flowStatus || '').trim() !== '완료'); }).map(function(r){
+      var days = gap(r.date, t), st = String(r.flowStatus || '').trim();
+      var hit = ships.filter(function(s){ return s.id !== r.id && key(s.company) === key(r.recvCompany) && key(r.recvCompany) && String(s.date) >= String(r.date) && String(s.date).slice(0, 10) <= t && same(s.site, r.project); }).sort(function(a, b){ return String(a.date).localeCompare(String(b.date)); })[0];
+      var look = lookOf(r);
+      return { r: r, days: days, look: look, ship: hit ? String(hit.date).slice(0, 10) : '', stage: st, tab: hit || /^(발주|제작|출고|수금)$/.test(st) ? 'done' : (!look && (st === '완료' || days > 90)) ? 'old' : 'open' };
+    }).sort(function(a, b){ return String(b.r.date).localeCompare(String(a.r.date)); });
+  };
+  function drawQuotes(){
+    var all = quoteRows_(), q = site(($('qlSearch') || {}).value);
+    ['open', 'done', 'old'].forEach(function(k){ var b = $('qlT_' + k); b.textContent = { open: '진행', done: '납품', old: '보관' }[k] + ' ' + all.filter(function(x){ return x.tab === k; }).length; b.classList.toggle('on', !q && tab === k); });
+    rows = all.filter(function(x){ return q ? site([x.r.recvCompany, x.r.project, x.r.recvContact].join('')).indexOf(q) >= 0 : x.tab === tab; });
+    $('qlList').innerHTML = rows.length ? rows.map(function(x, i){
+      var r = x.r, tel = telOf(r.recvCompany, []);
+      var tag = x.ship ? '<span class="dq-tag green">납품 ' + md(x.ship) + '</span>' : x.tab === 'done' ? '<span class="dq-tag green">' + esc(x.stage) + '</span>' : x.look ? '<span class="dq-tag blue">' + md(x.look.date) + ' 확인</span>' : '';
+      return '<div class="dq-card"><div class="dq-top"><div class="dq-name">' + esc(r.recvCompany || '업체 없음') + '</div><div class="dq-sum">' + won(r.totalAmount) + '</div></div><div style="margin-top:4px;font-size:14px;color:#5B6170;word-break:keep-all">' + esc(r.project || '') + '</div>' +
+        '<div class="dq-tags"><span class="dq-tag">' + esc(r.date) + '</span>' + tag + '</div><div class="dq-btns" style="margin-top:12px">' + (tel ? '<a class="dq-b" href="' + esc(telHref(tel)) + '">전화</a>' : '') +
+        (x.tab === 'done' ? '' : '<button type="button" class="dq-b main" onclick="qlLook(' + i + ')">다시 볼 날</button>') + '<button type="button" class="dq-b" onclick="qlOpen(' + i + ')">열기</button></div></div>';
+    }).join('') : '<div class="v3-empty" style="padding:28px 0;text-align:center">견적 없음</div>';
+  }
+  window.openQuoteLog = function(){
+    var s = $('quoteLogSection');
+    if (!s) {
+      s = document.createElement('section'); s.id = 'quoteLogSection';
+      s.innerHTML = '<div class="ql-in"><div class="ql-h"><input id="qlSearch" type="search" placeholder="업체 · 현장" aria-label="견적 검색"><button type="button" class="dq-b" style="padding:0 16px" onclick="closeQuoteLog()">닫기</button></div><div class="ql-tabs"><button type="button" class="dq-b" id="qlT_open"></button><button type="button" class="dq-b" id="qlT_done"></button><button type="button" class="dq-b" id="qlT_old"></button></div><div id="qlList"></div></div>';
+      document.body.appendChild(s);
+      $('qlSearch').oninput = drawQuotes;
+      ['open', 'done', 'old'].forEach(function(k){ $('qlT_' + k).onclick = function(){ tab = k; $('qlSearch').value = ''; drawQuotes(); }; });
+    }
+    var hd = document.querySelector('.header.v3'); if (hd) s.style.setProperty('--ql-top', Math.round(hd.getBoundingClientRect().bottom) + 'px');
+    s.style.display = 'block'; s.scrollTop = 0; drawQuotes(); try { v3SyncTitle(); } catch (e) {}
+    if (typeof dlvPast !== 'undefined' && dlvPast === null) loadPastShipments_(function(){ if ($('quoteLogSection').style.display !== 'none') drawQuotes(); });
+  };
+  window.closeQuoteLog = function(){ var s = $('quoteLogSection'); if (!s || s.style.display === 'none') return; s.style.display = 'none'; try { v3SyncTitle(); } catch (e) {} };
+  try { V3_PAGE_TITLES.unshift(['quoteLogSection', '견적관리']); } catch (e) {}
+  var curKey = v3CurKey; v3CurKey = function(){ var s = $('quoteLogSection'); return s && s.style.display === 'block' ? 'quotes' : curKey.apply(this, arguments); };
+  window.qlOpen = function(i){ var x = rows[i]; if (!x) return; closeQuoteLog(); openDocWriterFromSaved(x.r.id); };
+  window.qlLook = function(i){
+    var x = rows[i]; if (!x) return; var s = x.look, title = lookTitle(x.r);
+    ask(x.r.recvCompany || '견적', s ? s.date : '', !!s, function(v){
+      if (!v) { deleteCalendarSchedule(s.id, s.rowIndex, s.date, s.title, s.sheetName); closeQuoteLog(); return; }
+      var memo = '견적 ' + x.r.date + ' · ' + won(x.r.totalAmount), cat = '기타';
+      var pay = { action: s ? 'updateSchedule' : 'saveSchedule', rowIndex: s && s.rowIndex ? parseInt(s.rowIndex, 10) : null, id: s && s.id || null, sheetName: (s && s.sheetName) || '일정', origTitle: s ? s.title : '', origDate: s ? s.date : v, date: v, category: cat, title: title, location: '', memo: memo, rowData: [v, cat, title, '', memo] };
+      var ov = $('loadingOverlay'); ov.style.display = 'flex';
+      var end = function(r){ ov.style.display = 'none'; if (r && r.success && Array.isArray(r.schedules)) { allSchedules = normSchedDates_(r.schedules); try { renderCalendar(); } catch (e) {} try { v3RenderToday(); } catch (e) {} drawQuotes(); showToast('✅ ' + md(v) + ' 일정에 넣었어요'); } else showToast('❌ 저장하지 못했어요'); };
+      google.script.run.withSuccessHandler(end).withFailureHandler(function(e){ ov.style.display = 'none'; showToast('❌ ' + (e && e.message || e)); }).syncCalendarScheduleDirectV2(pay);
+    });
+  };
+  /* 다른 메뉴로 가면 견적 화면 닫기 */
+  var go = v3Go; v3Go = function(k){ if (k === 'quotes') { try { v3CloseMenu(); } catch (e) {} openQuoteLog(); return; } closeQuoteLog(); return go.apply(this, arguments); };
+  var nav = window.v4NavGo; if (nav) window.v4NavGo = function(k){ if (k !== 'mic') closeQuoteLog(); return nav.apply(this, arguments); };
+  try { if ((window.currentWorkspaceApp || 'hub') === 'hub') v3RenderToday(); else renderDepositManagementView(); } catch (e) {}
+})();
+</script>
 </body>
 </html>
