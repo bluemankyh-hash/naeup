@@ -292,7 +292,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261231-1842';
+var APP_BUILD = '20261231-18421';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -5948,8 +5948,7 @@ function hqInvPreviewRender_() {
   var pad = 12;   // 화면에서는 여백을 좁게(글자 폭 698px + 여백) → 화면 폭에 맞춰 통째로 줄임(hqInvFitPreview_)
   var lastNo = (window.__hqInvLast && window.__hqInvLast.key === hqInvKey_()) ? ((String(window.__hqInvLast.fileName).match(/-(\d+)\.pdf$/) || [])[1] || '') : '';
   var html = buildHqInvoiceHtml_().split('__INVNO__').join(lastNo || '자동').split('__SPF_SEAL__').join(st.seal || blank).split('__SPF_CHK__').join(st.chk || blank)
-    .replace('</head>', '<style>html{overflow:hidden;}body{width:722px;box-sizing:border-box;padding:' + pad + 'px ' + pad + 'px 24px;background:#fff;transform-origin:0 0;}.pg+.pg{margin-top:30px;border-top:2px dashed #CBD5E1;padding-top:20px;}</style><style>#v3DocSrc>.photo3{margin:0 14px 10px !important}</style>
-</head>');
+    .replace('</head>', '<style>html{overflow:hidden;}body{width:722px;box-sizing:border-box;padding:' + pad + 'px ' + pad + 'px 24px;background:#fff;transform-origin:0 0;}.pg+.pg{margin-top:30px;border-top:2px dashed #CBD5E1;padding-top:20px;}</style></head>');
   if (pv.__lastHtml === html) return;   // 바뀐 게 없으면 그대로 (다시 그리면 화면이 흔들림)
   pv.__lastHtml = html;
   fr.srcdoc = html;
@@ -18766,6 +18765,7 @@ body.va-open #v4Nav{display:none}
 /* 경조사·영수증은 회사 PC 프로그램으로 옮김 → 앱에서는 숨김 (저장한 PDF·시트는 그대로) */
 #gyeongjoSection{display:none !important}
 #v4Nav{overflow:visible !important;contain:none !important}
+#v3DocSrc>.photo3{margin:0 14px 10px !important}
 #v4Nav .mic{flex:none;margin-top:-14px !important;position:relative;z-index:1}
 /* 목록이 작은 상자 안에 갇혀 스크롤되지 않게: 화면 전체로 펼침 */
 #portalMhLookupResultBox,#portalPoLookupResultBox,#mailListContainer,#taxInvoiceHistoryContainer,#docCardsContainer{max-height:none !important;overflow:visible !important}
