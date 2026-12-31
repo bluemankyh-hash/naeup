@@ -292,7 +292,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261231-1406';
+var APP_BUILD = '20261231-1409';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -17200,12 +17200,25 @@ v3RenderMenu = function(){
   if (dd) html += it('doc_EST', '견적서', '', false, 'sub') + it('doc_PO', '발주서', '', false, 'sub') + it('doc_TAX', '거래명세서', '', false, 'sub') + it('doc_INVOICE', '세금계산서', noInv ? '미발행 ' + noInv : '', !!noInv, 'sub') + it('doc_INV', '거래송장', '', false, 'sub');
   html += it('delivery', '납품현황');
   html += '<div class="v3-gt">돈 · 연락</div>' + it('deposit', '입금관리', unpaid ? '미입금 ' + unpaid : '', !!unpaid) + it('mail', '메일관리');
+  html += '<div class="v3-gt">내 앱</div>' + it('app_spacepro', '스페이스프로') + it('app_wolmagam', '월마감·경조사');
   document.getElementById('v3MenuList').innerHTML = html;
   document.getElementById('v3Logout').style.display = typeof window.naeupLogout === 'function' ? '' : 'none';
 };
 /* 조달사업(영업 지역 조달청 프로젝트) 화면 열기 — 같은 로그인으로 naraj.html */
 var _v3GoNaraj = v3Go;
-v3Go = function(key){ if (key === 'naraj') { try { v3CloseMenu(); } catch (e) {} location.href = 'naraj.html?from=naeup'; return; }   /* ?from=naeup → 나의 입찰 왼쪽 위에 [← 나의 업무] 버튼 */ return _v3GoNaraj.apply(this, arguments); };
+/* 내 앱: 원본 한 곳만 열기 — 스페이스프로(같은 앱 안의 화면, 왼쪽 위 [← 나의 업무]), 월마감·경조사(사무실 PC 프로그램 → 같은 탭 하나만 다시 씀) */
+function v3OpenMyApp_(key) {
+  try { v3CloseMenu(); } catch (e) {}
+  if (key === 'app_spacepro') { location.href = 'spacepro.html?from=naeup'; return; }
+  if (key === 'app_wolmagam') {
+    var ua = navigator.userAgent || '';
+    if (/iPhone|iPad|iPod|Android/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) { showToast('🖥 월마감·경조사는 사무실 PC 프로그램이라 PC에서만 열려요.'); return; }
+    var w = window.open('http://127.0.0.1:8787/', 'naeup_wolmagam');   // 이름 붙인 탭 → 여러 번 눌러도 탭 하나만
+    if (!w) { showToast('⚠️ 팝업이 막혔어요. 주소창 오른쪽에서 팝업 허용 후 다시 눌러 주세요.'); return; }
+    showToast('🖥 월마감·경조사를 새 탭으로 열었어요. 다 보시면 탭을 닫으면 나의 업무로 돌아와요. 「연결할 수 없음」이 나오면 바탕화면의 월마감·경조사를 먼저 켜 주세요.');
+  }
+}
+v3Go = function(key){ if (key === 'app_spacepro' || key === 'app_wolmagam') { v3OpenMyApp_(key); return; } if (key === 'naraj') { try { v3CloseMenu(); } catch (e) {} location.href = 'naraj.html?from=naeup'; return; }   /* ?from=naeup → 나의 입찰 왼쪽 위에 [← 나의 업무] 버튼 */ return _v3GoNaraj.apply(this, arguments); };
 setTimeout(function(){ try { v3SyncTitle(); } catch (e) {} }, 0);
 </script>
 
