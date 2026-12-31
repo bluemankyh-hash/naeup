@@ -292,7 +292,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261231-2158';
+var APP_BUILD = '20261231-2208';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -9744,36 +9744,21 @@ showToast('❌ 주문서 분석 오류: ' + (err.message || err));
 </div>
 
 </details>
-<!-- [STEP 5] 필수항목 신호등 점검 & 무료 홈택스 일괄발행 엑셀(.xls) 다운로드 -->
+<!-- [STEP 5] 필수항목 신호등 점검 & 발행 대기 목록 (중복 발행 버튼 제거 — 위 미리보기 바로 아래 버튼 1세트만 사용) -->
 <div class="tax-step-card" style="border:2px solid #1F5FD6;">
-<div id="taxValidationBanner" style="background:#ecfdf5; border:1px solid #6ee7b7; color:#065f46; padding:10px 12px; border-radius:8px; font-size:12.5px; font-weight:800; margin-bottom:10px; line-height:1.5;">
+<div id="taxValidationBanner" style="background:#ecfdf5; border:1px solid #6ee7b7; color:#065f46; padding:10px 12px; border-radius:8px; font-size:12.5px; font-weight:800; line-height:1.5;">
 🟢 필수 항목 점검 중...
 </div>
 
-<div style="display:flex; flex-direction:column; gap:8px;">
-<button type="button" onclick="downloadHometaxBatchExcel('xls', false)" style="background:linear-gradient(135deg, #1F5FD6, #134E3B); color:#ffffff; border:none; height:50px; border-radius:10px; font-size:15.5px; font-weight:900; cursor:pointer; display:flex; justify-content:center; align-items:center; gap:8px; box-shadow:0 4px 12px rgba(31, 95, 214, 0.25);">
-<span>📥</span> <span>이 건만 바로 엑셀 만들기</span>
-</button>
-
-<div style="display:grid; grid-template-columns: 1fr; gap:8px;">
-<button type="button" onclick="addCurrentToTaxBatchQueue()" style="background:#0284c7; color:#ffffff; border:none; height:44px; border-radius:8px; font-size:13px; font-weight:800; cursor:pointer; display:flex; justify-content:center; align-items:center; gap:5px;">
-<span>➕</span> <span id="btnAddTaxQueueLabel">(휴대폰)발행 대기에 담기 (0건)</span>
-</button>
-<button type="button" onclick="saveTaxInvoiceRecordOnly()" hidden style="background:#16a34a; color:#ffffff; border:none; height:44px; border-radius:8px; font-size:13px; font-weight:800; cursor:pointer; display:flex; justify-content:center; align-items:center; gap:5px;">
-<span>🧾</span> <span>세금계산서 발행 · 드라이브 저장</span>
-</button>
-</div>
-
-<div id="taxBatchQueueBox" style="display:none; background:#f0f9ff; border:1px solid #bae6fd; border-radius:8px; padding:10px; margin-top:4px;">
+<div id="taxBatchQueueBox" style="display:none; background:#f0f9ff; border:1px solid #bae6fd; border-radius:8px; padding:10px; margin-top:8px;">
 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
 <span style="font-size:12.5px; font-weight:800; color:#0369a1;" id="taxQueueSummaryTitle">📦 발행 대기 (0건)</span>
 <div style="display:flex; gap:6px;">
 <button type="button" onclick="downloadHometaxBatchExcel('xls', true)" style="background:#0369a1; color:#ffffff; border:none; border-radius:6px; padding:4px 10px; font-size:12px; font-weight:800; cursor:pointer;">📥 대기 건 엑셀 만들기 (사업자별)</button>
-<button type="button" onclick="clearTaxBatchQueue()" hidden style="background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5; border-radius:6px; padding:4px 8px; font-size:11.5px; font-weight:bold; cursor:pointer;">비우기</button>
+<button type="button" onclick="clearTaxBatchQueue()" hidden style="display:none; background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5; border-radius:6px; padding:4px 8px; font-size:11.5px; font-weight:bold; cursor:pointer;">비우기</button>
 </div>
 </div>
 <div id="taxBatchQueueList" style="font-size:12px; color:#334155; display:flex; flex-direction:column; gap:4px;"></div>
-</div>
 </div>
 </div>
 
@@ -9979,7 +9964,7 @@ wrap.innerHTML =
 '</table>' +
 '</div>' +
 '<div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">' +
-'<button type="button" onclick="addCurrentToTaxBatchQueue()" style="background:linear-gradient(135deg, #0369A1, #0284C7); color:#ffffff; border:none; border-radius:10px; padding:13px 8px; font-size:14px; font-weight:900; cursor:pointer;">➕ (휴대폰)발행 대기에 담기</button>' +
+'<button type="button" onclick="addCurrentToTaxBatchQueue()" style="background:linear-gradient(135deg, #0369A1, #0284C7); color:#ffffff; border:none; border-radius:10px; padding:13px 8px; font-size:14px; font-weight:900; cursor:pointer;">➕ <span id="btnAddTaxQueueLabel">(휴대폰)발행 대기에 담기 (' + (typeof getQueuedTaxInvoices_ === 'function' ? getQueuedTaxInvoices_().length : 0) + '건)</span></button>' +
 '<button type="button" onclick="downloadHometaxBatchExcel(\'xls\', false)" style="background:linear-gradient(135deg, #1F5FD6, #134E3B); color:#ffffff; border:none; border-radius:10px; padding:13px 8px; font-size:14px; font-weight:900; cursor:pointer;">📥 이 건만 바로 엑셀</button>' +
 '</div>' +
 '<div style="font-size:11.5px; color:#64748B; margin-top:6px; text-align:center;">밖에서는 [대기에 담기] → 사무실 PC에서 [대기 건 엑셀 만들기] → 홈택스 일괄발급 업로드</div>' +
@@ -9990,14 +9975,20 @@ wrap.innerHTML =
 function populateTaxSavedDocDropdown() {
 var sel = document.getElementById('taxSavedDocSelect');
 if (!sel) return;
-sel.innerHTML = '<option value="">📋 문서 대장에 저장된 거래명세서/발주서에서 바로 선택 (' + (allDocRecords ? allDocRecords.length : 0) + '건)...</option>';
-var sorted = (allDocRecords || []).slice().sort(function(a, b) {
+var allList = (allDocRecords || []).slice();
+var stmtList = allList.filter(function(r) {
+var t = String(r && r.docType || '');
+return t === 'TAX' || /명세/.test(t) || String(r && r.flowStatus || '') === '출고';
+});
+var targetList = stmtList.length ? stmtList : allList;
+sel.innerHTML = '<option value="">📋 저장된 거래명세서에서 바로 선택 (' + targetList.length + '건)...</option>';
+var sorted = targetList.slice().sort(function(a, b) {
 return String(b.date || '').localeCompare(String(a.date || ''));
 });
 sorted.forEach(function(r) {
 var opt = document.createElement('option');
 opt.value = r.id;
-var typeLabel = (r.docType === 'TAX' || r.flowStatus === '출고') ? '[거래명세서]' : ((r.docType === 'EST' || r.flowStatus === '견적') ? '[견적서]' : '[발주서]');
+var typeLabel = (r.docType === 'TAX' || /명세/.test(String(r.docType || '')) || r.flowStatus === '출고') ? '[거래명세서]' : ((r.docType === 'EST' || r.flowStatus === '견적') ? '[견적서]' : '[발주서]');
 opt.innerText = typeLabel + ' ' + (r.date || '-') + ' | ' + (r.recvCompany || '거래처') + ' | ' + (r.project || '공사명') + ' (' + (r.totalAmount || '0원') + ')';
 sel.appendChild(opt);
 });
@@ -11107,13 +11098,41 @@ var supNum = Number(String(item.supplyTotal || 0).replace(/[^\d.-]/g, '')) || 0;
 var taxNum = Number(String(item.taxTotal || 0).replace(/[^\d.-]/g, '')) || 0;
 var grandNum = Number(String(item.grandTotal || 0).replace(/[^\d.-]/g, '')) || (supNum + taxNum);
 var st = item.status || '홈택스파일생성';
+var normCo = function(s) { return String(s || '').replace(/[\(\)주식회사유한회사\s]/g, '').toLowerCase(); };
+var rmk = String(item.remark || '').trim();
+if (rmk && /@/.test(rmk)) rmk = '';
+var matchedProject = rmk;
+if (!matchedProject && Array.isArray(allDocRecords)) {
+var targetCo = normCo(item.recvCompany);
+var targetDate = String(item.writeDate || '').trim();
+var cand = allDocRecords.filter(function(d) {
+if (!d || !d.project) return false;
+var t = String(d.docType || '');
+if (!(t === 'TAX' || /명세/.test(t) || String(d.flowStatus || '') === '출고')) return false;
+var dc = normCo(d.recvCompany);
+return targetCo && dc && (dc === targetCo || dc.indexOf(targetCo) >= 0 || targetCo.indexOf(dc) >= 0);
+});
+var byAmtOrDate = cand.find(function(d) {
+var dAmt = Number(String(d.totalAmount || 0).replace(/[^\d.-]/g, '')) || 0;
+return (dAmt && (Math.abs(dAmt - grandNum) <= 10 || Math.abs(dAmt - supNum) <= 10)) || (targetDate && String(d.date || '') === targetDate);
+}) || (cand.length === 1 ? cand[0] : null);
+if (byAmtOrDate && byAmtOrDate.project) matchedProject = String(byAmtOrDate.project).trim();
+}
+var escH = function(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
+var mainTitle = matchedProject
+? ('[' + escH(item.recvCompany || '거래처') + '] ' + escH(matchedProject))
+: ('[' + escH(item.recvCompany || '거래처') + '] ' + escH(item.itemSummary || '거래명세서'));
+var subItemLine = (matchedProject && item.itemSummary)
+? ('<div style="font-size:11.5px; color:#475569; margin-top:2px;">내역: ' + escH(item.itemSummary) + '</div>')
+: '';
 var driveLinkHtml = item.excelUrl
 ? '<a href="' + item.excelUrl + '" target="_blank" style="font-size:11.5px; color:#0284c7; font-weight:bold; text-decoration:underline; margin-left:6px;">📂 드라이브 저장파일 ↗</a>'
 : '<a href="https://drive.google.com/drive/folders/1nVj16cOBIomBpHZl_wcLKwKQlfu0utXC" target="_blank" style="font-size:11.5px; color:#0284c7; font-weight:bold; text-decoration:underline; margin-left:6px;">📂 대장폴더 ↗</a>';
 card.innerHTML =
 '<div style="flex:1; min-width:200px;">' +
-'<div style="font-size:11.5px; color:#64748b; font-weight:bold;">' + (item.writeDate || '-') + ' | 공급자: <b style="color:#134E3B;">' + (item.suppName || '') + '</b> (' + (item.suppBizNo || '') + ')' + driveLinkHtml + '</div>' +
-'<div style="font-size:13.5px; font-weight:800; color:#1e293b; margin-top:2px;">[' + (item.recvCompany || '거래처') + '] ' + (item.itemSummary || '') + '</div>' +
+'<div style="font-size:11.5px; color:#64748b; font-weight:bold;">' + escH(item.writeDate || '-') + ' | 공급자: <b style="color:#134E3B;">' + escH(item.suppName || '') + '</b> (' + escH(item.suppBizNo || '') + ')' + driveLinkHtml + '</div>' +
+'<div style="font-size:13.5px; font-weight:800; color:#1e293b; margin-top:2px;">' + mainTitle + '</div>' +
+subItemLine +
 '<div style="font-size:12px; color:#334155; margin-top:2px;">공급가: ' + supNum.toLocaleString() + '원 | 세액: ' + taxNum.toLocaleString() + '원 | <b>합계: ₩' + grandNum.toLocaleString() + '원</b></div>' +
 '</div>' +
 '<div style="display:flex; gap:6px; align-items:center;">' +
@@ -17185,16 +17204,15 @@ v3RenderMenu = function(){
   if (dd) html += it('doc_EST', '견적서', '', false, 'sub') + it('doc_PO', '발주서', '', false, 'sub') + it('doc_TAX', '거래명세서', '', false, 'sub') + it('doc_INVOICE', '세금계산서', noInv ? '미발행 ' + noInv : '', !!noInv, 'sub') + it('doc_INV', '거래송장', '', false, 'sub');
   html += it('delivery', '납품현황');
   html += '<div class="v3-gt">돈 · 연락</div>' + it('deposit', '입금관리', unpaid ? '미입금 ' + unpaid : '', !!unpaid) + it('mail', '메일관리');
-  html += '<div class="v3-gt">내 앱</div>' + it('app_spacepro', '스페이스프로') + it('app_wolmagam', '월마감·경조사');
+  html += '<div class="v3-gt">내 앱</div>' + it('app_wolmagam', '월마감·경조사');
   document.getElementById('v3MenuList').innerHTML = html;
   document.getElementById('v3Logout').style.display = typeof window.naeupLogout === 'function' ? '' : 'none';
 };
 /* 조달사업(영업 지역 조달청 프로젝트) 화면 열기 — 같은 로그인으로 naraj.html */
 var _v3GoNaraj = v3Go;
-/* 내 앱: 원본 한 곳만 열기 — 스페이스프로(같은 앱 안의 화면, 왼쪽 위 [← 나의 업무]), 월마감·경조사(사무실 PC 프로그램 → 같은 탭 하나만 다시 씀) */
+/* 내 앱: 월마감·경조사(사무실 PC 프로그램 → 같은 탭 하나만 다시 씀) */
 function v3OpenMyApp_(key) {
   try { v3CloseMenu(); } catch (e) {}
-  if (key === 'app_spacepro') { location.href = 'spacepro.html?from=naeup'; return; }
   if (key === 'app_wolmagam') {
     var ua = navigator.userAgent || '';
     if (/iPhone|iPad|iPod|Android/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) { showToast('🖥 월마감·경조사는 사무실 PC 프로그램이라 PC에서만 열려요.'); return; }
@@ -17203,7 +17221,7 @@ function v3OpenMyApp_(key) {
     showToast('🖥 월마감·경조사를 새 탭으로 열었어요. 다 보시면 탭을 닫으면 나의 업무로 돌아와요. 「연결할 수 없음」이 나오면 바탕화면의 월마감·경조사를 먼저 켜 주세요.');
   }
 }
-v3Go = function(key){ if (key === 'app_spacepro' || key === 'app_wolmagam') { v3OpenMyApp_(key); return; } if (key === 'naraj') { try { v3CloseMenu(); } catch (e) {} location.href = 'naraj.html?from=naeup'; return; } if (key === 'order_pump') { try { v3CloseMenu(); } catch (e) {} location.href = 'pump.html?from=naeup'; return; }   /* ?from=naeup → 왼쪽 위에 [← 나의 업무] 버튼 */ return _v3GoNaraj.apply(this, arguments); };
+v3Go = function(key){ if (key === 'app_wolmagam') { v3OpenMyApp_(key); return; } if (key === 'naraj') { try { v3CloseMenu(); } catch (e) {} location.href = 'naraj.html?from=naeup'; return; } if (key === 'order_pump') { try { v3CloseMenu(); } catch (e) {} location.href = 'pump.html?from=naeup'; return; }   /* ?from=naeup → 왼쪽 위에 [← 나의 업무] 버튼 */ return _v3GoNaraj.apply(this, arguments); };
 setTimeout(function(){ try { v3SyncTitle(); } catch (e) {} }, 0);
 </script>
 
