@@ -1,7 +1,13 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-나의 입찰 — 나라장터 내역서·과업지시서 자동 파서 (parse_g2b_boq.py v1.4, 2026-12-31)
+나의 입찰 — 나라장터 내역서·과업지시서 자동 파서 (parse_g2b_boq.py v1.5, 2026-12-31)
+[v1.5] 피클 실파일 점검 버그 2건 수정(재민):
+       ① 재료비목록표 등 수량 없이 단가·금액만 있는 시트에서 금액(원)을 관 길이(m)로 오인하던 버그 수정(대야역 PE L=7,242km 오류 해결):
+          SHEET_SKIP에 재료비·목록표·자재목록·가격조사 추가 + 시트별 머리글(수량 vs 단가·금액) 검사로 금액 전용 시트 차단 + 수량 열 고정 추출 + 단일 행 비정상 대량(m≥20만·km≥500·개≥10만) 가드
+       ② 하수용 '내충격PVC단관' 등이 상수용 '내충격수도관(HIVP)'으로 오분류되던 버그 수정(역사문화유적 오류 해결):
+          HIVP는 HIVP·HI-VP 또는 '내충격'+'수도' 동시 포함 시만 분류하고, 그 외 내충격PVC는 PVC로 분류
+       ③ 보너스 버그 수정: 'PFP 피복강관'이 '강관' 규칙에 먼저 걸려 PFP로 분류되지 않던 순서 버그 수정('PFP'를 '강관' 앞으로 이동)
 [v1.4] 관종에 '내충격수도관(HIVP)' 추가: 내충격수도관·HIVP·HI-VP·내충격 PVC 수도관을 PVC와 따로 표시(D13부터), '염화비닐관' 줄을 비닐로 오해해 건너뛰던 것 수정(클로드)
 [v1.3] 정의된 이름(인쇄영역 등)이 깨진 xlsx를 openpyxl이 못 열던 오류 수정: 못 열면 엑셀 안의 시트 글자를 직접 읽음(클로드)
 [v1.2] 자재 누락 보강: ① 기본 1회 실행 한도 40→100건 상향 ② 조달청 전용 .BID(Base64/ZIP/XML) 물량내역서 파싱 지원 추가
@@ -390,7 +396,7 @@ def rows_xml_boq(path):
 # ---------------------------------------------------------------------------
 
 SKIP_ROW = re.compile(r'철거|절단|하차|운반|준설|조사|세척|보수|CCTV|시험|깨기|기존|수밀\s*벨트|수밀\s*밸트|지수판|뚜껑|명판|사다리|키퍼|가시설|필름|(?<!염화)비닐|천막|타포린|안전\s*철책|휀스|펜스|우수받이|전선관|분기관|분기구|보호판|표시|차수|충전|그라우팅|양생|물푸기|배수설비|천공(?!.*추진)|폐기물|처리비|철판|라벨|PE\s*백|마대', re.I)
-SHEET_SKIP = re.compile(r'일위|단가|산출|산근|집계|원가|노임|자재조서|^자재$|중기|경비|제비율|갑지|표지|결재|노무', re.I)
+SHEET_SKIP = re.compile(r'일위|단가|산출|산근|집계|원가|노임|자재조서|^자재$|중기|경비|제비율|갑지|표지|결재|노무|재료비|목록표|자재\s*목록|가격\s*조사|견적\s*비교', re.I)
 
 TYPES = [
     # (관종 이름, 판단 함수)
@@ -403,10 +409,10 @@ TYPES = [
     ('GRP관', lambda s: re.search(r'GRP|유리섬유\s*복합관|유리섬유\s*강화|FRP\s*관|FRP관', s, re.I)),
     ('흄관', lambda s: re.search(r'흄관|원심력\s*철근\s*콘크리트관|원심력\s*콘크리트관', s)),
     ('덕타일주철관', lambda s: re.search(r'덕타일|주철관|DCIP', s, re.I)),
+    ('PFP', lambda s: re.search(r'PFP|폴리에틸렌\s*피복\s*강관|PE\s*피복\s*강관', s, re.I)),
     ('강관', lambda s: re.search(r'강관|STWW|도복장', s, re.I) and not re.search(r'백관|아연도', s)),
-    ('PFP', lambda s: re.search(r'PFP', s, re.I)),
-    ('내충격수도관(HIVP)', lambda s: re.search(r'(?<![A-Z])HI\s*-?\s*VP(?![A-Z])', s, re.I) or (re.search(r'내\s*충격', s) and not re.search(r'하수|오수|우수', s) and re.search(r'수도|PVC|염화비닐|VP', s, re.I))),
-    ('PVC', lambda s: re.search(r'PVC|폴리염화비닐', s, re.I)),
+    ('내충격수도관(HIVP)', lambda s: re.search(r'(?<![A-Z])HI\s*-?\s*VP(?![A-Z])', s, re.I) or (re.search(r'내\s*충격', s) and re.search(r'수도', s) and not re.search(r'하수|오수|우수', s))),
+    ('PVC', lambda s: re.search(r'PVC|폴리염화비닐|염화비닐관', s, re.I)),
     ('PE', lambda s: re.search(r'(?<![A-Z])PE(?![A-Z])|폴리에틸렌|HDPE|다중벽|이중벽', s, re.I)),
 ]
 FITTING_RX = re.compile(r'이경|티(?![가-힣])|엘보|소켓|T형|곡관|캡|편락|레듀|리듀|플랜지|커넥터|고무링|볼트|접합제|받이|밴드|새들|부속|이음관|칼라|연결구|패킹|마개|플러그|맨홀\s*인버트|인버트')
@@ -465,20 +471,60 @@ def parse_boq_rows(rows, file_label, items, jack, notes):
     supply_file = '관급' if re.search(r'관급', file_label) else ''
     section = ''
     used_sheets = set()
+    cur_sheet = None
+    sheet_skip_cost = False
+    pending_cost_hdr = False
+    qty_col = None
+    price_cols = set()
     for sheet, r in rows:
         if SHEET_SKIP.search(sheet or ''):
+            continue
+        if sheet != cur_sheet:
+            cur_sheet = sheet
+            sheet_skip_cost = False
+            pending_cost_hdr = False
+            qty_col = None
+            price_cols = set()
+            section = ''
+        if sheet_skip_cost:
             continue
         cells = ['' if c is None else (str(c).strip() if not isinstance(c, float) else c) for c in r]
         texts = [c for c in cells if isinstance(c, str) and c]
         if not texts:
             continue
         joined = ' '.join(texts)
+        # v1.5: 표 머리글(1행·2행 병합 모두 대응) 판별로 수량 없는 금액/단가 전용 시트 차단 및 수량 열 고정
+        hdr_norm = [re.sub(r'\s+', '', c) if isinstance(c, str) else '' for c in cells]
+        u_cols = [i for i, h in enumerate(hdr_norm) if h == '단위']
+        q_cols = [i for i, h in enumerate(hdr_norm) if re.fullmatch(r'(?:설계|도급|총)?수량|물량', h)]
+        p_cols = [i for i, h in enumerate(hdr_norm) if re.search(r'단가|금액|재료비|노무비|경비|합계', h)]
+        if pending_cost_hdr:
+            if q_cols:
+                pending_cost_hdr = False
+                qty_col = q_cols[0]
+                price_cols = (price_cols | set(p_cols)) - set(q_cols)
+                continue
+            elif p_cols and not any(isinstance(c, str) and UNIT_RX.match(c) for c in cells):
+                price_cols |= set(p_cols)
+                continue
+            else:
+                sheet_skip_cost = True
+                continue
+        if u_cols and (q_cols or p_cols):
+            if p_cols and not q_cols:
+                pending_cost_hdr = True
+                price_cols = set(p_cols)
+                continue
+            if q_cols:
+                qty_col = q_cols[0]
+            price_cols = set(p_cols) - set(q_cols)
+            continue
         # 구역 제목(관급자재 등) 기억
         if re.search(r'관급\s*자재|관급자재대|관급자재비', joined) and not any(num(c) for c in cells if not isinstance(c, str) or re.fullmatch(r'[\d,.]+', str(c))):
             section = '관급'
         elif re.match(r'^(▣|[ⅠⅡⅢⅣⅤ]\.|[A-Z]\.)', texts[0]) and not re.search(r'관급', joined):
             section = ''
-        # 단위 칸 찾기 → 수량은 단위 바로 앞/뒤 숫자
+        # 단위 칸 찾기 → 머리글 수량 열이 있으면 그 열만, 없으면 단가/금액 열 제외한 단위 바로 앞/뒤 숫자
         unit_idx = None
         for i, c in enumerate(cells):
             if isinstance(c, str) and UNIT_RX.match(c):
@@ -487,18 +533,27 @@ def parse_boq_rows(rows, file_label, items, jack, notes):
         if unit_idx is None:
             continue
         qty = None
-        for k in (unit_idx - 1, unit_idx + 1):
-            if 0 <= k < len(cells):
-                qv = num(cells[k])
+        if qty_col is not None:
+            if qty_col < len(cells) and qty_col != unit_idx:
+                qv = num(cells[qty_col])
                 if qv is not None and qv > 0:
                     qty = qv
-                    break
+        else:
+            for k in (unit_idx - 1, unit_idx + 1):
+                if 0 <= k < len(cells) and k not in price_cols:
+                    qv = num(cells[k])
+                    if qv is not None and qv > 0:
+                        qty = qv
+                        break
         if qty is None:
+            continue
+        unit = cells[unit_idx]
+        # v1.5: 금액(원)이 수량으로 잘못 읽히는 비정상 대량 차단 가드
+        if (unit in ('m', 'M') and qty >= 200000) or (unit in ('km', '㎞') and qty >= 500) or (unit not in LEN_UNITS and qty >= 100000):
             continue
         name_spec = ' '.join(c for c in cells[:unit_idx] if isinstance(c, str) and not re.fullmatch(r'[A-Z]?\d{4,}|일위대가|자재|표준시장단가|중기단가산출|노무|경비|[\d,.]+', c))
         if not name_spec:
             continue
-        unit = cells[unit_idx]
         if JACK_RX.search(name_spec) and not re.search(r'추진\s*(?:구|기지|작업구|구간\s*복구)', name_spec):
             dia = diameters(name_spec)
             jack.append({'text': re.sub(r'\s+', ' ', name_spec)[:80], 'dia': dia, 'qty': qty, 'unit': unit, 'type': pipe_type(name_spec)})
