@@ -293,7 +293,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20270101-1658';
+var APP_BUILD = '20270101-1701';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -4361,6 +4361,25 @@ if (!num) { showToast("⚠️ 번호가 없습니다."); return; }
 if (isMobile) window.location.href = `tel:${num}`;
 else showToast("📞 전화번호: " + num);
 }
+// 문자 앱 열기. 아이폰·아이패드·안드로이드: 휴대폰 문자 앱 / 맥북: 메시지 앱(아이폰과 연결되어 바로 보낼 수 있음, 코팅코리아 프로그램과 같은 방식)
+// 문자 앱이 없는 컴퓨터(윈도우)면 아무것도 하지 않고 false
+function smsOpen_(digits, body) {
+var ua = navigator.userAgent || '', apple = /iPhone|iPad|iPod|Macintosh/i.test(ua);
+if (!apple && !/Android/i.test(ua)) return false;
+var a = document.createElement('a');
+a.href = 'sms:' + digits + (body ? (apple ? '&' : '?') + 'body=' + encodeURIComponent(body) : '');
+a.target = '_top';
+a.rel = 'noopener';
+document.body.appendChild(a); a.click(); a.remove();
+showToast('💬 문자 앱이 열려요. 내용을 확인하고 보내기만 누르세요.');
+return true;
+}
+// '안녕하세요, 이름 직함님.' (명함에 있는 번호일 때)
+function smsHello_(digits) {
+var c = (typeof allContacts !== 'undefined' && allContacts || []).filter(function(x) { return String(x.phone || '').replace(/[^0-9]/g, '') === digits; })[0] || {};
+var nm = String(c.name || '').trim(), rl = String(c.role || '').trim();
+return nm ? '안녕하세요, ' + nm + (rl ? ' ' + rl : '') + '님.\n' : '';
+}
 function sendDirectSMS(num) {
 if (!num || num.trim() === '' || num.includes('번호없음')) {
 showToast("⚠️ 전화번호가 없습니다.");
@@ -4369,20 +4388,21 @@ return;
 const cleanNum = num.replace(/[^0-9]/g, '');
 var ua = navigator.userAgent || '';
 if (/iPhone|iPad|iPod|Android/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) { window.location.href = `sms:${cleanNum}`; return; }
-smsPcBox_(cleanNum);   // PC는 문자 앱이 없음 → 여기서 내용을 적고, 휴대폰 카메라로 그림(QR)을 찍으면 휴대폰 문자 앱이 이 번호·내용으로 열림
+if (smsOpen_(cleanNum, smsHello_(cleanNum))) return;   // 맥북
+smsPcBox_(cleanNum);   // 윈도우 PC는 문자 앱이 없음 → 여기서 내용을 적고, 휴대폰 카메라로 그림(QR)을 찍으면 휴대폰 문자 앱이 이 번호·내용으로 열림
 }
 function smsPcBox_(digits) {
 var old = document.getElementById('smsPcBox'); if (old) old.remove();
 var esc = function(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function(m) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]; }); };
 var c = (typeof allContacts !== 'undefined' && allContacts || []).filter(function(x) { return String(x.phone || '').replace(/[^0-9]/g, '') === digits; })[0] || {};
-var nm = String(c.name || '').trim(), rl = String(c.role || '').trim();
+var nm = String(c.name || '').trim();
 var fmt = digits.replace(/^(\d{3})(\d{3,4})(\d{4})$/, '$1-$2-$3');
 var wrap = document.createElement('div'); wrap.id = 'smsPcBox';
 wrap.style.cssText = 'position:fixed; inset:0; z-index:100000; background:rgba(15,23,42,.45); display:flex; align-items:center; justify-content:center; padding:16px; box-sizing:border-box;';
 wrap.innerHTML = '<div style="background:#fff; border-radius:16px; width:100%; max-width:560px; max-height:92vh; overflow:auto; padding:18px; box-sizing:border-box;">' +
 '<div style="font-weight:900; font-size:17px; color:#0F172A;">💬 문자 보내기</div>' +
 '<div style="font-size:14px; color:#475569; margin:4px 0 10px;">받는 사람: <b style="color:#0F172A;">' + esc((nm ? nm + ' ' : '') + fmt) + '</b></div>' +
-'<textarea id="smsPcMsg" placeholder="보낼 내용을 적어 주세요" style="width:100%; min-height:120px; border:1px solid #CBD5E1; border-radius:10px; padding:10px 12px; font-size:16px; line-height:1.5; box-sizing:border-box; resize:vertical;">' + esc(nm ? '안녕하세요, ' + nm + (rl ? ' ' + rl : '') + '님.\n' : '') + '</textarea>' +
+'<textarea id="smsPcMsg" placeholder="보낼 내용을 적어 주세요" style="width:100%; min-height:120px; border:1px solid #CBD5E1; border-radius:10px; padding:10px 12px; font-size:16px; line-height:1.5; box-sizing:border-box; resize:vertical;">' + esc(smsHello_(digits)) + '</textarea>' +
 '<div style="display:flex; gap:14px; align-items:center; margin-top:12px; flex-wrap:wrap;">' +
 '<div id="smsPcQr" style="width:220px; height:220px; flex:none; display:flex; align-items:center; justify-content:center; border:1px solid #E2E8F0; border-radius:10px; background:#fff; color:#94A3B8; font-size:13px;">준비 중…</div>' +
 '<div style="flex:1; min-width:180px; font-size:14px; line-height:1.6; color:#334155;"><b>📱 휴대폰 카메라로 이 그림을 찍어 주세요.</b><br>휴대폰 문자 앱이 이 번호와 내용으로 열려요. <span style="white-space:nowrap;">[보내기]만</span> 누르면 돼요.<br><span style="color:#64748B; font-size:13px;">내용을 고치면 그림도 바로 바뀌어요.</span></div></div>' +
@@ -14417,9 +14437,9 @@ function render() {
   document.getElementById('exiBuyPct').onchange = function() { target = Math.max(0, Number(this.value) || 0); try { localStorage.setItem('naeup_margin_pct', String(target)); } catch (e) {} render(); };
   document.getElementById('exiBuyOk').onclick = function() {
     var body = document.getElementById('exiBuyMsg').value, d = document.getElementById('exiBuyPhone').value.replace(/[^0-9]/g, '');
-    var mobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '');
-    if (!mobile || !d) { try { navigator.clipboard.writeText(body); } catch (e) { try { dlvFallbackCopy_(body); } catch (e2) {} } showToast('📋 문자 내용을 복사했어요.' + (d ? ' ' + d + ' 로 보내 주세요.' : '')); return; }
-    var a = document.createElement('a'); a.href = 'sms:' + d + (/iPhone|iPad|iPod/i.test(navigator.userAgent || '') ? '&' : '?') + 'body=' + encodeURIComponent(body); a.target = '_top'; document.body.appendChild(a); a.click(); a.remove();
+    if (d && smsOpen_(d, body)) return;
+    try { navigator.clipboard.writeText(body); } catch (e) { try { dlvFallbackCopy_(body); } catch (e2) {} }
+    showToast('📋 문자 내용을 복사했어요.' + (d ? ' ' + d + ' 로 보내 주세요.' : ''));
   };
   document.getElementById('exiBuyMake').onclick = function() { box.remove(); exiMakeMarkupDoc_(items, target, site, custDoc); };
   document.getElementById('exiBuyOrig').onclick = function() { exiOpenOriginal(window.__exiBuyId); };
@@ -15307,19 +15327,9 @@ document.body.appendChild(wrap);
 }
 function sendBizDocRequestSms_(digits, name, role, company, site, brand) {
 var body = bizDocRequestSmsText_(name, role, company, site, brand);
-var isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '');
-if (!isMobile) {
+if (smsOpen_(digits, body)) return;
 var done = function() { showToast('📋 문자 내용을 복사했어요. 휴대폰에서 ' + digits.replace(/(\d{3})(\d{3,4})(\d{4})/, '$1-$2-$3') + ' 로 붙여넣어 보내 주세요.'); };
 try { navigator.clipboard.writeText(body).then(done).catch(function() { dlvFallbackCopy_(body); done(); }); } catch (e) { dlvFallbackCopy_(body); done(); }
-return;
-}
-var sep = /iPhone|iPad|iPod/i.test(navigator.userAgent || '') ? '&' : '?';
-var a = document.createElement('a');
-a.href = 'sms:' + digits + sep + 'body=' + encodeURIComponent(body);
-a.target = '_top';
-a.rel = 'noopener';
-document.body.appendChild(a); a.click(); a.remove();
-showToast('📱 문자 앱이 열려요. 내용 확인 후 [보내기]만 누르세요.');
 }
 
 </script>
