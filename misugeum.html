@@ -1,7 +1,8 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="format-detection" content="telephone=no"><meta name="theme-color" content="#F4F5F7"><title>입금관리</title><link rel="apple-touch-icon" href="apple-touch-icon.png">
-<!-- 입금관리: 따로 도는 웹 화면. 로그인은 나의 업무와 같이 쓰고, '나의 업무(최종)' 시트의 입금관리·입금진행 탭에 나의 업무 서버(Code.gs)를 거쳐 저장한다.
-     쓰는 서버 기능: syncDepositDirectV2, applyBankDepositBackend, handleAction(saveDepositProgress). 거래처 자료는 이 파일에 넣지 않는다(공개 저장소). -->
+<!-- 입금관리: 혼자 도는 웹 프로그램. 로그인만 나의 업무와 같이 쓴다.
+     자료는 드라이브 안티그래비티_동기화/나의_업무/입금관리_자료.json 하나에만 저장한다. '나의 업무(최종)' 시트의 예전 입금관리 탭은 읽지도 쓰지도 않는다.
+     거래처 자료를 이 파일에 넣지 않는다(공개 저장소). -->
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body{margin:0;background:#F4F5F7;color:#15171A;font-family:Pretendard,-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;-webkit-text-size-adjust:100%;overflow-wrap:break-word}button,input,select,textarea{font-family:inherit;color:inherit}button{cursor:pointer}[hidden]{display:none !important}
 input,select,textarea{font-size:16px !important}
@@ -77,6 +78,8 @@ main{max-width:640px;margin:0 auto;padding:0 12px calc(40px + env(safe-area-inse
 #depositSection.sg #manualDepositFormBox button[onclick^=save]{background:#1D4ED8 !important;color:#fff !important}
 .sg-nums.w{grid-template-columns:1fr;gap:4px}.sg-nums.w>div{display:flex;justify-content:space-between;align-items:baseline;font-size:15px}.sg-nums.w b{font-size:16px}
 @media(max-width:350px){.sg-nums{grid-template-columns:1fr;gap:4px}.sg-nums>div{display:flex;justify-content:space-between;align-items:baseline;font-size:15px}}
+
+.sg-fold{font-weight:700;min-height:32px;display:flex;align-items:center;cursor:pointer;color:#5B6170}
 </style></head><body><div id="loadingOverlay"></div><main><div class="tr-h"><button type="button" class="hm" onclick="location.href='./'">← 나의 업무</button><b>입금관리</b><button type="button" aria-label="새로 고침" onclick="refresh_()">↻</button></div><div id="tAsk" hidden></div><div id="tState" class="sg-empty">불러오는 중</div>
 <div id="depositSection" hidden>
 <div id="bankMsgBox" class="bx"><h3>입금 문자</h3><textarea id="bankMsgInput" rows="3" aria-label="입금 문자"></textarea>
@@ -90,14 +93,47 @@ main{max-width:640px;margin:0 auto;padding:0 12px calc(40px + env(safe-area-inse
 </div></main><div id="tToast" role="status"></div>
 <script>
 var allDeposits=[],allTaxInvoices=[],allDocRecords=[],allContacts=[],allBizPartners=[];
-var DEP_CFG={auth:'https://script.google.com/macros/s/AKfycbztVP9tHDkRD_dEHRdzmbQTwazQIBs0PdwT0_YRj_O16R98jEys5WT2czqfbAmxKKzb/exec',script:'AKfycbw_eerNyTwfnnHfN37IkpnUBL0Rg4K14ggiE0w7yTFRU1EQAohHDloVh4kSvA2farPC'};
-/* ---- 로그인·서버: 나의 업무에서 로그인한 것을 같이 쓴다 ---- */
+var DEP_CFG={auth:'https://script.google.com/macros/s/AKfycbztVP9tHDkRD_dEHRdzmbQTwazQIBs0PdwT0_YRj_O16R98jEys5WT2czqfbAmxKKzb/exec'};
+/* ---- 로그인: 나의 업무에서 로그인한 것을 같이 쓴다 ---- */
 function keep_(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){}return null}
 function loginErr_(){try{sessionStorage.setItem('naeup_return','misugeum.html')}catch(e){}var e=new Error('로그인이 필요해요');e.login=true;return e}
 var tokP=null;
 function token_(fresh){var c=null;try{c=JSON.parse(keep_('naeup_at_v1')||'null')}catch(e){}if(!fresh&&c&&c.exp>Date.now()+60000)return Promise.resolve(c.t);if(tokP)return tokP;var rt=keep_('naeup_rt_v1');if(!rt)return Promise.reject(loginErr_());
   tokP=fetch(DEP_CFG.auth,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'oauthRefresh',refresh_token:rt})}).then(function(r){return r.json()}).then(function(r){tokP=null;if(!r||!r.ok){if(r&&r.error==='invalid_grant')throw loginErr_();throw new Error('로그인을 갱신하지 못했어요')}keep_('naeup_at_v1',JSON.stringify({t:r.access_token,exp:Date.now()+(Number(r.expires_in||3600)-120)*1000}));return r.access_token},function(e){tokP=null;throw new Error('인터넷 연결을 확인해 주세요')});return tokP}
-function run_(fn,p,again){return token_(again).then(function(t){return fetch('https://script.googleapis.com/v1/scripts/'+DEP_CFG.script+':run',{method:'POST',headers:{Authorization:'Bearer '+t,'Content-Type':'application/json'},body:JSON.stringify({'function':fn,parameters:[JSON.parse(JSON.stringify(p||{}))]})}).catch(function(){throw new Error('인터넷 연결을 확인해 주세요')})}).then(function(r){if(r.status===401&&!again)return run_(fn,p,true);return r.json().catch(function(){return{}}).then(function(j){if(j.error){var d=(j.error.details||[])[0]||{};throw new Error(d.errorMessage||j.error.message||'서버 오류')}if(!r.ok)throw new Error('서버 오류 '+r.status);return j.response?j.response.result:undefined})})}
+/* ---- 저장: 드라이브의 입금관리_자료.json 하나. 고칠 때마다 최신 것을 다시 읽어 그 위에 고친다 ---- */
+var DATA='1Rkf7eAHy1JZ5ef_du7QSGsaGNulyAMTf',DOC=null,batch=null,line_=Promise.resolve();
+function net_(u,o,again){return token_(again).then(function(t){var h=Object.assign({Authorization:'Bearer '+t},o.headers||{});return fetch(u,Object.assign({cache:'no-store'},o,{headers:h})).catch(function(){throw new Error('인터넷 연결을 확인해 주세요')})}).then(function(r){if(r.status===401&&!again)return net_(u,o,true);if(!r.ok)throw new Error(r.status===404?'자료 파일을 찾지 못했어요':'저장소를 열지 못했어요 ('+r.status+')');return r.json()})}
+function read_(){return net_('https://www.googleapis.com/drive/v3/files/'+DATA+'?alt=media',{}).then(function(d){if(!d||!Array.isArray(d.rows))throw new Error('자료 파일이 올바르지 않아요');d.prog=d.prog||{};return d})}
+function write_(d){var w=d.w=Date.now().toString(36)+Math.random().toString(36).slice(2);d.rev=(d.rev||0)+1;d.at=new Date().toISOString();d.sum=sum_(d);
+  return net_('https://www.googleapis.com/upload/drive/v3/files/'+DATA+'?uploadType=media&fields=id',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)}).catch(function(e){return read_().then(function(x){if(x.w!==w)throw e},function(){throw e})}).then(function(){use_(d)})}
+function pk_(n){return String(n||'').replace(/\(주\)|㈜|（주）|주식회사|\(유\)|유한회사|\s+|[().·,\-]/g,'').toLowerCase()}
+function use_(d){DOC=d;loadedAt=Date.now();allDeposits=d.rows.map(function(r,i){return Object.assign({},r,{rowIndex:i+1,progress:(d.prog[pk_(r.company)]||[]).slice()})});return{success:true,deposits:allDeposits,linkedDocs:[]}}
+/* 나의 업무 첫 화면이 읽는 요약 */
+function sum_(d){var n=0,s=0,g={};d.rows.forEach(function(r){if(r.status!=='미입금')return;n++;s+=num(r.amount);var w=depState_?depState_(Object.assign({progress:d.prog[pk_(r.company)]||[]},r)).when:'';if(!w)return;var k=pk_(r.company)+w;g[k]=g[k]||{company:r.company,when:w,sum:0,date:r.date};g[k].sum+=num(r.amount)});return{count:n,sum:s,due:Object.keys(g).map(function(k){return g[k]})}}
+var depState_=null;
+function pure_(m){return String(m||'').split(' · ').filter(function(x){return!/^(입금문자|부분입금|남은 |전액입금)/.test(x)}).join(' · ')}
+function mut_(d,fn,p){var a=d.rows,t=v3Today(),find=function(q){return a.filter(function(x){return x.id===q.id})[0]};
+  var add=function(q,st,pd,memo){a.push({id:q.id,date:String(q.date||t).slice(0,10),supplierName:normalizeClientSuppName(q.supplierName),company:String(q.company||'').trim(),amount:num(q.amount),status:st,paidDate:pd||'',memo:memo||'',bizNo:q.bizNo||'',email:q.email||''})};
+  var done=function(q,pd,note){var x=find(q);if(x){if(x.status==='입금완료')return;x.status='입금완료';x.paidDate=pd;if(note&&x.memo.indexOf(note)<0)x.memo=[x.memo,note].filter(Boolean).join(' · ')}else add(q,'입금완료',pd,[q.memo,note].filter(Boolean).join(' · '))};
+  if(fn==='handleAction'&&p.action==='saveDepositProgress'){d.prog[pk_(p.company)]=(p.progress||[]).filter(function(x){return x&&(x.t||x.n)}).map(function(x){return{d:String(x.d||'').slice(0,10),t:String(x.t||'').slice(0,500),n:String(x.n||'').slice(0,300)}});return}
+  if(fn==='applyBankDepositBackend'){var pd=p.paidDate||t,it=p.items||[];if(!it.length)throw new Error('고른 미수금이 없어요');
+    if(p.partialReceived>0&&it.length===1){var x=find(it[0]),rc=num(p.partialReceived);if(!x||x.status!=='미입금')throw new Error('미수금을 찾지 못했어요');var o=num(x.amount),lf=o-rc;if(lf<=0)return done(x,pd,p.note);var base=x.memo;x.amount=lf;x.memo=[base,'부분입금 '+rc.toLocaleString()+'원('+pd.slice(5)+') · 남은 '+lf.toLocaleString()+'원'].filter(Boolean).join(' · ');var n=1;while(a.some(function(y){return y.id===x.id+'_P'+n}))n++;add(Object.assign({},x,{id:x.id+'_P'+n,amount:rc}),'입금완료',pd,[pure_(base),p.note,'부분입금(원금 '+o.toLocaleString()+'원)'].filter(Boolean).join(' · '));return}
+    it.forEach(function(q){done(q,pd,p.note)});return}
+  var m=p.mode||p.action;
+  if(m==='saveDeposit'){if(!find(p))add(p,'미입금','',p.memo)}
+  else if(m==='completeDeposit')done(p,p.paidDate||t,p.bankNote);
+  else if(m==='deleteDeposit')d.rows=a.filter(function(x){return x.id!==p.id});
+  else if(m==='status'){var y=find(p);if(!y)throw new Error('계산서를 찾지 못했어요');y.status=p.status}
+  else if(m==='undo'){var z=find(p);if(!z||z.status!=='입금완료')throw new Error('이미 바뀌었어요');var b=String(z.id).replace(/_P\d+$/,''),h=b!==z.id&&a.filter(function(x){return x.id===b&&x.status==='미입금'})[0];if(h){h.amount=num(h.amount)+num(z.amount);h.memo=pure_(h.memo);d.rows=a.filter(function(x){return x!==z})}else{z.status='미입금';z.paidDate='';z.memo=pure_(z.memo)}}
+  else if(m==='clear'){d.prev={rows:d.rows,prog:d.prog,upto:d.upto};d.rows=[];d.prog={};d.upto={}}
+  else if(m==='restore'){if(!d.prev)throw new Error('되돌릴 자료가 없어요');d.rows=d.prev.rows;d.prog=d.prev.prog;d.upto=d.prev.upto;delete d.prev}
+  else if(m!=='getDeposits')throw new Error('모르는 작업')}
+function run_(fn,p){p=JSON.parse(JSON.stringify(p||{}));if(batch)return new Promise(function(ok){mut_(batch,fn,p);ok(use_(batch))});
+  var job=line_.then(function(){return read_().then(function(d){if((p.mode||'')==='getDeposits')return use_(d);mut_(d,fn,p);return write_(d).then(function(){return use_(DOC)})})});line_=job.catch(function(){});return job}
+/* 엑셀 반영: 한꺼번에 고쳐 한 번만 저장한다. 중간에 실패하면 아무것도 저장되지 않는다 */
+function begin_(){return read_().then(function(d){var r=d.rev;batch=d;batch._r=r;use_(d)})}
+function commit_(upto){var d=batch;batch=null;return read_().then(function(x){if((x.rev||0)!==(d._r||0))throw new Error('다른 기기에서 바뀌었어요. 엑셀을 다시 올려 주세요');delete d._r;if(upto){d.upto=d.upto||{};Object.keys(upto).forEach(function(k){if(!d.upto[k]||d.upto[k]<upto[k])d.upto[k]=upto[k]})}return write_(d)})}
+function abort_(){batch=null;return load_().catch(function(){})}
 window.google={script:{get run(){var ok,bad,x=new Proxy({},{get:function(_,k){if(k==='withSuccessHandler')return function(f){ok=f;return x};if(k==='withFailureHandler')return function(f){bad=f;return x};return function(p){run_(k,p).then(function(r){if(ok)ok(r)},function(e){if(bad)bad(e)})}}});return x}}};
 /* ---- 공용 ---- */
 function p2(n){return String(n).padStart(2,'0')}
@@ -231,7 +267,7 @@ var amtOnly = list.filter(function(d) { return amt(d) === A; });
 if (same.length === 1 && A < amt(same[0])) return { kind: 'name', label: '업체 맞음 · 부분입금', picks: [same[0]], pool: same };
 if (same.length) return { kind: 'name', label: '업체는 맞는데 금액이 달라요 (부분입금일 수 있어요)' + (amtOnly.length ? ' · 금액이 같은 다른 업체도 아래에 있어요' : ''), picks: [], pool: same.concat(amtOnly) };
 if (amtOnly.length) return { kind: 'amount', label: '금액만 맞아요 (입금자 이름이 거래처와 달라요)', picks: amtOnly.length === 1 ? amtOnly : [], pool: amtOnly };
-return { kind: 'none', label: '맞는 미수금을 못 찾았어요', picks: [], pool: [] };
+return { kind: 'none', label: '맞는 계산서 없음', picks: [], pool: [] };
 }
 
 var bankMsgState = [];
@@ -483,7 +519,7 @@ return String(b.date || '').localeCompare(String(a.date || ''));
 });
 allDeposits = list;
 return list.filter(function(item) {
-return item && String(item.status || '미입금').trim() !== '입금완료';
+return item && String(item.status || '미입금').trim() === '미입금';
 });
 }
 
@@ -520,7 +556,7 @@ return item && String(item.status || '미입금').trim() !== '입금완료';
     }
     r.when = r.when || ''; r.why = r.why || ''; return r;
   }
-  function all(){ getMergedUnpaidDeposits(); return (allDeposits || []).filter(function(d){ return d && num(d.amount) > 0 && (who === 'ALL' || supp(d) === who); }); }
+  function all(){ getMergedUnpaidDeposits(); return (allDeposits || []).filter(function(d){ return d && d.status !== '제외' && num(d.amount) > 0 && (who === 'ALL' || supp(d) === who); }); }
   function paid(d){ return String(d.status || '').trim() === '입금완료'; }
 
   function card(d, t){
@@ -539,7 +575,8 @@ return item && String(item.status || '미입금').trim() !== '입금완료';
       g[k].sort(function(a, b){ return k === 'none' ? String(a.date).localeCompare(String(b.date)) : state(a).when.localeCompare(state(b).when); });
       return '<div class="sg-h' + (k === 'late' ? ' red' : '') + '"><span>' + nm[k] + ' ' + g[k].length + '</span><span>' + won(g[k].reduce(function(s, d){ return s + num(d.amount); }, 0)) + '</span></div>' + g[k].map(function(d){ return card(d, t); }).join('');
     }).join('');
-    return h || '<div class="sg-empty">받을 돈 없음</div>';
+    var ex = (allDeposits || []).filter(function(d){ return d.status === '제외' && (who === 'ALL' || supp(d) === who); });
+    return (h || '<div class="sg-empty">받을 돈 없음</div>') + (ex.length ? '<details class="sg-card"><summary class="sg-fold">뺀 계산서 ' + ex.length + '</summary>' + ex.map(function(d){ return '<div class="sg-line"><div style="min-width:0"><b>' + esc(d.company) + '</b><small>' + md(d.date) + ' 발행</small></div><div class="a">' + won(d.amount) + '<button type="button" class="sg-b" style="margin-top:6px" data-id="' + esc(d.id) + '" onclick="sgOut(this.dataset.id,1)">다시 넣기</button></div></div>'; }).join('') + '</details>' : '') + '<button type="button" class="sg-b" style="margin-top:24px;background:none;color:#5B6170" onclick="sgAll(\'clear\',this)">처음부터 다시</button>';
   }
   function invoices(list){
     var m = {}, out = [];
@@ -572,6 +609,7 @@ return item && String(item.status || '미입금').trim() !== '입금완료';
   }
   function draw(){
     var root = $('sgRoot'); if (!root) return;
+    if (!(allDeposits || []).length) { $('sgTop').innerHTML = '<div class="sg-sum" style="text-align:center;padding:28px 16px"><div style="font-size:20px;font-weight:800">홈택스 · 은행 엑셀</div><div class="sg-sub" style="white-space:normal;margin:6px 0 16px">매출 세금계산서 목록과 입출금 내역</div><button type="button" class="sg-b main" onclick="sgHt(1)">엑셀 올리기</button>' + (DOC && DOC.prev ? '<div class="sg-row"><button type="button" class="sg-b" onclick="sgAll(\'restore\')">지운 자료 되살리기</button></div>' : '') + '</div>'; root.innerHTML = ''; return; }
     var t = v3Today(), list = all(), due = list.filter(function(d){ return !paid(d); }), sum = 0, ln = 0, ls = 0;
     due.forEach(function(d){ var w = state(d).when; sum += num(d.amount); if (w && w < t) { ln++; ls += num(d.amount); } });
     $('sgTop').innerHTML = '<div class="sg-sum"><div class="r"><span>받을 돈 ' + due.length + '건</span><select aria-label="사업자" onchange="sgWho(this.value)">' + [['ALL', '전체'], ['(주)영화', '(주)영화'], ['(주)성원산업', '(주)성원산업'], ['예연산업', '예연산업']].map(function(x){ return '<option value="' + x[0] + '"' + (x[0] === who ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></div><div class="sg-big">' + won(sum) + '</div>' + (ln ? '<div class="sg-late">늦음 ' + ln + '건 · ' + won(ls) + '</div>' : '') +
@@ -612,9 +650,13 @@ return item && String(item.status || '미입금').trim() !== '입금완료';
       '<div class="sg-q">언제 들어오나요?</div><input type="date" id="sgWhen" aria-label="입금 예정일" value="' + esc(s.when) + '">' +
       '<div class="sg-q">왜 안 들어왔나요?</div><div class="sg-why">' + WHY.map(function(w){ return '<button type="button" class="sg-b' + (w === why ? ' on' : '') + '" aria-pressed="' + (w === why) + '" data-w="' + w + '" onclick="sgWhy(this)">' + w + '</button>'; }).join('') + '</div><input type="text" id="sgMemo" placeholder="메모" aria-label="메모" maxlength="300" value="' + esc(s.memo) + '">' +
       '<div class="sg-row"><button type="button" class="sg-b main" onclick="sgSave()">저장</button></div>' +
-      '<div class="sg-row">' + (tel ? '<a class="sg-b" href="tel:' + esc(tel.replace(/[^0-9+]/g, '')) + '">전화</a>' : '') + '<button type="button" class="sg-b" onclick="sgAct(\'mail\')">메일</button><button type="button" class="sg-b" onclick="sgAct(\'log\')">기록</button><button type="button" class="sg-b" onclick="sgAct(\'done\')">입금완료</button></div><div id="sgDone" hidden><div class="sg-q">언제 들어왔나요?</div><input type="date" id="sgPaidOn" aria-label="입금일" max="' + v3Today() + '" value="' + v3Today() + '"><div class="sg-row"><button type="button" class="sg-b main" onclick="sgDone()">입금완료 저장</button></div></div>');
+      '<div class="sg-row">' + (tel ? '<a class="sg-b" href="tel:' + esc(tel.replace(/[^0-9+]/g, '')) + '">전화</a>' : '') + '<button type="button" class="sg-b" onclick="sgAct(\'mail\')">메일</button><button type="button" class="sg-b" onclick="sgAct(\'log\')">기록</button><button type="button" class="sg-b" onclick="sgAct(\'done\')">입금완료</button></div><div class="sg-row"><button type="button" class="sg-b" style="background:none;color:#5B6170" data-id="' + esc(d.id) + '" onclick="sgOut(this.dataset.id,0)">목록에서 빼기</button></div><div id="sgDone" hidden><div class="sg-q">언제 들어왔나요?</div><input type="date" id="sgPaidOn" aria-label="입금일" max="' + v3Today() + '" value="' + v3Today() + '"><div class="sg-row"><button type="button" class="sg-b main" onclick="sgDone()">입금완료 저장</button></div></div>');
   };
   window.sgDone = function(){ var d = cur, on = $('sgPaidOn').value; if (!d) return; if (!on || on > v3Today()) { showToast('오늘까지의 날짜를 골라 주세요'); return; } payDone_(d, on).then(function(ok){ if (ok) sgClose(); }); };
+  /* 추심에 맡긴 것처럼 관리하지 않을 계산서는 지우지 않고 빼 둔다(엑셀을 다시 올려도 안 돌아옴) */
+  window.sgOut = function(id, back){ if (busy) return; busy = true; wait_(true); call({ mode: 'status', action: 'status', id: id, status: back ? '미입금' : '제외' }).then(function(){ busy = false; if (!back) sgClose(); showToast(back ? '다시 넣었어요' : '목록에서 뺐어요'); }, function(e){ showToast('저장하지 못했어요 ' + e.message); }).then(function(){ busy = false; wait_(false); renderDepositManagementView(); }); };
+  window.sgAll = function(m, b){ if (b && b.textContent !== '정말 모두 비우기') { b.textContent = '정말 모두 비우기'; return; } if (busy) return; busy = true; wait_(true); call({ mode: m, action: m }).then(function(){ scrollTo(0, 0); }, function(e){ showToast(e.message); }).then(function(){ busy = false; wait_(false); renderDepositManagementView(); }); };
+  depState_ = state;
   /* 연락 기록 */
   window.sgLog = function(comp){
     var k = key(comp), l = []; (allDeposits || []).forEach(function(d){ if (d && key(d.company) === k && (d.progress || []).length > l.length) l = d.progress; }); cur = (allDeposits || []).filter(function(d){ return d && key(d.company) === k; })[0];
@@ -624,12 +666,11 @@ return item && String(item.status || '미입금').trim() !== '입금완료';
   function logPut(list){ var c = cur.company; wait_(true); return run_('handleAction', { action: 'saveDepositProgress', company: c, progress: list }).then(function(r){ if (!r || !r.success) throw new Error((r && r.message) || ''); var k = key(c); allDeposits.forEach(function(x){ if (x && key(x.company) === k) x.progress = list.slice(); }); renderDepositManagementView(); sgLog(c); showToast('저장했어요'); }).catch(function(e){ showToast('저장하지 못했어요 ' + (e && e.message || '')); }).then(function(){ wait_(false); }); }
   window.sgLogAdd = function(){ var t = $('lgT').value.trim(), n = $('lgN').value.trim(); if (!t && !n) { $('lgT').focus(); return; } logPut((cur.progress || []).concat([{ d: $('lgD').value || v3Today(), t: t, n: n }]).sort(function(a, b){ return String(a.d).localeCompare(String(b.d)); })); };
   window.sgLogDel = function(b){ if (b.textContent !== '정말 지우기') { b.textContent = '정말 지우기'; return; } var l = cur.progress.slice(); l.splice(+b.dataset.i, 1); logPut(l); };
-  /* 잘못 처리한 입금 되돌리기: 같은 번호로 미입금 줄을 먼저 만들고 완료 줄을 지운다(중간에 끊겨도 기록이 없어지지 않음) */
+  /* 잘못 처리한 입금 되돌리기: 부분입금이면 남은 돈에 다시 합친다 */
   window.sgUndo = function(b){
     if (b.textContent !== '정말 취소') { b.textContent = '정말 취소'; return; }
     var d = allDeposits.filter(function(x){ return x && String(x.id) === b.dataset.id && paid(x); })[0]; if (!d || busy) return; busy = true; wait_(true);
-    call({ mode: 'saveDeposit', action: 'saveDeposit', id: d.id, date: d.date, supplierName: d.supplierName, company: d.company, amount: d.amount, memo: site(d), bizNo: d.bizNo, email: d.email })
-      .then(function(r){ if (r.deposits.filter(function(x){ return x.id === d.id; }).length < 2) throw new Error('다시 눌러 주세요'); return call({ mode: 'deleteDeposit', action: 'deleteDeposit', id: d.id }); })
+    call({ mode: 'undo', action: 'undo', id: d.id })
       .then(function(){ showToast('입금을 취소했어요'); }, function(e){ showToast('취소하지 못했어요 ' + (e && e.message || '')); return load_(); }).then(function(){ busy = false; wait_(false); renderDepositManagementView(); });
   };
 
@@ -686,10 +727,11 @@ return item && String(item.status || '미입금').trim() !== '입금완료';
     R.extra = apps.filter(function(a){ var s = span[a.supp]; return !used[a.id] && s && a.date >= s[0] && a.date <= s[1]; });
     return R;
   };
-  window.sgHt = function(){
-    ht = null;
-    sheet(head('엑셀 올리기') + '<input type="file" id="sgFile" accept=".xls,.xlsx" multiple style="display:none"><div class="sg-row" style="margin-top:16px"><button type="button" class="sg-b main" onclick="document.getElementById(\'sgFile\').click()">엑셀 고르기</button></div><div id="sgHt"></div>');
+  window.sgHt = function(now){
+    ht = null; var u = (DOC && DOC.upto) || {};
+    sheet(head('엑셀 올리기', Object.keys(u).sort().map(function(k){ return esc(k) + ' 은행 ' + md(u[k]) + '까지'; }).join('<br>')) + '<input type="file" id="sgFile" accept=".xls,.xlsx" multiple style="display:none"><div class="sg-row" style="margin-top:16px"><button type="button" class="sg-b main" onclick="document.getElementById(\'sgFile\').click()">엑셀 고르기</button></div><div id="sgHt"></div>');
     $('sgFile').onchange = function(){ var f = [].slice.call(this.files); this.value = ''; if (f.length) readFiles(f); };
+    if (now) $('sgFile').click();
   };
   function readFiles(files){
     $('sgHt').innerHTML = '<div class="sg-empty">읽는 중</div>';
@@ -745,7 +787,7 @@ return item && String(item.status || '미입금').trim() !== '입금완료';
     rows.filter(paid).forEach(function(d){ if (d.sgHit) { delete d.sgHit; return; } var x = D.filter(function(x){ return !x.used && x.supp === supp(d) && x.amt === num(d.amount) && sameName(x.who, d.company) && Math.abs(gap(x.date, d.paidDate)) <= 3; })[0]; if (x) { x.used = 1; x.old = 1; } });
     B.done = D.filter(function(x){ return x.old; }).length;
     H.add.forEach(function(h){ B.items.push({ h: h, supp: h.supp, company: h.company, date: h.date, amt: h.sum }); });
-    rows.filter(function(d){ return !paid(d); }).forEach(function(d){ B.items.push({ d: d, supp: supp(d), company: d.company, date: String(d.date).slice(0, 10), amt: num(d.amount) }); });
+    rows.filter(function(d){ return !paid(d) && d.status !== '제외'; }).forEach(function(d){ B.items.push({ d: d, supp: supp(d), company: d.company, date: String(d.date).slice(0, 10), amt: num(d.amount) }); });
     B.items.sort(function(a, b){ return a.date.localeCompare(b.date); }); B.items.forEach(function(t){ t.got = []; });
     var free = function(t, x){ return !x.used && x.supp === t.supp && sameName(x.who, t.company); }, give = function(t, x, n){ t.got.push({ x: x, n: n }); x.used = 1; }, openI = function(t){ return !t.got.length; }, early = function(t){ var s = B.span[t.supp]; return !s || t.date < s[0]; };
     B.items.forEach(function(t){ var a = D.filter(function(x){ return free(t, x) && x.amt === t.amt && gap(t.date, x.date) >= -31; }), x = a.filter(function(x){ return x.date >= t.date; })[0] || a[a.length - 1]; if (x) give(t, x, x.amt); });
@@ -771,21 +813,23 @@ return item && String(item.status || '미입금').trim() !== '입금완료';
     var S = function(a){ return a.reduce(function(s, t){ return s + t.amt - (a === inn ? 0 : t.r.n); }, 0); }, w = work().length, h = '';
     var line = function(t, sub, col){ return '<div class="sg-line"><div style="min-width:0"><b>' + esc(t.company) + '</b><small>' + md(t.date) + ' 발행 · ' + esc(t.supp) + '</small></div><div class="a">' + won(t.amt - (col ? t.r.n : 0)) + (sub ? '<small>' + sub + '</small>' : '') + '</div></div>'; };
     if (ht.bad.length) h += '<div class="sg-late" style="margin-top:12px">못 읽음: ' + esc(ht.bad.map(function(b){ return b.n; }).join(', ')) + '</div>';
-    h += '<div class="sg-nums w" style="margin-top:16px"><div>들어옴 ' + inn.length + '건<b>' + won(S(inn)) + '</b></div><div class="left">안 들어옴 ' + no.length + '건<b>' + won(S(no)) + '</b></div>' + (wait.length ? '<div>확인할 것 ' + wait.length + '건<b>' + won(S(wait)) + '</b></div>' : '') + (un.length ? '<div>은행 기간 밖 ' + un.length + '건<b>' + won(S(un)) + '</b></div>' : '') + '</div>';
+    h += '<div class="sg-nums w" style="margin-top:16px"><div>들어옴 ' + inn.length + '건<b>' + won(S(inn)) + '</b></div><div class="left">안 들어옴 ' + no.length + '건<b>' + won(S(no)) + '</b></div>' + (wait.length ? '<div>확인할 것 ' + wait.length + '건<b>' + won(S(wait)) + '</b></div>' : '') + (un.length ? '<div>은행 자료 없음 ' + un.length + '건<b>' + won(S(un)) + '</b></div>' : '') + '</div>';
     if (B.ask.some(function(q){ return !q.al[0].t.did; })) h += '<div class="sg-q">확인할 것</div>' + B.ask.map(function(q, i){ if (q.al[0].t.did) return '';
       var ts = []; q.al.forEach(function(a){ if (ts.indexOf(a.t) < 0) ts.push(a.t); }); var tot = ts.reduce(function(s, t){ return s + t.amt; }, 0), rc = q.xs.reduce(function(s, x){ return s + x.amt; }, 0);
       return '<div style="padding:12px 0;border-top:1px solid #EEF0F3"><div class="sg-top"><b>' + esc(ts[0].company) + '</b><span style="font-size:14px;color:#C0362B">' + q.why + '</span></div>' +
         ts.map(function(t){ return '<div class="sg-line" style="border:none;padding:6px 0 0"><div>' + md(t.date) + ' 계산서</div><div class="a">' + won(t.amt) + '</div></div>'; }).join('') + q.xs.map(function(x){ return '<div class="sg-line" style="border:none;padding:6px 0 0;color:#1D4ED8"><div style="min-width:0">' + md(x.date) + ' 입금 · ' + esc(x.who) + '</div><div class="a">' + won(x.amt) + '</div></div>'; }).join('') +
         '<div class="sg-line" style="border:none;padding:6px 0 0"><div>' + (rc > tot ? '더 들어옴' : '남은 돈') + '</div><div class="a">' + won(Math.abs(tot - rc)) + '</div></div>' +
         '<div class="sg-row"><button type="button" class="sg-b' + (q.yes ? ' on' : '') + '" aria-pressed="' + (q.yes === true) + '" onclick="sgAsk(' + i + ',true)">맞음</button><button type="button" class="sg-b' + (q.yes === false ? ' on' : '') + '" aria-pressed="' + (q.yes === false) + '" onclick="sgAsk(' + i + ',false)">아님</button></div></div>'; }).join('');
-    h += '<div class="sg-row" style="margin-top:16px"><button type="button" class="sg-b main" id="sgPut"' + (w ? '' : ' disabled') + ' onclick="sgApply()">' + w + '건 반영</button></div>';
+    var fresh = un.filter(function(t){ return t.h && !t.did; }).length; if (fresh) h += '<div class="sg-q">은행 자료가 없는 계산서 ' + fresh + '건</div><div class="sg-row" style="margin-top:0"><button type="button" class="sg-b' + (ht.old ? '' : ' on') + '" aria-pressed="' + !ht.old + '" onclick="ht_(0)">안 넣기</button><button type="button" class="sg-b' + (ht.old ? ' on' : '') + '" aria-pressed="' + !!ht.old + '" onclick="ht_(1)">안 받은 돈으로 넣기</button></div>';
+    h += '<div class="sg-row" style="margin-top:16px"><button type="button" class="sg-b main" id="sgPut"' + (w ? '' : ' disabled') + ' onclick="sgApply()">' + w + '건 저장</button></div>';
     var fold = function(t, a, f, o){ return a.length ? '<details' + (o ? ' open' : '') + '><summary>' + t + ' ' + a.length + '</summary>' + a.map(f).join('') + '</details>' : ''; };
-    h += fold('안 들어옴', no, function(t){ return line(t, t.r.n ? won(t.r.n) + ' 받음' : gap(t.date, v3Today()) + '일째', 1); }, true) + fold('들어옴', inn, function(t){ return line(t, md(t.r.a[t.r.a.length - 1].x.date) + ' 입금'); }) + fold('은행 기간 밖', un, function(t){ return line(t, ''); }) +
+    h += fold('안 들어옴', no, function(t){ return line(t, t.r.n ? won(t.r.n) + ' 받음' : gap(t.date, v3Today()) + '일째', 1); }, true) + fold('들어옴', inn, function(t){ return line(t, md(t.r.a[t.r.a.length - 1].x.date) + ' 입금'); }) + fold('은행 자료 없음', un, function(t){ return line(t, ''); }) +
       fold('계산서 없는 입금', B.other, function(x){ return '<div class="sg-line"><div style="min-width:0"><b>' + esc(x.who) + '</b><small>' + md(x.date) + ' · ' + esc(x.supp) + '</small></div><div class="a">' + won(x.amt) + '</div></div>'; }) + drawOdd();
     $('sgHt').innerHTML = h;
   }
   window.sgAsk = function(i, v){ var q = ht.bank.ask[i]; q.yes = q.yes === v ? null : v; var y = scrollY; drawBank(); scrollTo(0, y); };
-  function work(){ return ht.bank.items.filter(function(t){ if (t.did || (t.ask && t.ask.yes === null)) return false; var n = recv(t).n; return t.h ? (n > 0 || !dark(t)) : n > 0; }); }
+  function work(){ return ht.bank.items.filter(function(t){ if (t.did || (t.ask && t.ask.yes === null)) return false; var n = recv(t).n; return t.h ? (n > 0 || !dark(t) || !!ht.old) : n > 0; }); }
+  window.ht_ = function(v){ ht.old = !!v; var y = scrollY; drawBank(); scrollTo(0, y); };
   function bankCall(p){ return new Promise(function(ok, bad){ google.script.run.withSuccessHandler(function(r){ if (r && r.success) { if (Array.isArray(r.deposits)) allDeposits = r.deposits; ok(r); } else bad(new Error((r && r.message) || '저장하지 못했어요')); }).withFailureHandler(bad).applyBankDepositBackend(p); }); }
   function applyOne(t){
     var r = recv(t), last = r.a.map(function(g){ return g.x.date; }).sort().pop() || '', note = r.a.map(function(g){ return g.x.note; }).filter(function(x, i, a){ return a.indexOf(x) === i; }).join(' · '), full = r.n >= t.amt;
@@ -796,9 +840,10 @@ return item && String(item.status || '미입금').trim() !== '입금완료';
   }
   window.sgApply = function(){
     var a = work(), n = 0; if (!a.length || busy) return; busy = true; var b = $('sgPut'); b.disabled = true;
-    a.reduce(function(q, t){ return q.then(function(){ b.textContent = (n + 1) + ' / ' + a.length; return applyOne(t); }).then(function(){ n++; t.did = 1; }); }, Promise.resolve())
-      .then(function(){ showToast('' + n + '건 반영했어요'); }, function(e){ showToast('' + n + '건 반영하고 멈췄어요: ' + (e && e.message || e)); })
-      .then(function(){ busy = false; renderDepositManagementView(); drawBank(); });
+    wait_(true); var up = {}, sp = ht.bank.span; Object.keys(sp).forEach(function(k){ up[k] = sp[k][1]; });
+    begin_().then(function(){ return a.reduce(function(q, t){ return q.then(function(){ return applyOne(t); }).then(function(){ n++; }); }, Promise.resolve()); }).then(function(){ return commit_(up); })
+      .then(function(){ a.forEach(function(t){ t.did = 1; }); showToast(n + '건 저장했어요'); if (!work().length && !ht.bank.ask.some(function(q){ return !q.al[0].t.did; })) { busy = false; sgClose(); } }, function(e){ showToast('저장하지 못했어요 ' + (e && e.message || e)); return abort_(); })
+      .then(function(){ busy = false; wait_(false); renderDepositManagementView(); if (inn) drawBank(); });
   };
   function drawHt(){
     if (ht.bank) return drawBank();
@@ -806,12 +851,12 @@ return item && String(item.status || '미입금').trim() !== '입금완료';
     if (ht.bad.length) h += '<div class="sg-late" style="margin-top:12px">못 읽음: ' + esc(ht.bad.map(function(b){ return b.n; }).join(', ')) + '</div>';
     h += '<div class="sg-nums" style="margin-top:16px"><div>맞음<b>' + ht.ok + '건</b></div><div>빠짐<b>' + ht.add.length + '건</b></div><div>다름<b>' + (ht.diff.length + ht.extra.length + ht.minus.length) + '건</b></div></div>';
     if (ht.add.length) h += '<div class="sg-q">빠진 계산서</div>' + ht.add.map(function(x, i){ return '<div class="sg-line"><label style="display:flex;gap:10px;align-items:center;min-width:0;min-height:44px"><input type="checkbox" style="width:22px;height:22px;flex:0 0 auto"' + (x.on ? ' checked' : '') + ' onchange="sgPick(' + i + ',this.checked)"><span style="min-width:0"><b>' + esc(x.company) + '</b><small>' + md(x.date) + ' 발행 · ' + esc(x.supp) + '</small></span></label><div class="a">' + won(x.sum) + '<div class="sg-pay"><button type="button" class="sg-b' + (x.paid ? '' : ' on') + '" onclick="sgPay(' + i + ',0)">안 받음</button><button type="button" class="sg-b' + (x.paid ? ' on' : '') + '" onclick="sgPay(' + i + ',1)">' + (x.paid ? md(x.paid) + ' 받음' : '받음') + '</button></div>' + (x.pick ? '<input type="date" aria-label="받은 날" max="' + v3Today() + '" onchange="sgPaid(' + i + ',this.value)">' : '') + '</div></div>'; }).join('') +
-      '<div class="sg-row"><button type="button" class="sg-b main" id="sgPut"' + (n ? '' : ' disabled') + ' onclick="sgPutAll()">' + n + '건 넣기</button></div>';
+      '<div class="sg-row"><button type="button" class="sg-b main" id="sgPut"' + (n ? '' : ' disabled') + ' onclick="sgPutAll()">' + n + '건 저장</button></div>';
     h += drawOdd(); $('sgHt').innerHTML = h;
   }
   function drawOdd(){
     var h = '';
-    if (ht.diff.length) h += '<div class="sg-q">금액이 다름</div>' + ht.diff.map(function(x, i){ return '<div class="sg-line"><div style="min-width:0"><b>' + esc(x.h.company) + '</b><small>' + md(x.h.date) + ' 발행</small></div><div class="a">홈택스 ' + won(x.h.sum) + '<small>앱 ' + won(x.a.total) + '</small>' + (fixable(x.a) ? '<button type="button" class="sg-b" style="margin-top:6px" onclick="sgFix(' + i + ')">홈택스로 고치기</button>' : '') + '</div></div>'; }).join('');
+    if (ht.diff.length) h += '<div class="sg-q">금액이 다름</div>' + ht.diff.map(function(x, i){ return '<div class="sg-line"><div style="min-width:0"><b>' + esc(x.h.company) + '</b><small>' + md(x.h.date) + ' 발행</small></div><div class="a">홈택스 ' + won(x.h.sum) + '<small>여기 ' + won(x.a.total) + '</small>' + (fixable(x.a) ? '<button type="button" class="sg-b" style="margin-top:6px" onclick="sgFix(' + i + ')">홈택스로 고치기</button>' : '') + '</div></div>'; }).join('');
     if (ht.extra.length) h += '<div class="sg-q">홈택스에 없음</div>' + ht.extra.map(function(a, i){ return '<div class="sg-line"><div style="min-width:0"><b>' + esc(a.company) + '</b><small>' + md(a.date) + ' · ' + esc(a.supp) + '</small></div><div class="a">' + won(a.total) + (fixable(a) ? '<button type="button" class="sg-b" style="margin-top:6px" onclick="sgDel(' + i + ')">지우기</button>' : '<small>' + (a.left ? '안 들어옴' : '입금완료') + '</small>') + '</div></div>'; }).join('');
     if (ht.minus.length) h += '<div class="sg-q">줄어든 계산서</div>' + ht.minus.map(function(x){ return '<div class="sg-line"><div><b>' + esc(x.company) + '</b><small>' + md(x.date) + '</small></div><div class="a">' + won(x.sum) + '</div></div>'; }).join('');
     return h;
@@ -830,9 +875,9 @@ return item && String(item.status || '미입금').trim() !== '입금완료';
   window.sgPutAll = function(){
     var a = ht.add.filter(function(h){ return h.on; }), done = 0; if (!a.length || busy) return; busy = true;
     var b = $('sgPut'); b.disabled = true;
-    a.reduce(function(q, h){ return q.then(function(){ b.textContent = (done + 1) + ' / ' + a.length; return put(h); }).then(function(){ done++; h.did = 1; }); }, Promise.resolve())
-      .then(function(){ showToast('' + done + '건 넣었어요'); }, function(e){ showToast('' + done + '건 넣고 멈췄어요: ' + (e && e.message || e)); })
-      .then(function(){ busy = false; ht.ok += done; ht.add = ht.add.filter(function(h){ return !h.did; }); renderDepositManagementView(); drawHt(); });
+    wait_(true); begin_().then(function(){ return a.reduce(function(q, h){ return q.then(function(){ return put(h); }).then(function(){ done++; }); }, Promise.resolve()); }).then(function(){ return commit_(); })
+      .then(function(){ a.forEach(function(h){ h.did = 1; }); showToast(done + '건 저장했어요'); ht.ok += done; ht.add = ht.add.filter(function(h){ return !h.did; }); if (!ht.add.length) { busy = false; sgClose(); } }, function(e){ showToast('저장하지 못했어요 ' + (e && e.message || e)); return abort_(); })
+      .then(function(){ busy = false; wait_(false); renderDepositManagementView(); if (inn) drawHt(); });
   };
   window.sgFix = function(i){
     var x = ht.diff[i]; ask_('홈택스 금액으로 고칠까요?\n' + x.h.company + '\n' + won(x.a.total) + ' → ' + won(x.h.sum), function(){
@@ -854,7 +899,7 @@ return item && String(item.status || '미입금').trim() !== '입금완료';
   var clr = clearBankMessages; clearBankMessages = function(){ clr(); $('bankMsgBox').classList.remove('sg-show'); };
 })();
 
-people_();refresh_();
+people_();refresh_().then(function(){var t=null;try{t=sessionStorage.getItem('dep_sms');sessionStorage.removeItem('dep_sms')}catch(e){}if(t&&loadedAt){$('bankMsgInput').value=t;checkBankMessages();$('bankMsgBox').classList.add('sg-show')}});
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&loadedAt&&Date.now()-loadedAt>60000&&sgIdle_()&&!goBusy&&!$('bankMsgBox').classList.contains('sg-show')&&$('manualDepositFormBox').style.display!=='block')load_().then(show_,function(){})});
 </script>
 </body></html>

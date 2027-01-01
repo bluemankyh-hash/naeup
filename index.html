@@ -292,7 +292,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20270101-1421';
+var APP_BUILD = '20270101-1445';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -16938,7 +16938,7 @@ v3RenderToday = function(){
   var deps = window.allDeposits || [];
   var findDep = function(x){ return deps.filter(function(p){ return p && !/입금완료/.test(String(p.status || '')) && String(p.company || '') && String(x.title || '').indexOf(String(p.company)) === 0 && (Number(p.amount) || 0) === (Number(x.amount) || 0) && String(p.date || '') === String(x.date || ''); })[0]; };
   var gMo = [];
-  (window.depDue_ ? depDue_() : []).forEach(function(g){ gMo.push(v3Row(g.label, g.state === 'near' ? 'orange' : 'red', v3Esc(g.company) + ' ' + v3Won(g.sum), (g.days || 0) + '일' + (g.report ? ' · 보고' : ''), "v3Go('deposit')", [{ label: '약속일', main: true, js: "dqPromiseKey('" + v3Esc(g.key) + "')" }])); });
+  (window.depDue_ ? depDue_() : []).forEach(function(g){ gMo.push(v3Row(g.label, g.state === 'near' ? 'orange' : 'red', v3Esc(g.company) + ' ' + v3Won(g.sum), (g.days || 0) + '일' + (g.report ? ' · 보고' : ''), "v3Go('deposit')")); });
   var unpaidLive = gMo.length;
   arr('noInvoice').forEach(function(x){ gMo.push(v3Row('계산서', 'orange', v3Esc(x.title) + ' 계산서 발행', v3Esc(x.date || '') + ' · ' + v3Won(x.amount), "openTaxInvoiceForDoc('" + v3Esc(x.id) + "')")); });
   arr('queuedInvoices').forEach(function(x){ gMo.push(v3Row('계산서', 'orange', v3Esc(x.title) + ' 발행 대기', v3Esc(x.supplier || '') + ' · PC에서 엑셀 만들기', "v3Go('doc_INVOICE')")); });
@@ -17097,7 +17097,7 @@ v3RenderMenu = function(){
   html += '<button type="button" class="v3-mi' + (dd ? ' open' : '') + '" onclick="v3DocOpen=!v3DocOpen; v3RenderMenu();"><span>문서관리</span>' + car + '</button>';
   if (dd) html += it('doc_EST', '견적서', '', false, 'sub') + it('doc_PO', '발주서', '', false, 'sub') + it('doc_TAX', '거래명세서', '', false, 'sub') + it('doc_INVOICE', '세금계산서', noInv ? '미발행 ' + noInv : '', !!noInv, 'sub') + it('doc_INV', '거래송장', '', false, 'sub');
   html += it('quotes', '견적관리') + it('delivery', '납품현황');
-  html += '<div class="v3-gt">돈 · 연락</div>' + it('deposit', '입금관리', unpaid ? '미입금 ' + unpaid : '', !!unpaid) + it('mail', '메일관리');
+  html += '<div class="v3-gt">돈 · 연락</div>' + it('deposit', '입금관리', window.depN_ ? '미입금 ' + depN_ : '', !!window.depN_) + it('mail', '메일관리');
   html += '<div class="v3-gt">내 앱</div>' + it('app_coating', '코팅코리아') + it('app_wolmagam', '월마감·경조사');
   document.getElementById('v3MenuList').innerHTML = html;
   document.getElementById('v3Logout').style.display = typeof window.naeupLogout === 'function' ? '' : 'none';
@@ -18690,7 +18690,7 @@ body:has(.custom-modal:not(#docHistoryModal):not(#bizModal)[style*="display: fle
     var deps = window.allDeposits || [];
     var docById = {}; (window.allDocRecords || []).forEach(function(r){ if (r && r.id) docById[String(r.id)] = r; });
     (window.depDue_ ? depDue_() : []).forEach(function(g, i){
-      out.push({ w: 1000 - i, t: v3Esc(g.company) + ' ' + v3Won(g.sum), s: [g.label, (g.days || 0) + '일', g.report ? '보고' : ''].filter(Boolean).join(' · '), a: [{ l: '약속일', d: 1, js: "dqPromiseKey('" + v3Esc(g.key) + "')" }, { l: '입금관리', js: "v3Go('deposit')" }] });
+      out.push({ w: 1000 - i, t: v3Esc(g.company) + ' ' + v3Won(g.sum), s: [g.label, (g.days || 0) + '일', g.report ? '보고' : ''].filter(Boolean).join(' · '), a: [{ l: '입금관리', js: "v3Go('deposit')" }] });
     });
     out.sort(function(a, b){ return b.w - a.w; });
     out = out.slice(0, 2);
@@ -18755,7 +18755,7 @@ body:has(.custom-modal:not(#docHistoryModal):not(#bizModal)[style*="display: fle
     [].forEach.call(nav.querySelectorAll('button[data-k]'), function(b){ b.classList.toggle('on', b.getAttribute('data-k') === cur); });
     var d = window.hubBriefingData || {};
     var setB = function(k, n){ var e = nav.querySelector('button[data-k="' + k + '"] em'); if (e) e.textContent = n ? (n > 99 ? '99+' : n) : ''; };
-    setB('extract', d.extractQueue && d.extractQueue.count); setB('deposit', d.unpaidAll && d.unpaidAll.count);
+    setB('extract', d.extractQueue && d.extractQueue.count); setB('deposit', window.depN_);
   }
   window.v4Nav = v4Nav;
   if (typeof v3SyncTitle === 'function') { var oS = v3SyncTitle; v3SyncTitle = function(){ oS.apply(this, arguments); try { v4Nav(); } catch (e) {} }; }
@@ -20919,6 +20919,38 @@ textarea:not(.cell-input):not(#printSheet *):not(#sheetWrapper *):not(#rcSheet *
   var go = v3Go; v3Go = function(k){ if (k === 'quotes') { try { v3CloseMenu(); } catch (e) {} openQuoteLog(); return; } closeQuoteLog(); return go.apply(this, arguments); };
   var nav = window.v4NavGo; if (nav) window.v4NavGo = function(k){ if (k !== 'mic') closeQuoteLog(); return nav.apply(this, arguments); };
   try { if ((window.currentWorkspaceApp || 'hub') === 'hub') v3RenderToday(); else renderDepositManagementView(); } catch (e) {}
+})();
+</script>
+<script>
+/* ===== [§44] 입금관리는 따로 도는 웹 프로그램(misugeum.html)으로 연다 (2027-01-01) =====
+   자료는 드라이브 '입금관리_자료.json'. 예전 '입금관리' 탭의 미입금은 메뉴 숫자와 오늘 할 일에 쓰지 않는다(시트 기록은 그대로 둠).
+   오늘 할 일의 미입금은 그 파일의 요약(sum)을 읽기만 한다 */
+(function(){
+  var FILE = '1Rkf7eAHy1JZ5ef_du7QSGsaGNulyAMTf', URL_ = 'misugeum.html', due = [];
+  function go(){ try { v3CloseMenu(); } catch (e) {} location.href = URL_; }
+  var g0 = v3Go; v3Go = function(k){ if (k === 'deposit') return go(); return g0.apply(this, arguments); };
+  var s0 = switchWorkspaceApp; switchWorkspaceApp = function(k){ if (k === 'deposit') return go(); return s0.apply(this, arguments); };
+  /* 추출함의 입금 문자도 새 프로그램으로 넘긴다 */
+  openBankMessageFromInbox_ = function(it){
+    if (!it || !it.raw) { showToast('문자 글자를 못 읽었어요. 입금관리에 붙여넣어 주세요'); return; }
+    try { sessionStorage.setItem('dep_sms', it.raw); } catch (e) {}
+    setExtractStatus(it.id, '열람'); setTimeout(go, 700);
+  };
+  if (window.exsApplyBankAndNext) window.exsApplyBankAndNext = function(){ exsOpenBankFull(); };
+  window.depN_ = 0; window.depDue_ = function(){ return due; };
+  function day(n){ return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date(Date.now() + n * 86400000)); }
+  function load(){
+    var c = null; try { c = JSON.parse(localStorage.getItem('naeup_at_v1') || 'null'); } catch (e) {}
+    if (!c || c.exp < Date.now()) return;
+    fetch('https://www.googleapis.com/drive/v3/files/' + FILE + '?alt=media', { cache: 'no-store', headers: { Authorization: 'Bearer ' + c.t } }).then(function(r){ return r.ok ? r.json() : null; }).then(function(d){
+      if (!d) return; var m = d.sum || { count: 0, due: [] }, t = day(0), t1 = day(1); window.depN_ = m.count || 0;
+      due = (m.due || []).filter(function(x){ return x.when && x.when <= t1; }).sort(function(a, b){ return a.when.localeCompare(b.when); }).map(function(x){
+        return { key: x.company, company: x.company, sum: x.sum, state: x.when < t ? 'late' : 'near', label: x.when < t ? '약속 지남' : x.when === t ? '오늘 입금 예정' : '내일 입금 예정', days: Math.max(0, Math.round((Date.parse(t) - Date.parse(x.date)) / 86400000)) };
+      });
+      try { v4Nav(); } catch (e) {} try { if ((window.currentWorkspaceApp || 'hub') === 'hub') v3RenderToday(); } catch (e) {} try { v3RenderMenu(); } catch (e) {}
+    }).catch(function(){});
+  }
+  setTimeout(load, 1500); document.addEventListener('visibilitychange', function(){ if (document.visibilityState === 'visible') load(); }); window.addEventListener('pageshow', function(e){ if (e.persisted) load(); });
 })();
 </script>
 </body>
