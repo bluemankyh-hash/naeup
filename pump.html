@@ -3578,25 +3578,68 @@
   .imp-tbl tr.found input, .imp-tbl tr.found select { border-color: #22c55e; background: #f0fdf4; }
   .imp-grp td { background: #e0e7ff; font-weight: 900; color: #3730a3; font-size: 12px; }
   #impRaw { display: none; width: 100%; box-sizing: border-box; height: 110px; margin-top: 8px; font-size: 11px; }
-  @media (max-width: 600px) { .imp-tbl td.src { display: none; } }
+  @media (max-width: 600px) { .imp-tbl td.src, .imp-tbl th.src { display: none; } }
+  #impModal.cmp #impTabs { position: sticky; top: 0; z-index: 2; background: #fff; padding: 2px 0 6px; margin: 0 !important; }
+  /* ---- 원본 보기 창 ---- */
+  .og { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: #e2e8f0; border: 1px solid #94a3b8; border-radius: 8px; overflow: hidden; }
+  .og-bar { display: flex; align-items: center; gap: 5px; padding: 5px 8px; background: #1e293b; color: #fff; font-size: 12.5px; font-weight: 800; flex-wrap: wrap; }
+  .og-bar b { margin-right: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60%; }
+  .og-bar button { border: none; border-radius: 6px; background: #475569; color: #fff; font-size: 12.5px; font-weight: 800; min-width: 36px; min-height: 32px; padding: 4px 9px; cursor: pointer; }
+  .og-body { flex: 1; min-height: 0; overflow: auto; padding: 8px; -webkit-overflow-scrolling: touch; }
+  .og-item { margin: 0 0 10px; background: #fff; box-shadow: 0 1px 5px rgba(0,0,0,.3); }
+  .og-item.cur { outline: 3px solid #2563eb; }
+  .og-cap { font-size: 11.5px; font-weight: 800; color: #334155; background: #f8fafc; padding: 4px 8px; border-bottom: 1px solid #cbd5e1; position: sticky; left: 0; }
+  .og-item img { display: block; width: 100%; height: auto; }
+  .og-item pre { margin: 0; padding: 10px; white-space: pre-wrap; font: inherit; font-size: 13px; line-height: 1.6; color: #0f172a; }
+  .og-xls { overflow: auto; }
+  .og-xls table { border-collapse: collapse; font-size: 12px; color: #0f172a; background: #fff; }
+  .og-xls td { border: 1px solid #cbd5e1; padding: 3px 5px; text-align: center; white-space: pre-wrap; min-width: 14px; height: 18px; }
+  #impOrig { display: none; }
+  #impModal.cmp { padding: 8px; align-items: stretch; overflow: hidden; }
+  #impModal.cmp .imp-box { max-width: none; display: flex; flex-direction: column; padding: 10px 12px; min-height: 0; }
+  #impModal.cmp .imp-up { display: none; }
+  #impModal.cmp .imp-top { display: flex; align-items: center; gap: 8px; }
+  #impModal.cmp .imp-top h3 { margin: 0 auto 0 0; }
+  #impModal:not(.cmp) .imp-top .imp-btn { display: none; }
+  #impModal.cmp #impStatus { margin: 4px 0 6px; }
+  #impModal.cmp .imp-two { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+  #impModal.cmp #impOrig { display: flex; flex: 0 0 38%; }
+  #impModal.cmp #impResult { flex: 1; min-height: 0; overflow: auto; }
+  #impModal.cmp #impResult .imp-foot { position: sticky; bottom: 0; background: #fff; padding: 8px 0 2px; margin: 0; border-top: 1px solid #cbd5e1; }
+  @media (min-width: 1000px) {
+    #impModal.cmp .imp-two { flex-direction: row; }
+    #impModal.cmp #impOrig { flex: 1.25 1 0; }
+    #impModal.cmp #impResult { flex: 1 1 0; min-width: 400px; }
+    #impModal.cmp .imp-tbl td.src { width: 26%; }
+  }
+  @media (max-width: 700px) {
+    .imp-tbl input, .imp-tbl select { font-size: 16px; min-height: 36px; }
+    #impModal .imp-btn { min-height: 44px; }
+    #impModal.cmp .imp-top h3 { font-size: 15px; }
+  }
 </style>
 
 <div id="impModal">
   <div class="imp-box">
-    <h3>📂 주문서 파일로 도면 만들기</h3>
+    <div class="imp-top"><h3 id="impTitle">📂 주문서 파일로 도면 만들기</h3><button type="button" class="imp-btn" id="impAgainBtn">다른 파일</button><button type="button" class="imp-btn gray" id="impClose2Btn">닫기</button></div>
+    <div class="imp-up">
     <div class="imp-sub">엑셀(.xlsx·.xls·.csv) · PDF · 사진(.jpg·.png) · 텍스트 · 이 프로그램에서 저장한 데이터(.json)를 올리면 내용을 읽어 아래 표로 보여 드립니다.<br>빨간 칸은 못 읽은 값이에요. 확인·수정하고 <b>[도면 생성]</b>을 누르세요.</div>
     <div id="impDrop">여기에 파일을 끌어다 놓거나 눌러서 선택<small>사진은 글자 인식(OCR)이라 오타가 있을 수 있어요 · 파일은 서버로 전송되지 않고 이 기기에서만 처리됩니다</small></div>
     <input type="file" id="impFile" multiple accept=".xlsx,.xls,.xlsm,.csv,.pdf,.png,.jpg,.jpeg,.webp,.bmp,.txt,.json,image/*" style="display:none">
     <textarea id="impText" placeholder="카톡·메일로 받은 주문 내용을 그대로 붙여넣어도 됩니다.&#10;예) 현장명: ○○펌프장 / 맨홀 D2100 높이 4500 / 유입 IN1 180° Ø400 H=1200 GRP 하수1-4 / 유출 Ø600 / 상부홀 600 2개 / 사다리 90°,270° / 반원형 그레이팅"></textarea>
     <div class="imp-row"><button type="button" class="imp-btn" id="impTextBtn">붙여넣은 내용 읽기</button><button type="button" class="imp-btn gray" id="impCloseBtn">닫기</button></div>
+    </div>
     <div id="impStatus"></div>
+    <div class="imp-two">
+    <div id="impOrig" class="og"></div>
     <div id="impResult" style="display:none;">
       <table class="imp-tbl" id="impTbl"></table>
-      <div class="imp-row">
+      <div class="imp-row imp-foot">
         <button type="button" class="imp-btn green" id="impApplyBtn">✅ 도면 생성</button>
         <button type="button" class="imp-btn gray" id="impRawBtn">읽어 온 원문 보기</button>
       </div>
       <textarea id="impRaw" readonly></textarea>
+    </div>
     </div>
   </div>
 </div>
@@ -3622,6 +3665,54 @@
     return loaded[url];
   }
   function status(t, err) { var e = $('impStatus'); e.textContent = t || ''; e.className = err ? 'err' : ''; }
+
+  /* ---------- 원본 보기 : 읽은 파일을 그대로 보여 주어 값과 대조 ---------- */
+  var ORIG = [], APPLIED = [], fileName = '';
+  function addOrig(o) { o.file = fileName; ORIG.push(o); return '@SRC ' + (ORIG.length - 1) + '\n'; }
+  function canvasUrl(c) { return new Promise(function (ok) { c.toBlob(function (b) { ok(b ? URL.createObjectURL(b) : ''); c.width = c.height = 0; }, 'image/png'); }); }
+  function sheetHtml(ws) {
+    if (!ws || !ws['!ref']) return '';
+    var rg = XLSX.utils.decode_range(ws['!ref']), r, c, mg = ws['!merges'] || [], skip = {}, span = {}, maxR = -1, maxC = -1, h = '<table>';
+    for (r = rg.s.r; r <= rg.e.r; r++) for (c = rg.s.c; c <= rg.e.c; c++) { var q = ws[XLSX.utils.encode_cell({ r: r, c: c })]; if (q && q.v !== undefined && String(q.v).trim() !== '') { if (r > maxR) maxR = r; if (c > maxC) maxC = c; } }
+    maxR = Math.min(maxR, rg.s.r + 400); maxC = Math.min(maxC, rg.s.c + 60);
+    mg.forEach(function (m) { if (m.s.r > maxR || m.s.c > maxC) return; span[m.s.r + '_' + m.s.c] = [Math.min(m.e.r, maxR) - m.s.r + 1, Math.min(m.e.c, maxC) - m.s.c + 1]; for (var i = m.s.r; i <= Math.min(m.e.r, maxR); i++) for (var j = m.s.c; j <= Math.min(m.e.c, maxC); j++) if (i !== m.s.r || j !== m.s.c) skip[i + '_' + j] = 1; });
+    for (r = rg.s.r; r <= maxR; r++) {
+      h += '<tr>';
+      for (c = rg.s.c; c <= maxC; c++) { var k = r + '_' + c; if (skip[k]) continue; var x = ws[XLSX.utils.encode_cell({ r: r, c: c })], t = x ? (x.w !== undefined ? x.w : x.v) : ''; h += '<td' + (span[k] ? ' rowspan="' + span[k][0] + '" colspan="' + span[k][1] + '"' : '') + '>' + esc(t === undefined ? '' : t) + '</td>'; }
+      h += '</tr>';
+    }
+    return h + '</table>';
+  }
+  function OrigView(el) {
+    var zoom = 1, items = [];
+    function setZoom(z) { zoom = Math.max(0.5, Math.min(5, z)); Array.prototype.forEach.call(el.querySelectorAll('.og-item'), function (d) { var x = d.querySelector('.og-xls table, pre'); if (x) x.style.zoom = zoom; else d.style.width = (zoom * 100) + '%'; }); }
+    function show(list, cur) {
+      if (list !== items || !el.firstChild) {
+        items = list; zoom = 1;
+        el.innerHTML = '<div class="og-bar"><b>원본 주문서</b><button type="button" data-z="-">－</button><button type="button" data-z="0">맞춤</button><button type="button" data-z="+">＋</button><button type="button" data-z="r">↻ 돌리기</button></div><div class="og-body">' +
+          list.map(function (o, i) { return '<div class="og-item" data-i="' + i + '"><div class="og-cap">' + esc(o.file + (o.label ? ' · ' + o.label : '')) + '</div>' + (o.url ? '<img src="' + o.url + '" alt="원본">' : o.html ? '<div class="og-xls">' + o.html + '</div>' : '<pre>' + esc(o.text || '') + '</pre>') + '</div>'; }).join('') + '</div>';
+        el.querySelector('[data-z="r"]').style.display = list.some(function (o) { return o.url; }) ? '' : 'none';
+        el.querySelector('.og-bar').onclick = function (e) {
+          var z = e.target.getAttribute && e.target.getAttribute('data-z'); if (!z) return;
+          if (z === '+') setZoom(zoom * 1.25); else if (z === '-') setZoom(zoom / 1.25); else if (z === '0') setZoom(1);
+          else { var d = el.querySelector('.og-item.cur') || el.querySelector('.og-item'), im = d && d.querySelector('img'), o = d && items[Number(d.getAttribute('data-i'))]; if (im) rotate(o, 90).then(function () { im.src = o.url; }); }
+        };
+      }
+      Array.prototype.forEach.call(el.querySelectorAll('.og-item'), function (d, i) { d.classList.toggle('cur', i === cur && items.length > 1); });
+      var t = el.querySelector('.og-item[data-i="' + cur + '"]'), bd = el.querySelector('.og-body');
+      if (t) { var go = function () { bd.scrollTop = t.offsetTop - bd.offsetTop - 6; }; go(); var ims = el.querySelectorAll('img'); Array.prototype.forEach.call(ims, function (m) { if (!m.complete) m.addEventListener('load', go, { once: true }); }); }
+    }
+    return { show: show, clear: function () { items = []; el.innerHTML = ''; } };
+  }
+  function rotate(o, deg) {
+    return new Promise(function (ok) { var im = new Image(); im.onload = function () { var c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0); var t = turn(c, deg); canvasUrl(t).then(function (u) { if (u) { URL.revokeObjectURL(o.url); o.url = u; } ok(); }); }; im.onerror = ok; im.src = o.url; });
+  }
+  var impView = OrigView($('impOrig'));
+  function setCmp(on) {
+    $('impModal').classList.toggle('cmp', !!on);
+    $('impTitle').textContent = on ? '원본과 읽은 값 대조' : '📂 주문서 파일로 도면 만들기';
+    if (!on) { $('impResult').style.display = 'none'; status(''); }
+  }
 
   /* ---------- 파일 → 텍스트 ---------- */
   function readAsBuf(f) { return new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(r.result); }; r.onerror = rej; r.readAsArrayBuffer(f); }); }
@@ -3755,7 +3846,7 @@
         if (ft) {
           out.push(ft);
           out.push(stripFormLines(rows.filter(function (r, ri) { return ri < rg[0] || ri > rg[1]; }).map(function (r) { return r.map(function (c) { return String(c).replace(/\s+/g, ' ').trim(); }).filter(Boolean).join(' | '); }).join('\n')));
-          form.push({ n: n, t: out.join('\n') }); return;
+          form.push({ n: n, t: out.join('\n'), ws: wb.Sheets[n] }); return;
         }
         rows.forEach(function (r) {
           var cells = r.map(function (c) { return String(c).replace(/\s+/g, ' ').trim(); });
@@ -3766,11 +3857,11 @@
             if (cells[i] && cells[i].length <= 14 && cells[i + 1] && /[가-힣A-Za-z]/.test(cells[i]) && !/^[\d.,]+$/.test(cells[i])) out.push(cells[i] + ': ' + cells[i + 1]);
           }
         });
-        if (out.length > 1) etc.push({ n: n, t: out.join('\n') });
+        if (out.length > 1) etc.push({ n: n, t: out.join('\n'), ws: wb.Sheets[n] });
       });
       /* 펌프장 양식 시트가 있으면 그 시트만 사용. '예시'·'설명' 시트는 제외 */
       function noEx(a) { var b = a.filter(function (o) { return !/예시|설명|샘플/.test(o.n); }); return b.length ? b : a; }
-      return noEx(form.length ? form : etc).map(function (o) { return o.t; }).join('\n@@PAGE@@\n');
+      return noEx(form.length ? form : etc).map(function (o) { return addOrig({ label: o.n.trim(), html: sheetHtml(o.ws) }) + o.t; }).join('\n@@PAGE@@\n');
     });
   }
   function pdfToText(buf) {
@@ -3781,7 +3872,12 @@
       var pages = [], chain = Promise.resolve();
       for (var p = 1; p <= Math.min(pdf.numPages, 20); p++) {
         (function (pn) {
+          var tag = '', org = null;
           chain = chain.then(function () { return pdf.getPage(pn); }).then(function (pg) {
+            var v1 = pg.getViewport({ scale: 1 }), vo = pg.getViewport({ scale: Math.min(3, 1900 / Math.max(v1.width, v1.height)) }), co = document.createElement('canvas');
+            co.width = vo.width; co.height = vo.height;
+            return pg.render({ canvasContext: co.getContext('2d'), viewport: vo }).promise.then(function () { return canvasUrl(co); }).catch(function () { return ''; }).then(function (u) { org = { label: pn + '쪽', url: u, text: u ? '' : '(이 쪽은 그림으로 표시하지 못했어요)' }; tag = addOrig(org); return pg; });
+          }).then(function (pg) {
             return pg.getTextContent().then(function (tc) {
               var gi = tc.items.map(function (it) { return { str: it.str, cx: it.transform[4] + (it.width || 0) / 2, y: -it.transform[5] }; });
               var ftxt = formTableToText(gi, 9), rg = formTableToText.range;
@@ -3789,12 +3885,12 @@
               tc.items.forEach(function (it) { var y = Math.round(it.transform[5] / 3); if (!lines[y]) { lines[y] = []; keys.push(y); } lines[y].push({ x: it.transform[4], t: it.str }); });
               keys.sort(function (a, b) { return b - a; });
               var txt = keys.filter(function (y) { return !ftxt || -y * 3 < rg[0] || -y * 3 > rg[1]; }).map(function (y) { return lines[y].sort(function (a, b) { return a.x - b.x; }).map(function (o) { return o.t; }).join(' '); }).join('\n');
-              if (ftxt) { pages.push(ftxt + '\n' + stripFormLines(txt)); return; }
-              if (txt.replace(/\s/g, '').length > 20) { pages.push(txt); return; }
+              if (ftxt) { pages.push(tag + ftxt + '\n' + stripFormLines(txt)); return; }
+              if (txt.replace(/\s/g, '').length > 20) { pages.push(tag + txt); return; }
               /* 글자가 없는 스캔본 → 이미지로 그려서 OCR */
               var vpt = pg.getViewport({ scale: 3.2 }), cv = document.createElement('canvas');
               cv.width = vpt.width; cv.height = vpt.height;
-              return pg.render({ canvasContext: cv.getContext('2d'), viewport: vpt }).promise.then(function () { return ocr(cv); }).then(function (t) { pages.push(t); });
+              return pg.render({ canvasContext: cv.getContext('2d'), viewport: vpt }).promise.then(function () { return ocr(cv); }).then(function (t) { pages.push(tag + t); if (ocr.deg && org.url) return rotate(org, ocr.deg); });
             });
           });
         })(p);
@@ -3834,12 +3930,13 @@
         status('사진 속 글자를 읽는 중… (처음엔 언어 파일 때문에 30초쯤 걸려요)');
         return Tesseract.recognize(turn(cv, degs[0]), 'kor+eng', { logger: function (m) { if (m.status === 'recognizing text') status('글자 인식 중… ' + Math.round(m.progress * 100) + '%' + (degs[0] ? ' (옆으로 누운 스캔이라 돌려서 다시 읽는 중)' : '')); } }).then(function (r) {
           var hit = (r.data.text.replace(/ /g, '').match(/현장명|연락처|유입|유출|높이|각도|관경|관종|전선구|환기구|사다리|그레이팅|맨홀/g) || []).length;
-          if (!best || hit > best.hit) best = { hit: hit, d: r.data };
+          if (!best || hit > best.hit) best = { hit: hit, d: r.data, deg: degs[0] };
           return hit >= 4 ? best : attempt(degs.slice(1));
         });
       }
       return attempt([0, 270, 90]);
     }).then(function (b) {
+      ocr.deg = b.deg;
       /* 단어 위치로 주문서 표를 복원해 본다. 안 되면 글자만 사용 */
       var ws = [];
       (b.d.words || []).map(function (w) { return { s: w.text, x0: w.bbox.x0, x1: w.bbox.x1, y: (w.bbox.y0 + w.bbox.y1) / 2, h: w.bbox.y1 - w.bbox.y0 }; }).filter(function (w) { return !/^[|\[\]_—~=\-.]+$/.test(w.s); })
@@ -3868,13 +3965,13 @@
       return '@OCR\n' + (ft ? '' : '@NOTABLE\n') + (ft ? ft + '\n' + stripFormLines(b.d.text) : b.d.text);
     });
   }
-  function imageToText(file) { return ocr(file); }
+  function imageToText(file) { var o = { label: '사진', url: URL.createObjectURL(file) }, tag = addOrig(o); return ocr(file).then(function (t) { return ocr.deg ? rotate(o, ocr.deg).then(function () { return tag + t; }) : tag + t; }); }
 
   function fileToText(f) {
     var n = f.name.toLowerCase();
     if (/\.json$/.test(n)) return readAsText(f).then(function (t) { return '@@JSON@@' + t; });
     if (/\.(xlsx|xls|xlsm)$/.test(n)) return readAsBuf(f).then(excelToText);
-    if (/\.(csv|txt)$/.test(n)) return readAsText(f);
+    if (/\.(csv|txt)$/.test(n)) return readAsText(f).then(function (t) { return addOrig({ label: '', text: t }) + t; });
     if (/\.pdf$/.test(n)) return readAsBuf(f).then(pdfToText);
     if (/^image\//.test(f.type) || /\.(png|jpe?g|webp|bmp)$/.test(n)) return imageToText(f);
     return Promise.reject(new Error('지원하지 않는 파일 형식입니다: ' + f.name));
@@ -3898,6 +3995,7 @@
       if ((x = l.match(/^@SLAB (\d+) (\d+) (\d+) (\d+)/))) { slab = x.slice(1).map(Number); return false; }
       if ((x = l.match(/^@TYPE (\d) (.+)/))) { types[x[1]] = x[2]; return false; }
       if ((x = l.match(/^@LOST (.+)/))) { R.warn.push('어느 칸의 값인지 알 수 없어 넣지 못한 값이 있습니다: ' + x[1] + ' — 유입관이 빠졌는지 확인하세요.'); return false; }
+      if ((x = l.match(/^@SRC (\d+)$/))) { if (R.orig === undefined) R.orig = Number(x[1]); return false; }
       if (l === '@OCR') { R.warn.push('사진·스캔을 글자 인식으로 읽은 값입니다. 틀릴 수 있으니 원본과 하나씩 대조하세요.'); return false; }
       if (l === '@NOTABLE') { R.warn.push('주문서 표를 알아보지 못했습니다. 빈 칸이 많으면 더 크고 반듯한 사진이나 원본 엑셀·PDF로 다시 시도하세요.'); return false; }
       if ((x = l.match(/^\[시트\] ?(.+)/))) { R.sheet = x[1].trim(); return false; }
@@ -4091,7 +4189,7 @@
     if (Rs.length < 2) { el.style.display = 'none'; return; }
     el.style.display = 'flex';
     el.innerHTML = Rs.map(function (R, i) { return '<button type="button" data-tab="' + i + '" style="padding:6px 12px;border-radius:6px;border:1px solid #1d4ed8;font-weight:700;cursor:pointer;background:' + (i === curTab ? '#1d4ed8;color:#fff' : '#fff;color:#1d4ed8') + '">맨홀 ' + (i + 1) + (R.m.mhNo ? ' · ' + esc(R.m.mhNo) : '') + (R.sheet && R.sheet.indexOf(R.m.mhNo) < 0 ? ' (' + esc(R.sheet) + ')' : '') + '</button>'; }).join('') + '<span style="align-self:center;font-size:12px;color:#b45309">⚠ 파일에서 맨홀 ' + Rs.length + '개를 찾았어요. 탭을 눌러 각각 확인하세요. [도면 생성]을 누르면 모두 만들어집니다.</span>';
-    Array.prototype.forEach.call(el.querySelectorAll('button'), function (b) { b.onclick = function () { harvest(); curTab = Number(b.getAttribute('data-tab')); showReview(Rs[curTab], raw); }; });
+    Array.prototype.forEach.call(el.querySelectorAll('button'), function (b) { b.onclick = function () { harvest(); curTab = Number(b.getAttribute('data-tab')); showReview(Rs[curTab], raw); if (ORIG.length) impView.show(ORIG, Rs[curTab].orig || 0); $('impResult').scrollTop = 0; }; });
   }
   function showReview(R, text) {
     lastParsed = R; raw = text; renderTabs();
@@ -4142,6 +4240,7 @@
     if (m.gratingType && !m.gratingMat) m.gratingMat = 'FRP';
     return currentIdx;
   }
+  var done = false;
   function applyFromTable() {
     harvest();
     var list = Rs.length ? Rs : [lastParsed], first = null;
@@ -4155,6 +4254,8 @@
     syncManholeToForm();
     try { onDiaOrHeightChange(); } catch (e) {}
     renderAllSheets();
+    ORIG.forEach(function (o) { if (APPLIED.indexOf(o) < 0) APPLIED.push(o); }); APPLIED = APPLIED.slice();
+    done = true;
     $('impModal').classList.remove('open');
     if (window.pumpEasy) window.pumpEasy.goStep(5);
   }
@@ -4178,8 +4279,9 @@
       try { if (applyJson(t)) { $('impModal').classList.remove('open'); } else status('불러오기를 취소했어요.'); } catch (e) { status(e.message, true); }
       return;
     }
-    if (!t || t.replace(/\s/g, '').length < 5) { status('읽을 수 있는 글자가 없어요. 사진이 흐리거나 스캔본일 수 있어요. 내용을 붙여넣어 주세요.', true); return; }
-    var chunks = t.split(/\n?@@PAGE@@\n?/).filter(function (c) { return c.replace(/\s/g, '').length > 5; });
+    var bare = String(t || '').replace(/@SRC \d+\n?/g, '');
+    if (bare.replace(/@@PAGE@@|@OCR|@NOTABLE|\s/g, '').length < 5) { status('읽을 수 있는 글자가 없어요. 사진이 흐리거나 스캔본일 수 있어요. 내용을 붙여넣어 주세요.', true); return; }
+    var chunks = t.split(/\n?@@PAGE@@\n?/).filter(function (c) { return c.replace(/@SRC \d+/g, '').replace(/\s/g, '').length > 5; });
     var list = chunks.map(function (c) { return parseOrder(c); }).filter(function (R) { return R.m.mhDia || R.m.mhHeight || R.m.outDia || (R.inl && R.inl.some(function (o) { return o; })); });
     if (list.length < 2) { Rs = [parseOrder(t.replace(/\n?@@PAGE@@\n?/g, '\n'))]; }
     else {
@@ -4189,15 +4291,17 @@
     }
     Rs.forEach(function (R, i) { Rs.forEach(function (Q, j) { if (i !== j && R.m.mhNo && R.m.mhNo === Q.m.mhNo) R.warn.push('맨홀 NO. "' + R.m.mhNo + '"가 ' + (j + 1) + '번째 맨홀과 같습니다. 번호를 확인하세요.'); }); });
     if (!/주문서양식/.test(t) && /형태 ?=|분기관 ?관종|소형맨홀|맨홀 ?\( ?\d+ ?\)/.test(t)) Rs[0].warn.push('펌프장 맨홀 주문서가 아니라 일반 맨홀 주문서로 보입니다. 이 프로그램은 펌프장 맨홀 전용이라 값이 맞지 않을 수 있습니다.');
-    curTab = 0; showReview(Rs[0], t.replace(/@@PAGE@@/g, '────────'));
+    curTab = 0; showReview(Rs[0], bare.replace(/@@PAGE@@/g, '────────')); setCmp(ORIG.length > 0); if (ORIG.length) impView.show(ORIG, Rs[0].orig || 0); $('impResult').scrollTop = 0;
   }
+  /* 도면에 쓰지 않은 원본 그림은 메모리에서 지움 */
+  function dropOrig() { ORIG.forEach(function (o) { if (o.url && APPLIED.indexOf(o) < 0) URL.revokeObjectURL(o.url); }); ORIG = []; }
   function handleFiles(files) {
     if (!files || !files.length) return;
-    $('impResult').style.display = 'none';
+    setCmp(false); dropOrig(); impView.clear();
     status('파일을 읽는 중…');
     var parts = [], chain = Promise.resolve();
     Array.prototype.forEach.call(files, function (f) {
-      chain = chain.then(function () { status('읽는 중: ' + f.name); return fileToText(f); }).then(function (t) { parts.push(t); });
+      chain = chain.then(function () { status('읽는 중: ' + f.name); fileName = f.name; return fileToText(f); }).then(function (t) { parts.push(t); });
     });
     chain.then(function () { handleText(parts.join('\n@@PAGE@@\n')); }).catch(function (e) { console.error(e); status('⚠ ' + e.message, true); });
   }
@@ -4213,7 +4317,9 @@
     var fl = e.clipboardData && e.clipboardData.files;
     if (fl && fl.length) { e.preventDefault(); handleFiles(fl); }
   });
-  $('impTextBtn').onclick = function () { handleText($('impText').value); };
+  $('impTextBtn').onclick = function () { dropOrig(); fileName = '붙여넣은 내용'; var t = $('impText').value, tag = t.trim() ? addOrig({ label: '', text: t }) : ''; handleText(tag + t); };
+  $('impAgainBtn').onclick = function () { setCmp(false); };
+  $('impClose2Btn').onclick = function () { $('impModal').classList.remove('open'); };
   $('impCloseBtn').onclick = function () { $('impModal').classList.remove('open'); };
   $('impApplyBtn').onclick = applyFromTable;
   $('impRawBtn').onclick = function () { var r = $('impRaw'); r.style.display = r.style.display === 'block' ? 'none' : 'block'; };
@@ -4223,9 +4329,11 @@
   var b = document.createElement('button');
   b.type = 'button'; b.className = 'btn-top btn-import'; b.textContent = '📂 주문서 파일 읽기';
   b.title = '엑셀·PDF·사진·텍스트 주문서를 올리면 자동으로 읽어 도면을 만듭니다';
-  b.onclick = function () { $('impModal').classList.add('open'); status(''); };
+  b.onclick = function () { if (done) { done = false; setCmp(false); } $('impModal').classList.add('open'); };
   tr.insertBefore(b, tr.firstChild);
-  window.pumpImport = { parseOrder: parseOrder, handleText: handleText };
+  window.pumpImport = { parseOrder: parseOrder, handleText: handleText, OrigView: OrigView, origs: function () { return APPLIED; } };
+  var reset0 = window.resetAllData;
+  window.resetAllData = function () { reset0(); APPLIED.concat(ORIG).forEach(function (o) { if (o.url) URL.revokeObjectURL(o.url); }); APPLIED = []; ORIG = []; Rs = []; impView.clear(); setCmp(false); };
 })();
 </script>
 
@@ -4239,7 +4347,16 @@
   .ds-bar button { border: none; border-radius: 6px; padding: 8px 14px; font-size: 13px; font-weight: 900; color: #fff; background: #2563eb; cursor: pointer; }
   .ds-bar button.gray { background: #64748b; }
   .ds-bar button.green { background: #16a34a; }
-  #dsPages { flex: 1; overflow: auto; padding: 14px; }
+  .ds-bar button.blue { background: #2563eb; }
+  .ds-bar button[disabled] { opacity: .5; cursor: default; }
+  .ds-bar #dsMsg { flex-basis: 100%; font-weight: 700; color: #fde68a; }
+  .ds-bar #dsMsg:empty { display: none; }
+  .ds-two { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  #dsOrig { display: none; border-radius: 0; flex: 0 0 42%; }
+  #dsOverlay.cmp #dsOrig { display: flex; }
+  @media (min-width: 1000px) { .ds-two { flex-direction: row; } #dsOrig { flex: 1 1 0; } #dsPages { flex: 1 1 0 !important; } }
+  @media (max-width: 700px) { .ds-bar { padding: 6px 8px; gap: 6px; } .ds-bar b { flex-basis: 100%; } .ds-bar button { flex: 1 0 28%; min-height: 44px; } }
+  #dsPages { flex: 1; min-height: 0; overflow: auto; padding: 14px; }
   #dsPages .ds-page { background: #fff; margin: 0 auto 14px; width: min(860px, 100%); box-shadow: 0 4px 18px rgba(0,0,0,.45); }
   #dsPages .ds-page svg { display: block; width: 100%; height: auto; }
   #dsPrintRoot { display: none; }
@@ -4254,13 +4371,16 @@
 </style>
 <div id="dsOverlay">
   <div class="ds-bar">
-    <b>📐 제작 도면 미리보기 (A4 세로)</b>
-    <span>PDF 저장: 인쇄 창에서 대상 "PDF로 저장", 용지 A4, 여백 없음, 배율 100%</span>
-    <button type="button" class="green" id="dsPrint">🖨 PDF 저장 / 인쇄</button>
+    <b>제작 도면 (A4 세로)</b>
+    <button type="button" class="gray" id="dsCmp">원본과 대조</button>
+    <button type="button" class="green" id="dsShare" disabled>공유</button>
+    <button type="button" class="blue" id="dsSave" disabled>PDF 저장</button>
+    <button type="button" class="gray" id="dsPrint">인쇄</button>
     <button type="button" class="gray" onclick="downloadDXF(manholes.length > 1)" title="시공사가 수정을 요청할 때만 사용">CAD</button>
     <button type="button" class="gray" id="dsClose">닫기</button>
+    <span id="dsMsg"></span>
   </div>
-  <div id="dsPages"></div>
+  <div class="ds-two"><div id="dsOrig" class="og"></div><div id="dsPages"></div></div>
 </div>
 <div id="dsPrintRoot"></div>
 
@@ -4672,8 +4792,72 @@
     $('#dsPages').innerHTML = renderPages(all);
     $('#dsOverlay').classList.add('open');
     try { closeDwgModal(); } catch (e) {}
+    var og = window.pumpImport ? window.pumpImport.origs() : [];
+    $('#dsCmp').style.display = og.length ? '' : 'none';
+    if (og.length) { dsView = dsView || window.pumpImport.OrigView($('#dsOrig')); dsView.show(og, 0); }
+    $('#dsOverlay').classList.toggle('cmp', og.length > 0 && window.innerWidth >= 1000);
+    cmpLabel(); makePdf();
   }
-  $('#dsClose').onclick = function () { $('#dsOverlay').classList.remove('open'); };
+  var dsView = null, pdfFile = null, pdfJob = 0;
+  function cmpLabel() { $('#dsCmp').textContent = $('#dsOverlay').classList.contains('cmp') ? '도면만 보기' : '원본과 대조'; }
+  $('#dsCmp').onclick = function () { $('#dsOverlay').classList.toggle('cmp'); cmpLabel(); };
+  function msg(t) { $('#dsMsg').textContent = t || ''; }
+
+  /* ---------- PDF 파일 만들기 (A4, 300dpi) : 미리보기를 열 때 미리 만들어 두어야 [공유]가 바로 열림 ---------- */
+  function svgToJpeg(svg) {
+    return new Promise(function (ok, no) {
+      var W = 2480, H = 3508, im = new Image(), x = new XMLSerializer().serializeToString(svg).replace('<svg ', '<svg width="' + W + '" height="' + H + '" ');
+      im.onload = function () {
+        try {
+          var c = document.createElement('canvas'); c.width = W; c.height = H; var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.drawImage(im, 0, 0, W, H);
+          c.toBlob(function (b) { c.width = c.height = 0; if (!b) { no(new Error('그림 변환 실패')); return; } var r = new FileReader(); r.onload = function () { ok({ w: W, h: H, d: new Uint8Array(r.result) }); }; r.onerror = no; r.readAsArrayBuffer(b); }, 'image/jpeg', 0.92);
+        } catch (e) { no(e); }
+      };
+      im.onerror = function () { no(new Error('도면 그림을 만들지 못했어요')); };
+      im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(x);
+    });
+  }
+  function buildPdf(pages) {
+    var parts = [], off = [], pos = 0, enc = new TextEncoder(), n = pages.length;
+    function put(x) { var u = typeof x === 'string' ? enc.encode(x) : x; parts.push(u); pos += u.length; }
+    function obj(i, x) { off[i] = pos; put(i + ' 0 obj\n' + x + '\nendobj\n'); }
+    put('%PDF-1.4\n');
+    obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+    obj(2, '<< /Type /Pages /Count ' + n + ' /Kids [' + pages.map(function (p, i) { return (3 + i * 3) + ' 0 R'; }).join(' ') + '] >>');
+    pages.forEach(function (p, i) {
+      var k = 3 + i * 3, cs = 'q 595.28 0 0 841.89 0 0 cm /I0 Do Q';
+      obj(k, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /I0 ' + (k + 1) + ' 0 R >> >> /Contents ' + (k + 2) + ' 0 R >>');
+      off[k + 1] = pos; put((k + 1) + ' 0 obj\n<< /Type /XObject /Subtype /Image /Width ' + p.w + ' /Height ' + p.h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + p.d.length + ' >>\nstream\n'); put(p.d); put('\nendstream\nendobj\n');
+      obj(k + 2, '<< /Length ' + cs.length + ' >>\nstream\n' + cs + '\nendstream');
+    });
+    var total = 3 + n * 3, x0 = pos, t = 'xref\n0 ' + total + '\n0000000000 65535 f \n';
+    for (var i = 1; i < total; i++) t += ('0000000000' + off[i]).slice(-10) + ' 00000 n \n';
+    put(t + 'trailer\n<< /Size ' + total + ' /Root 1 0 R >>\nstartxref\n' + x0 + '\n%%EOF');
+    return new Blob(parts, { type: 'application/pdf' });
+  }
+  function pdfName() {
+    var m = manholes[0], a = ['제작도면', globalState.siteName, m.mhNo || ('D' + (m.mhDia || '') + '펌프장')].filter(Boolean).join('_') + (manholes.length > 1 ? ' 외 ' + (manholes.length - 1) : '');
+    return a.replace(/[\\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim() + '.pdf';
+  }
+  function makePdf() {
+    var job = ++pdfJob, sv = Array.prototype.slice.call(document.querySelectorAll('#dsPages svg')), out = [], ch = Promise.resolve();
+    pdfFile = null; $('#dsShare').disabled = $('#dsSave').disabled = true; msg('PDF를 준비하는 중…');
+    sv.forEach(function (v) { ch = ch.then(function () { return job === pdfJob ? svgToJpeg(v).then(function (j) { out.push(j); }) : null; }); });
+    ch.then(function () {
+      if (job !== pdfJob) return; if (!out.length) throw new Error('도면이 없어요');
+      pdfFile = new File([buildPdf(out)], pdfName(), { type: 'application/pdf' });
+      $('#dsShare').disabled = $('#dsSave').disabled = false; msg('');
+    }).catch(function (e) { if (job !== pdfJob) return; console.error(e); msg('PDF 파일을 만들지 못했어요. [인쇄]를 눌러 "PDF로 저장"을 골라 주세요.'); });
+  }
+  function savePdf() { if (!pdfFile) return; var a = document.createElement('a'), u = URL.createObjectURL(pdfFile); a.href = u; a.download = pdfFile.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 60000); }
+  $('#dsSave').onclick = function () { savePdf(); msg('다운로드 폴더에 저장했어요: ' + pdfFile.name); };
+  $('#dsShare').onclick = function () {
+    if (!pdfFile) return; var d = { files: [pdfFile], title: pdfFile.name.replace(/\.pdf$/, '') };
+    if (navigator.share && navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
+      msg(''); navigator.share(d).catch(function (e) { if (e && e.name === 'AbortError') return; savePdf(); msg('공유 창을 열지 못해 파일로 저장했어요. 카톡이나 메일에 첨부해 주세요: ' + pdfFile.name); });
+    } else { savePdf(); msg('이 브라우저는 바로 공유가 안 돼서 파일로 저장했어요. 카톡이나 메일에 첨부해 주세요: ' + pdfFile.name); }
+  };
+  $('#dsClose').onclick = function () { $('#dsOverlay').classList.remove('open'); pdfJob++; };
   var pageStyle = null;
   $('#dsPrint').onclick = function () {
     $('#dsPrintRoot').innerHTML = $('#dsPages').innerHTML.replace(/id="ds/g, 'id="dp_ds').replace(/url\(#ds/g, 'url(#dp_ds');
