@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#F4F5F7">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>납품현황</title>
+<!-- 납품현황 (2027-01-01 새로 만듦. 나의 업무 > 내 앱)
+     읽기: 컴퓨터의 월마감·경조사 프로그램(core/napum.py)이 드라이브 거래명세서를 모두 읽어 '나의_업무/납품현황_자료.json'에 정리
+     보기: 이 화면. 문서대장에만 있고 파일이 없는 거래명세서는 시트에서 더해 보여 줌
+     사람이 정한 것(빼기·맞아요)은 '나의_업무/납품현황_확인.json'에만 적음. 명세서 파일과 시트는 고치지 않음
+     거래처 자료는 이 파일에 넣지 않는다(공개 저장소) -->
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#F4F5F7;color:#1A1C20;font-family:Pretendard,-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;font-size:15px;-webkit-text-size-adjust:100%;word-break:keep-all;overflow-wrap:anywhere}
+button,select,input{font:inherit;color:inherit}button{cursor:pointer}[hidden]{display:none!important}
+.top{position:sticky;top:0;z-index:5;background:#F4F5F7;padding:calc(6px + env(safe-area-inset-top)) 12px 8px}
+.bar,.find,.wrap{max-width:860px;margin:0 auto}
+.bar{display:flex;align-items:center;gap:8px;min-height:44px}.bar h1{flex:1;min-width:0;margin:0;font-size:18px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bt{border:0;border-radius:12px;height:44px;padding:0 13px;background:#EEF0F3;font-weight:700;white-space:nowrap}.bt.home{background:#EAF1FF;color:#1D4ED8}.bt.pri{background:#1D4ED8;color:#fff}.bt.sm{height:38px;font-size:14px;border-radius:10px}
+.find{display:flex;gap:8px;margin-top:6px}.find input{flex:1;min-width:0;height:46px;border:1px solid #D9DEE5;border-radius:12px;background:#fff;padding:0 14px;font-size:16px}.find select{height:46px;border:1px solid #D9DEE5;border-radius:12px;background:#fff;padding:0 8px;font-size:15px;font-weight:700}
+.wrap{padding:4px 12px calc(40px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
+.card{background:#fff;border-radius:18px;padding:14px;box-shadow:0 1px 4px rgba(20,22,26,.05);min-width:0}
+.t{font-weight:800;font-size:16px;line-height:1.4}.s{color:#6B7079;font-size:13.5px;line-height:1.55}.r{display:flex;justify-content:space-between;gap:10px;align-items:baseline}.r>:last-child{white-space:nowrap}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.nums div{background:#fff;border-radius:14px;padding:10px 6px;text-align:center;color:#6B7079;font-size:12.5px;box-shadow:0 1px 4px rgba(20,22,26,.05)}.nums b{display:block;color:#1A1C20;font-size:16px;font-variant-numeric:tabular-nums}
+button.site{display:block;width:100%;text-align:left;border:0;background:#fff}
+table{width:100%;border-collapse:collapse;font-size:14px}th{font-weight:600;color:#6B7079;font-size:12.5px;text-align:left}th,td{padding:7px 4px;border-bottom:1px solid #EEF0F3;vertical-align:top}tr:last-child td{border-bottom:0}.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+tr.cat td{background:#F7F8FA;font-weight:800;font-size:13px;color:#374151}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:52px;text-align:left;background:none;border:0;border-top:1px solid #EEF0F3;padding:9px 2px}.row:first-child{border-top:0}.row>span:first-child{min-width:0}
+.body{padding:2px 0 12px}.tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.tag{display:inline-block;border-radius:7px;padding:1px 7px;font-size:12px;font-weight:700;background:#EEF0F3;color:#4B5563}.tag.w{background:#FFF0D6;color:#8A5200}.tag.b{background:#EAF1FF;color:#1D4ED8}
+.warn{background:#FFF4E0;color:#6B4200;border-radius:14px;padding:12px;font-size:14px;line-height:1.55}.warn b{color:#4A2E00}.warn .tags{margin-top:9px}
+.mid{text-align:center;padding:60px 10px;color:#6B7079;line-height:1.7}
+a.lk{color:#1D4ED8;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;height:38px;padding:0 12px;border-radius:10px;background:#EAF1FF;font-size:14px}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#1A1C20;color:#fff;border-radius:12px;padding:11px 16px;font-size:14px;z-index:20;max-width:90vw}
+@media(max-width:360px){.nums b{font-size:14px}table{font-size:13px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="bar"><button type="button" class="bt home" id="home">← 나의 업무</button><h1 id="title">납품현황</h1><button type="button" class="bt" id="re" aria-label="새로 고침">↻</button></div>
+  <div class="find" id="find"><input type="search" id="q" placeholder="현장 · 업체 · 품목 찾기" autocomplete="off"><select id="per" aria-label="기간"></select></div>
+</header>
+<main class="wrap" id="main"></main>
+<div id="toast" hidden></div>
+<script>
+(function () {
+  'use strict';
+  var HOME = '1l1Z0XdvBUm-vXF6YFdUybZk47SJC4YaN', DATA = '납품현황_자료.json', SAID = '납품현황_확인.json';
+  var DIRS = ['1pNtsq8-1FEjYey-dGHsJfvdWnbcHD5Sa', '1nd8VKBT3dLx-rgfObAFpZrY_2pAUc8IP'], BOOK = '14AC17VtiIO5U49XeS8JJPjgmRfWJqvYA29FlJ3N-Aqw';
+  var AUTH = 'https://script.google.com/macros/s/AKfycbztVP9tHDkRD_dEHRdzmbQTwazQIBs0PdwT0_YRj_O16R98jEys5WT2czqfbAmxKKzb/exec', API = 'https://www.googleapis.com/drive/v3/files';
+  var XLSX_SRC = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+  var $ = function (i) { return document.getElementById(i); };
+  var nfc = function (s) { return String(s == null ? '' : s).normalize('NFC'); };
+  var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var num = function (v) { var n = Number(String(v == null ? '' : v).replace(/[^\d.\-]/g, '')); return isFinite(n) ? n : 0; };
+  var q_ = function (v) { return (Math.round(v * 100) / 100).toLocaleString('ko-KR'); }, won = function (v) { return Math.round(v).toLocaleString('ko-KR') + '원'; };
+  var eok = function (v) { return Math.abs(v) >= 1e8 ? (v / 1e8).toFixed(1).replace(/\.0$/, '') + '억' : Math.abs(v) >= 1e4 ? Math.round(v / 1e4).toLocaleString('ko-KR') + '만' : Math.round(v).toLocaleString('ko-KR'); };
+  var ls = function (k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) {} return null; };
+  var today = function () { return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date()); };
+  var gap = function (a, b) { var x = Date.parse(a), y = Date.parse(b); return isNaN(x) || isNaN(y) ? 9999 : Math.round((y - x) / 864e5); };
+  var md = function (d) { var m = /^(\d{4})-(\d\d)-(\d\d)/.exec(d || ''); return m ? (m[1] === today().slice(0, 4) ? '' : m[1].slice(2) + '년 ') + Number(m[2]) + '월 ' + Number(m[3]) + '일' : '날짜 없음'; };
+  var tt; function toast(m) { var e = $('toast'); e.textContent = m; e.hidden = false; clearTimeout(tt); tt = setTimeout(function () { e.hidden = true; }, 2600); }
+
+  /* ---- 로그인: 나의 업무에서 로그인한 것을 그대로 쓴다 ---- */
+  function needLogin() { try { sessionStorage.setItem('naeup_return', 'delivery.html'); } catch (e) {} var e = new Error('나의 업무에서 로그인해 주세요.'); e.login = true; return e; }
+  var tp = null;
+  function token(fresh) {
+    var c = null; try { c = JSON.parse(ls('naeup_at_v1') || 'null'); } catch (e) {}
+    if (!fresh && c && c.exp > Date.now() + 60000) return Promise.resolve(c.t);
+    if (tp) return tp; var rt = ls('naeup_rt_v1'); if (!rt) return Promise.reject(needLogin());
+    tp = fetch(AUTH, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'oauthRefresh', refresh_token: rt }) }).then(function (r) { return r.json(); }).then(function (r) {
+      tp = null; if (!r || !r.ok) { if (r && r.error === 'invalid_grant') throw needLogin(); throw new Error('로그인을 갱신하지 못했어요.'); }
+      ls('naeup_at_v1', JSON.stringify({ t: r.access_token, exp: Date.now() + (Number(r.expires_in || 3600) - 120) * 1000 })); return r.access_token;
+    }, function (e) { tp = null; throw e; });
+    return tp;
+  }
+  function net(url, o, again) {
+    return token(again).then(function (t) { o = o || {}; return fetch(url, Object.assign({ cache: 'no-store' }, o, { headers: Object.assign({ Authorization: 'Bearer ' + t }, o.headers || {}) })); }).then(function (r) {
+      if (r.status === 401 && !again) return net(url, o, true);
+      if (!r.ok) throw new Error('드라이브에서 읽지 못했어요. (' + r.status + ')'); return r.json();
+    });
+  }
+  function find(name) { return net(API + '?' + new URLSearchParams({ q: "'" + HOME + "' in parents and name='" + name + "' and trashed=false", orderBy: 'modifiedTime desc', pageSize: 1, fields: 'files(id)' })).then(function (r) { return (r.files || [])[0]; }); }
+  function readJson(name) { return find(name).then(function (f) { return f ? net(API + '/' + f.id + '?alt=media').then(function (d) { return { id: f.id, d: d }; }) : null; }); }
+
+  /* ---- 사람이 정한 것 ---- */
+  var said = {}, saidId = '';
+  function say(list) {   // [[파일 이름, 'out'|'in'|'ok'|'']]
+    return readJson(SAID).then(function (r) {
+      var d = (r && r.d) || { v: 1, x: {} }; d.x = d.x || {}; list.forEach(function (p) { if (p[1]) d.x[p[0]] = { a: p[1], at: today() }; else delete d.x[p[0]]; });
+      var body = JSON.stringify(d); said = d.x;
+      if (r) return net('https://www.googleapis.com/upload/drive/v3/files/' + r.id + '?uploadType=media&fields=id', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: body });
+      var b = 'np' + Date.now();
+      return net('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + b }, body: '--' + b + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify({ name: SAID, parents: [HOME], mimeType: 'application/json' }) + '\r\n--' + b + '\r\nContent-Type: application/json\r\n\r\n' + body + '\r\n--' + b + '--' });
+    });
+  }
+
+  /* ---- 이름 맞추기 ---- */
+  var ck = function (s) { return nfc(s).replace(/\(주\)|㈜|（주）|주식회사|\(유\)|유한회사|[\s\-_.·,()\[\]（）]/g, '').toLowerCase(); };
+  var REG = /^(?:울산광역시|부산광역시|경상남도|경상북도|경남|경북|울산시?|울주군?|김해시?|창원시?|거제시?|양산시?|밀양시?|부산시?|통영시?|창녕군?|함안군?|진주시?|사천시?|고성군?|경주시?|포항시?|마산|진해|합천군?|의령군?|김천시?|남해군?|하동군?|산청군?|거창군?|함양군?)(?=.{2})/;
+  var bare = function (s) { return nfc(s).replace(/[-_]?\s*(20\d{4,6})?[-_]?통합$/, '').replace(/\s*[(（][^)）]*[)）]\s*/g, ' ').replace(/\s+/g, ' ').trim(); };
+  function sk(s) { var t = bare(s).replace(/[\s\-_.·,~]/g, ''), o; do { o = t; t = t.replace(REG, ''); } while (t !== o); return t.replace(/현장|공사|사업|조성|신축|건립|설치|정비|부대토목|토목|일원|일대|도시개발/g, '') || t; }
+  function lcs(a, b) { var m = 0, p = []; for (var i = 1; i <= a.length; i++) { var c = []; for (var j = 1; j <= b.length; j++) { c[j] = a[i - 1] === b[j - 1] ? (p[j - 1] || 0) + 1 : 0; if (c[j] > m) m = c[j]; } p = c; } return m; }
+  function sameSite(a, b) { if (!a || !b) return false; if (a === b) return true; var n = Math.min(a.length, b.length); if (n >= 3 && (a.indexOf(b) >= 0 || b.indexOf(a) >= 0)) return true; var l = lcs(a, b); return l >= 3 && l >= n * 0.6; }
+  var base = function (f) { return nfc(f).replace(/\.(pdf|xlsx)$/i, '').replace(/^확인\s*[-_]\s*/, '').trim(); };
+  var GOODS = /관|맨\s*홀|연결구|단관|곡관|엘보|캡|밴드|슬라브|소켓|플랜지|사다리|자재\(/, MONEY = /보관증|선입금/;   // 마이너스인데 물건 이름이 아니면 돈을 뺀 줄 (선입금 · 먼저 발행한 금액 · 네고)
+  function shape(r) {
+    var g = 0, m = 0; r.items = r.items.map(function (x) { var i = { n: x[0], u: x[1], q: num(x[2]), p: num(x[3]), a: num(x[4]), t: x[5] || '', d: x[6] || '' }; i.money = i.a < 0 && (MONEY.test(i.n) || !GOODS.test(i.n)); if (i.money) m += i.a; else g += i.a; return i; });
+    r.goods = g; r.money = m; r.key = sk(r.site); return r;
+  }
+
+  /* ---- 자료 모으기 ---- */
+  var ALL = [], DOCS = [], FILES = null, META = {}, UNREAD = [];
+  function docs() {   // 문서대장의 거래명세서
+    return net('https://sheets.googleapis.com/v4/spreadsheets/' + BOOK + '/values/' + encodeURIComponent('문서대장!A2:Y')).then(function (r) {
+      return (r.values || []).filter(function (x) { return x[1] === 'TAX' && !(/^숨김/.test(x[24] || '') && x[4] !== '완료'); }).map(function (x) {
+        var it = []; try { it = JSON.parse(x[20] || x[22] || '[]') || []; } catch (e) {}
+        return shape({ f: x[0], doc: 1, date: String(x[3] || x[2] || '').slice(0, 10), sup: x[6] || '', co: nfc(x[13]), site: nfc(x[10]).replace(/\s+/g, ' '), total: num(x[19]), supply: 0, items: it.filter(function (i) { return i && i.name; }).map(function (i) { var q = num(i.qty) || 1, p = num(i.price); return [nfc(i.name), i.unit || 'EA', q, p, num(i.amount) || q * p, i.note || '']; }) });
+      }).filter(function (d) { return d.items.length; });
+    });
+  }
+  function files() {
+    return Promise.all(DIRS.map(function (d) {
+      var out = []; return (function page(t) { var p = { q: "'" + d + "' in parents and trashed=false", pageSize: 1000, fields: 'nextPageToken,files(id,name,webViewLink)' }; if (t) p.pageToken = t; return net(API + '?' + new URLSearchParams(p)).then(function (r) { out = out.concat(r.files || []); return r.nextPageToken ? page(r.nextPageToken) : out; }); })();
+    })).then(function (a) { var m = {}; a[0].concat(a[1]).forEach(function (f) { m[nfc(f.name)] = f; }); return m; });
+  }
+  function counted(r) { var a = (said[r.f] || {}).a; return a === 'out' ? false : a === 'in' ? true : !(r.dup || r.part || r.st) && r.items.length > 0; }
+  function settle() {   // 문서대장에만 있는 것 더하기, 아직 안 읽은 파일 찾기
+    var F = ALL.filter(function (r) { return !r.doc; });
+    ALL = F.concat(DOCS.filter(function (d) { return !F.some(function (r) { return ck(r.co) === ck(d.co) && Math.abs(gap(r.date, d.date)) <= 3 && (Math.abs(r.goods - d.goods) < 20 || sameSite(r.key, d.key)); }); }));
+    UNREAD = []; if (FILES) { var have = {}; F.forEach(function (r) { have[base(r.f)] = 1; }); Object.keys(FILES).forEach(function (n) { if (/거래명세/.test(n) && /\.(pdf|xlsx)$/i.test(n) && !have[base(n)] && !/^[.~]/.test(n)) UNREAD.push(n); }); }
+  }
+  function load() {
+    $('main').innerHTML = '<div class="mid">명세서를 불러오고 있어요…</div>';
+    return Promise.all([readJson(DATA), readJson(SAID).catch(function () { return null; }), docs().catch(function () { return []; })]).then(function (a) {
+      if (!a[0]) throw new Error('아직 정리된 자료가 없어요. 컴퓨터에서 월마감·경조사 프로그램을 켜면 만들어져요.');
+      META = a[0].d; said = (a[1] && a[1].d.x) || {}; DOCS = a[2]; ALL = (META.list || []).map(shape); settle(); draw();
+      files().then(function (m) { FILES = m; settle(); draw(true); }).catch(function () {});
+    }).catch(fail);
+  }
+  function fail(e) { $('main').innerHTML = '<div class="mid">' + esc(e.message || e) + '<br><br><button type="button" class="bt pri" id="go">' + (e.login ? '나의 업무로 가기' : '다시 불러오기') + '</button></div>'; $('go').onclick = function () { if (e.login) location.href = './'; else load(); }; }
+
+  /* ---- 현장별로 묶기: 같은 업체 안에서 현장 이름이 조금 달라도 하나로 ---- */
+  function groups(list) {
+    var by = {}, out = []; list.forEach(function (r) { (by[ck(r.co)] = by[ck(r.co)] || []).push(r); });
+    Object.keys(by).forEach(function (c) {
+      var gs = []; by[c].slice().sort(function (a, b) { return b.key.length - a.key.length; }).forEach(function (r) {
+        var g = gs.filter(function (x) { return r.key ? x.keys.some(function (k) { return sameSite(k, r.key); }) : x.none; })[0];
+        if (!g) gs.push(g = { keys: [], none: !r.key, ships: [] }); if (r.key) g.keys.push(r.key); g.ships.push(r);
+      });
+      gs.forEach(function (g) {
+        g.ships.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)) || a.f.localeCompare(b.f); });
+        var n = {}; g.ships.forEach(function (r) { var s = bare(r.site); if (s) n[s] = (n[s] || 0) + 1; }); var nm = Object.keys(n).sort(function (a, b) { return n[b] - n[a] || b.length - a.length; })[0];
+        g.co = g.ships[0].co; g.site = nm || (g.ships[0].region ? g.ships[0].region + ' ' : '') + g.co; g.noname = !nm; g.id = c + '|' + (g.none ? '' : g.keys[0]); g.last = g.ships[0].date; g.first = g.ships[g.ships.length - 1].date;
+        g.goods = g.ships.reduce(function (s, r) { return s + r.goods; }, 0); g.money = g.ships.reduce(function (s, r) { return s + r.money; }, 0); out.push(g);
+      });
+    });
+    return out.sort(function (a, b) { return String(b.last).localeCompare(String(a.last)); });
+  }
+  var per = '', lim = 20, open = '', shown = {};
+  function within() { var y = today().slice(0, 4), f = ''; if (/^\d{4}$/.test(per)) return ALL.filter(function (r) { return counted(r) && String(r.date).slice(0, 4) === per; }); if (per === '3m') { var d = new Date(Date.now() - 92 * 864e5); f = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(d); } return ALL.filter(function (r) { return counted(r) && String(r.date) >= f; }); }
+  function match(gs, kw) {
+    var w = nfc(kw).toLowerCase().split(/\s+/).filter(Boolean); if (!w.length) return gs;
+    return gs.filter(function (g) { if (!g.hay) { var h = [g.site, g.co].concat(g.ships.map(function (r) { return r.site + ' ' + r.f + ' ' + (r.region || '') + ' ' + r.items.map(function (i) { return i.n; }).join(' '); })).join(' ').toLowerCase(); g.hay = h + ' ' + h.replace(/\s+/g, ''); } return w.every(function (x) { return g.hay.indexOf(x) >= 0; }); });
+  }
+
+  /* ---- 확인할 것 ---- */
+  function asks() {
+    var byF = {}; ALL.forEach(function (r) { byF[r.f] = r; }); var a = [];
+    ALL.forEach(function (r) {
+      if (said[r.f] || !(!r.dup && !r.part && !r.st)) return;
+      var o = r.like && byF[r.like], nm = '<b>' + esc(bare(r.site) || r.co) + '</b>';
+      if (o && !said[o.f] && counted(r)) a.push('<div class="warn">' + nm + ' 명세서가 두 번 들어간 것 같아요.<br>' + [o, r].sort(function (x, y) { return String(x.date).localeCompare(String(y.date)); }).map(function (x) { return md(x.date) + ' ' + esc(x.co) + ' ' + won(x.goods); }).join(' / ') + '<br>' + (r.re ? '품목과 단가가 같고, 뒤 명세서에는 먼저 발행한 금액을 뺀 줄이 있어요.' : '품목과 수량이 똑같아요.') + '<div class="tags">' + btn('하나만 세기', 'out', r.f) + btn('둘 다 맞아요', 'in', r.f) + link(String(o.date) <= String(r.date) ? o : r, '앞 것 보기') + link(String(o.date) <= String(r.date) ? r : o, '뒤 것 보기') + '</div></div>');
+      else if (r.why) a.push('<div class="warn">' + nm + ' ' + md(r.date) + ' 명세서<br>' + ({ head: '위쪽 합계금액(' + won(num(r.total)) + ')과 표 합계(' + won(r.supply * 1.1) + ', 부가세 포함)가 달라요.', sum: '읽은 품목 합계(' + won(r.supply) + ')가 문서 합계(' + won(num(r.total)) + ')와 안 맞아요.', diff: '보낸 PDF와 엑셀의 금액이 달라요.', none: '글자를 읽지 못했어요. 사진으로 된 PDF일 수 있어요.' }[r.why] || '확인이 필요해요.') + '<div class="tags">' + btn('확인했어요', 'ok', r.f) + (r.items.length ? btn('빼기', 'out', r.f) : '') + link(r, '원본 보기') + '</div></div>');
+    });
+    if (UNREAD.length) a.push('<div class="warn">새 명세서 <b>' + UNREAD.length + '개</b>를 아직 안 읽었어요. 컴퓨터에서 월마감·경조사 프로그램이 켜져 있으면 10분 안에 읽어요.</div>');
+    return a;
+  }
+  function btn(t, a, f) { return '<button type="button" class="bt sm' + (a === 'out' ? ' pri' : '') + '" data-say="' + a + '" data-f="' + esc(f) + '">' + t + '</button>'; }
+  function link(r, t) { var f = FILES && FILES[r.f]; return f && /^https:\/\/(drive|docs)\.google\.com\//.test(f.webViewLink || '') ? '<a class="lk" target="_blank" rel="noopener" href="' + esc(f.webViewLink) + '">' + t + '</a>' : ''; }
+
+  /* ---- 그리기 ---- */
+  function draw(keep) { var y = scrollY; $('re').hidden = false; if (open) drawSite(); else drawList(); if (keep) scrollTo(0, y); }
+  function drawList() {
+    $('title').textContent = '납품현황'; $('find').hidden = false; $('home').textContent = '← 나의 업무';
+    var list = within(), gs = groups(list), kw = $('q').value, hit = match(gs, kw), ships = hit.reduce(function (n, g) { return n + g.ships.length; }, 0), sum = hit.reduce(function (n, g) { return n + g.goods; }, 0), a = kw ? [] : asks(), more = a.length > 2 && !shown.asks;
+    $('main').innerHTML = (more ? a.slice(0, 1) : a).join('') + (more ? '<button type="button" class="bt" data-asks>확인할 것 ' + a.length + '개 모두 보기</button>' : '') +
+      '<div class="nums"><div>현장<b>' + hit.length + '곳</b></div><div>명세서<b>' + ships + '장</b></div><div>공급가<b>' + eok(sum) + '원</b></div></div>' +
+      (hit.length ? hit.slice(0, lim).map(function (g) { return '<button type="button" class="card site" data-site="' + esc(g.id) + '"><div class="t">' + esc(g.site) + '</div><div class="r s"><span>' + (g.noname ? '현장 이름 없음' : esc(g.co)) + '</span><span>' + md(g.last) + '</span></div><div class="r" style="margin-top:4px"><span class="s">' + g.ships.length + '번 납품</span><b>' + won(g.goods) + '</b></div></button>'; }).join('') : '<div class="mid">찾는 납품이 없어요.</div>') +
+      (hit.length > lim ? '<button type="button" class="bt" data-more>더 보기 (' + (hit.length - lim) + '곳)</button>' : '') +
+      '<div class="s" style="text-align:center">' + esc(stamp()) + '</div>';
+  }
+  function stamp() { var d = new Date(META.at); return isNaN(d) ? '' : new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(d) + '에 읽은 명세서까지'; }
+  var CATS = [['관', /복합관|직관|PFP관|파형강관|이중벽관|다중벽관/], ['연결구 · 이음', /연결구|소켓|커플링|밴드|이음/], ['곡관 · 이형관', /곡관|엘보|T자|티$|티\s|편락|악단|플랜지|캡/], ['맨홀', /맨\s*[홀홓]|단관|높이\s*조절|지관|슬라브|사다리|펌프장|부관/], ['그 밖', /./]];
+  function sumItems(ships) {
+    var m = {}, o = []; ships.forEach(function (r) { r.items.forEach(function (i) { if (i.money) return; var k = i.n.toLowerCase().replace(/유리\s*섬유/g, '유리섬유').replace(/[\s()\[\],]/g, '').replace(/[dø](?=\d{2,})/g, '').replace(/하수|상수/g, function (x) { return x; }) + '|' + i.u.toLowerCase(); if (!m[k]) { m[k] = { n: i.n, u: i.u, q: 0, a: 0 }; o.push(m[k]); } m[k].q += i.q; m[k].a += i.a; }); });
+    var c = CATS.map(function (x) { return { t: x[0], l: [] }; }); o.forEach(function (i) { var h = /맨\s*[홀홓]|단관/.test(i.n) ? 3 : CATS.findIndex(function (x) { return x[1].test(i.n); }); c[h].l.push(i); });
+    c.forEach(function (x) { x.l.sort(function (a, b) { return a.n.localeCompare(b.n, 'ko', { numeric: true }); }); }); return c.filter(function (x) { return x.l.length; });
+  }
+  function rows(l) { return '<table><thead><tr><th>품목</th><th class="n">수량</th><th class="n">금액</th></tr></thead><tbody>' + l.map(function (i) { return '<tr><td>' + esc(i.n) + (i.t || i.d ? '<div class="s">' + esc([i.d ? md(i.d) : '', i.t].filter(Boolean).join(' · ')) + '</div>' : '') + '</td><td class="n">' + q_(i.q) + ' ' + esc(i.u) + '</td><td class="n">' + Math.round(i.a).toLocaleString('ko-KR') + '</td></tr>'; }).join('') + '</tbody></table>'; }
+  function now() { return groups(within()).filter(function (g) { return g.id === open; })[0]; }
+  function drawSite() {
+    var g = now(); if (!g) { open = ''; return drawList(); }
+    $('title').textContent = g.site; $('find').hidden = true; $('home').textContent = '← 목록';
+    var c = sumItems(g.ships), all = shown.items, n = c.reduce(function (s, x) { return s + x.l.length; }, 0), left = all ? 1e9 : 14;
+    var inn = {}; ALL.forEach(function (r) { if (r.part && !counted(r)) (inn[r.part] = inn[r.part] || []).push(r); });
+    $('main').innerHTML = '<section class="card"><div class="t">' + esc(g.site) + '</div><div class="s">' + esc(g.co) + '<br>' + md(g.first) + (g.first === g.last ? '' : ' ~ ' + md(g.last)) + ' · ' + g.ships.length + '번 납품</div><div class="r" style="margin-top:6px"><span class="s">공급가 합계</span><b style="font-size:18px">' + won(g.goods) + '</b></div>' + (g.money ? '<div class="r s"><span>선입금 등 뺀 돈</span><span>' + won(g.money) + '</span></div>' : '') + '<div class="acts" style="margin-top:10px"><button type="button" class="bt sm" data-copy>글로 복사</button><button type="button" class="bt sm" data-xls>엑셀 저장</button></div></section>' +
+      '<section class="card"><div class="t" style="margin-bottom:6px">품목 합계</div><table><thead><tr><th>품목</th><th class="n">수량</th><th class="n">금액</th></tr></thead><tbody>' + c.map(function (x) { if (left <= 0) return ''; var l = x.l.slice(0, left); left -= l.length; return '<tr class="cat"><td colspan="3">' + x.t + '</td></tr>' + l.map(function (i) { return '<tr><td>' + esc(i.n) + '</td><td class="n">' + q_(i.q) + ' ' + esc(i.u) + '</td><td class="n">' + Math.round(i.a).toLocaleString('ko-KR') + '</td></tr>'; }).join(''); }).join('') + '</tbody></table>' + (!all && n > 14 ? '<button type="button" class="bt" style="width:100%;margin-top:8px" data-items>품목 ' + n + '가지 모두 보기</button>' : '') + '</section>' +
+      '<section class="card"><div class="t" style="margin-bottom:2px">명세서</div>' + g.ships.map(function (r) {
+        var on = shown[r.f], p = inn[r.f] || [];
+        return '<button type="button" class="row" data-ship="' + esc(r.f) + '" aria-expanded="' + !!on + '"><span><b>' + md(r.date) + '</b>' + (r.doc ? ' <span class="tag">앱 문서</span>' : r.k === 'xlsx' && !/\.pdf$/i.test(r.f) ? ' <span class="tag">엑셀만</span>' : '') + (r.why && !said[r.f] ? ' <span class="tag w">확인</span>' : '') + '<div class="s">' + esc((r.items[0] || {}).n || '') + (r.items.length > 1 ? ' 외 ' + (r.items.length - 1) : '') + '</div></span><span class="n">' + won(r.goods) + '</span></button>' +
+          (on ? '<div class="body">' + rows(r.items) + (p.length ? '<div class="s" style="margin-top:8px">이 명세서에 들어 있는 중간 명세서: ' + p.map(function (x) { return md(x.date) + ' ' + won(x.supply); }).join(' · ') + '</div>' : '') + '<div class="tags">' + link(r, '원본 보기') + (r.doc ? '<button type="button" class="bt sm" data-doc="' + esc(r.f) + '">거래명세서 열기</button>' : btn('이 명세서 빼기', 'out', r.f).replace(' pri', '')) + '</div></div>' : '');
+      }).join('') + '</section>' + gone(g);
+  }
+  function gone(g) { var l = ALL.filter(function (r) { return (said[r.f] || {}).a === 'out' && r.items.length && ck(r.co) === ck(g.co) && (g.none ? !r.key : g.keys.some(function (k) { return sameSite(k, r.key); })); }); return l.length ? '<section class="card"><div class="s">뺀 명세서</div>' + l.map(function (r) { return '<div class="row"><span>' + md(r.date) + ' ' + won(r.supply) + '</span>' + btn('다시 넣기', '', r.f) + '</div>'; }).join('') + '</section>' : ''; }
+  function text(g) { var L = ['[' + g.site + '] 납품현황', g.co, md(g.first) + ' ~ ' + md(g.last) + ' (' + g.ships.length + '번)', '']; sumItems(g.ships).forEach(function (c) { L.push('■ ' + c.t); c.l.forEach(function (i) { L.push('- ' + i.n + ' : ' + q_(i.q) + i.u); }); }); L.push('', '공급가 합계 ' + won(g.goods)); return L.join('\n'); }
+  function xls(g) {
+    var go = function () {
+      var X = window.XLSX, wb = X.utils.book_new(), a = [['현장', g.site], ['거래처', g.co], ['기간', g.first + ' ~ ' + g.last], [], ['구분', '품목', '단위', '수량', '금액']]; sumItems(g.ships).forEach(function (c) { c.l.forEach(function (i) { a.push([c.t, i.n, i.u, i.q, Math.round(i.a)]); }); }); a.push([], ['', '공급가 합계', '', '', Math.round(g.goods)]);
+      var b = [['날짜', '품목', '단위', '수량', '단가', '금액', '비고', '명세서']]; g.ships.slice().reverse().forEach(function (r) { r.items.forEach(function (i) { b.push([i.d || r.date, i.n, i.u, i.q, i.p, Math.round(i.a), i.t, r.doc ? '앱 문서' : r.f]); }); });
+      var s1 = X.utils.aoa_to_sheet(a), s2 = X.utils.aoa_to_sheet(b); s1['!cols'] = [{ wch: 13 }, { wch: 40 }, { wch: 7 }, { wch: 9 }, { wch: 14 }]; s2['!cols'] = [{ wch: 11 }, { wch: 40 }, { wch: 7 }, { wch: 9 }, { wch: 11 }, { wch: 13 }, { wch: 14 }, { wch: 50 }];
+      X.utils.book_append_sheet(wb, s1, '품목 합계'); X.utils.book_append_sheet(wb, s2, '명세서별'); X.writeFile(wb, '납품현황_' + g.site.replace(/[\\/:*?"<>|\n]/g, ' ').slice(0, 40).trim() + '.xlsx');
+    };
+    if (window.XLSX) return go(); toast('엑셀을 만들고 있어요'); var s = document.createElement('script'); s.src = XLSX_SRC; s.onload = go; s.onerror = function () { toast('엑셀 도구를 받지 못했어요'); }; document.head.appendChild(s);
+  }
+
+  /* ---- 누르기 ---- */
+  $('home').onclick = function () { if (open) history.back(); else location.href = './'; };
+  $('re').onclick = function () { FILES = null; load(); };
+  var qt; $('q').oninput = function () { clearTimeout(qt); qt = setTimeout(function () { lim = 20; drawList(); }, 180); };
+  $('per').onchange = function () { per = this.value; lim = 20; ls('delivery_per', per); draw(); };
+  addEventListener('popstate', function (e) { open = (e.state && e.state.site) || ''; shown = {}; draw(); scrollTo(0, open ? 0 : (drawList.y || 0)); });
+  $('main').addEventListener('click', function (e) {
+    var t = e.target.closest('button'); if (!t) return; var d = t.dataset;
+    if (d.site !== undefined) { drawList.y = scrollY; open = d.site; shown = {}; history.pushState({ site: open }, ''); draw(); scrollTo(0, 0); }
+    else if (d.more !== undefined) { lim += 40; draw(true); } else if (d.asks !== undefined) { shown.asks = 1; draw(true); } else if (d.items !== undefined) { shown.items = 1; draw(true); }
+    else if (d.ship !== undefined) { shown[d.ship] = !shown[d.ship]; draw(true); }
+    else if (d.say !== undefined) { t.disabled = true; say([[d.f, d.say]]).then(function () { toast(d.say === 'out' ? '뺐어요. 그 현장 화면 아래에서 다시 넣을 수 있어요' : '기억했어요'); draw(true); }).catch(function (x) { t.disabled = false; toast(x.message || '저장하지 못했어요'); }); }
+    else if (d.doc !== undefined) { try { sessionStorage.setItem('naeup_open_doc', d.doc); } catch (x) {} location.href = './'; }
+    else if (d.copy !== undefined) { var g = now(); navigator.clipboard.writeText(text(g)).then(function () { toast('복사했어요. 카톡에 붙여 넣으세요'); }, function () { toast('복사하지 못했어요'); }); }
+    else if (d.xls !== undefined) xls(now());
+  });
+  (function () { var y = Number(today().slice(0, 4)); $('per').innerHTML = [['', '전체'], [y, '올해'], [y - 1, '작년'], ['3m', '최근 3개월']].map(function (o) { return '<option value="' + o[0] + '">' + o[1] + '</option>'; }).join(''); var s = ls('delivery_per'); if (s && $('per').querySelector('option[value="' + s + '"]')) $('per').value = per = s; var q = new URLSearchParams(location.search).get('q'); if (q) { $('q').value = q; per = ''; $('per').value = ''; } history.replaceState(null, ''); })();
+  load();
+})();
+</script>
+</body>
+</html>

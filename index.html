@@ -293,7 +293,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20270101-1625';
+var APP_BUILD = '20270101-1636';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -1416,25 +1416,6 @@ details.tax-fold > .tax-step-card { margin:0 8px 8px !important; }
 .near-pop b { font-size:13.5px; } .near-pop small { color:#64748B; }
 .near-pop .acts { display:flex; gap:4px; margin-top:6px; } .near-pop .acts a, .near-pop .acts button { flex:1; font-size:11.5px; font-weight:800; padding:5px 4px; border:1px solid #CBD5E1; border-radius:6px; background:#fff; color:#0F172A; text-decoration:none; text-align:center; cursor:pointer; white-space:nowrap; }
 .near-me-dot { width:16px; height:16px; border-radius:50%; background:#2563EB; border:3px solid #fff; box-shadow:0 0 0 2px rgba(37,99,235,.35), 0 0 10px rgba(37,99,235,.6); }
-/* [현장별 납품 현황] */
-.dlv-site { background:#fff; border:1px solid var(--border); border-left:4px solid #1F5FD6; border-radius:10px; padding:10px 12px; margin-bottom:7px; cursor:pointer; }
-.dlv-site .t { font-size:14.5px; font-weight:900; color:#0F172A; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.dlv-site .s { font-size:12px; color:#64748B; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.dlv-site .r { display:flex; justify-content:space-between; align-items:center; margin-top:4px; font-size:12.5px; font-weight:800; color:#1F5FD6; }
-.dlv-box { background:#fff; border:1px solid var(--border); border-radius:10px; padding:10px; margin-bottom:10px; }
-.dlv-box h4 { margin:0 0 6px; font-size:13.5px; font-weight:900; color:#1F5FD6; }
-.dlv-tbl { width:100%; border-collapse:collapse; font-size:12.5px; table-layout:fixed; }
-.dlv-tbl th { background:#EAF1FD; color:#155E75; font-weight:900; padding:6px 4px; border-bottom:1px solid #A5F3FC; text-align:left; }
-.dlv-tbl td { padding:6px 4px; border-bottom:1px dashed #E2E8F0; vertical-align:top; word-break:break-all; }
-.dlv-tbl .n { text-align:right; white-space:nowrap; }
-.dlv-tbl tfoot td { font-weight:900; border-top:1.5px solid #1F5FD6; border-bottom:none; }
-.dlv-ship { border-bottom:1px dashed #E2E8F0; padding:7px 2px; }
-.dlv-ship .h { display:flex; justify-content:space-between; gap:6px; font-size:13px; font-weight:800; cursor:pointer; }
-.dlv-ship .b { display:none; font-size:12px; color:#334155; padding:6px 0 0 8px; line-height:1.6; }
-.dlv-ship.open .b { display:block; }
-.dlv-actions { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; }
-.dlv-actions button { height:40px; border-radius:8px; font-size:13px; font-weight:900; cursor:pointer; padding:0 12px; border:1px solid #1F5FD6; background:#fff; color:#1F5FD6; }
-.dlv-actions button.main { background:#1F5FD6; color:#fff; border:none; }
 /* [입금 문자 확인] */
 .bm-card { background:#fff; border:1px solid #BBF7D0; border-radius:10px; padding:10px; margin-top:8px; }
 .bm-card.done { opacity:.6; }
@@ -3052,7 +3033,7 @@ var allDeposits = [];
 var currentDepositSupplierFilter = 'ALL';
 var currentProjectRegionFilter = '전체';
 var taxBatchQueue = [];
-var subSections = ['manualAddSection', 'updateSection', 'generalLogSection', 'contactBookSection', 'taxInvoiceSection', 'extractInboxSection', 'deliverySection', 'gyeongjoSection'];
+var subSections = ['manualAddSection', 'updateSection', 'generalLogSection', 'contactBookSection', 'taxInvoiceSection', 'extractInboxSection', 'gyeongjoSection'];
 var defaultCompanyProfiles = {
 others: {
 key: "others",
@@ -9449,24 +9430,6 @@ showToast('❌ 주문서 분석 오류: ' + (err.message || err));
 </script>
 
 <!-- ==================== [§3-X] 📥 추출함: 카톡·메일 파일 자동 분류 목록 ==================== -->
-<!-- [§22] 현장별 납품 현황 -->
-<div class="card" id="deliverySection" style="display:none;">
-<div class="section-title" style="color:#1F5FD6; font-size:16px;">
-<span>📦 현장별 납품 현황</span>
-<button type="button" class="btn-close-unified" onclick="closeSection('deliverySection')">닫기</button>
-</div>
-<div style="font-size:12px; color:#475569; margin-bottom:8px; line-height:1.5;">거래명세서(출고)로 저장된 내용을 모아 현장별로 보여 줘요. 현장·업체·담당자·품목 이름으로 찾을 수 있어요.</div>
-<div style="display:flex; gap:6px; margin-bottom:8px;">
-<input type="text" id="dlvSearch" placeholder="🔍 현장·업체·담당자·품목 검색" oninput="renderDeliveryList()" style="flex:1; min-width:0; height:42px; padding:0 10px; border:1.5px solid #1F5FD6; border-radius:8px; font-size:14px;" />
-<select id="dlvPeriod" onchange="renderDeliveryList()" style="height:42px; border:1px solid #CBD5E1; border-radius:8px; padding:0 6px; font-weight:800; background:#fff;">
-<option value="all">전체 기간</option><option value="year">올해</option><option value="6m">최근 6개월</option><option value="3m">최근 3개월</option>
-</select>
-</div>
-<div id="dlvPastBar" style="display:block; margin:6px 0 10px; padding:10px 12px; background:#F0F9FF; border:1px solid #BAE6FD; border-radius:10px; font-size:13px; color:#0F172A; line-height:1.6;"></div>
-<div id="dlvList"></div>
-<div id="dlvDetail" style="display:none;"></div>
-</div>
-
 <div class="card" id="extractInboxSection" style="display:none;">
 <div class="section-title" style="color:#5B21B6; font-size:16px;">
 <span>📥 추출함</span>
@@ -14882,54 +14845,44 @@ paidDate: m.date, note: m.note, partialReceived: partial });
 }
 
 
-// ==================== [§22] 현장별 납품 현황 (거래명세서 모아보기) ====================
-var dlvCurrentKey = '';
+// ==================== [§22] 납품현황 (2027-01-01 delivery.html로 옮김. 메뉴 [내 앱]) ====================
+// 이 화면에는 견적관리('납품' 표시)와 주변업체('마지막 납품')가 쓰는 계산만 남김
+// 지난 납품: 컴퓨터의 월마감·경조사 프로그램이 명세서를 읽어 둔 드라이브 '나의_업무/납품현황_자료.json' (읽기만 함)
 var dlvPast = null;
+function openDeliveryHistory(keyword) {
+try { v3CloseMenu(); } catch (e) {}
+location.href = 'delivery.html' + (keyword ? '?q=' + encodeURIComponent(keyword) : '');
+}
+var dlvPastWait_ = null;
 function loadPastShipments_(cb) {
-if (typeof google === 'undefined' || !google.script) return;
-google.script.run.withSuccessHandler(function(res) {
-dlvPast = (res && res.success) ? res : { list: [], counts: {} };
-renderPastBar_();
-if (cb) cb();
-}).withFailureHandler(function() { dlvPast = { list: [], counts: {} }; renderPastBar_(); }).getPastShipmentsBackend();
-}
-function renderPastBar_(msg) {
-var bar = document.getElementById('dlvPastBar'); if (!bar) return;
-var c = (dlvPast && dlvPast.counts) || {};
-var read = (c['정상'] || 0) + (c['합계보정'] || 0) + (c['확인필요'] || 0) + (c['읽기실패'] || 0) + (c['중복'] || 0);
-var probs = (dlvPast && dlvPast.list || []).filter(function(x) { return x.status === '확인필요' || x.status === '읽기실패'; });
-bar.innerHTML = (msg ? '<b>' + msg + '</b><br>' : '') +
-'📂 드라이브 거래명세서(PDF·엑셀): ' + (read ? '읽음 ' + read + '건 (반영 ' + ((c['정상'] || 0) + (c['합계보정'] || 0) + (c['확인필요'] || 0)) + (c['합계보정'] ? ' · 문서 합계로 넣음 ' + c['합계보정'] : '') + ' · 중복 ' + (c['중복'] || 0) + (probs.length ? ' · <a href="#" onclick="togglePastProblems_(); return false;" style="color:#B45309; font-weight:900;">확인 필요 ' + probs.length + '</a>' : '') + ')' : '아직 안 읽었어요') +
-' <button type="button" onclick="runPastImport_()" id="btnPastImport" style="margin-left:4px; height:28px; padding:0 10px; border-radius:6px; border:1px solid #1F5FD6; background:#fff; color:#1F5FD6; font-weight:900; cursor:pointer;">' + (read ? '🔄 새 명세서 읽기' : '📥 예전 명세서 읽기') + '</button>' +
-'<div id="dlvPastProblems" style="display:none; margin-top:6px;">' + probs.map(function(x) {
-return '<div style="padding:3px 0; border-top:1px dashed #BAE6FD;">⚠️ <a href="https://drive.google.com/file/d/' + x.fileId + '/view" target="_blank">' + dlvEsc_(x.name) + '</a><br><small style="color:#64748B;">' + dlvEsc_(x.status + ' · ' + x.memo) + '</small></div>';
-}).join('') + (probs.length ? '<button type="button" onclick="runPastImport_(true)" style="margin-top:4px; height:28px; padding:0 10px; border-radius:6px; border:1px solid #B45309; background:#fff; color:#B45309; font-weight:800; cursor:pointer;">못 읽은 것 다시 읽기 (AI)</button>' : '') + '</div>';
-}
-function togglePastProblems_() { var d = document.getElementById('dlvPastProblems'); if (d) d.style.display = d.style.display === 'none' ? 'block' : 'none'; }
-var dlvPastLeft_ = null;
-function runPastImport_(retry, round) {
-round = round || 1;
-renderPastBar_('⏳ 예전 PDF 읽는 중... ' + (dlvPastLeft_ != null ? '남은 PDF 약 ' + dlvPastLeft_ + '건 · ' : '') + '1분마다 화면이 바뀌어요. 창을 닫지 말아 주세요');
-var b = document.getElementById('btnPastImport'); if (b) b.disabled = true;
-google.script.run.withSuccessHandler(function(r) {
-if (!r || !r.success) { renderPastBar_('❌ ' + ((r && r.message) || '읽지 못했어요')); return; }
-dlvPastLeft_ = r.remaining;
-if (r.remaining > 0 && round < 300) { loadPastShipments_(function() { if (document.getElementById('dlvList').style.display !== 'none') renderDeliveryList(); runPastImport_(false, round + 1); }); return; }
-loadPastShipments_(function() {
-if (document.getElementById('dlvList').style.display !== 'none') renderDeliveryList();
-renderPastBar_('✅ 다 읽었어요 (전체 PDF ' + r.totalPdf + '건)');
+if (dlvPast) { if (cb) cb(); return; }
+if (!window.__naeupToken) return;
+if (!dlvPastWait_) dlvPastWait_ = window.__naeupToken().then(function(t) {
+var api = 'https://www.googleapis.com/drive/v3/files', o = { cache: 'no-store', headers: { Authorization: 'Bearer ' + t } };
+var get = function(name) {
+return fetch(api + '?' + new URLSearchParams({ q: "'1l1Z0XdvBUm-vXF6YFdUybZk47SJC4YaN' in parents and name='" + name + "' and trashed=false", orderBy: 'modifiedTime desc', pageSize: 1, fields: 'files(id)' }), o)
+.then(function(r) { return r.ok ? r.json() : {}; }).then(function(r) { var f = (r.files || [])[0]; return f ? fetch(api + '/' + f.id + '?alt=media', o).then(function(x) { return x.ok ? x.json() : null; }) : null; });
+};
+return Promise.all([get('납품현황_자료.json'), get('납품현황_확인.json')]);
+}).then(function(a) {
+var said = (a[1] && a[1].x) || {};
+dlvPast = { list: ((a[0] && a[0].list) || []).filter(function(r) { var x = (said[r.f] || {}).a; return x === 'in' || (x !== 'out' && !r.dup && !r.part && !r.st); }).map(function(r) {
+return { status: '정상', fileId: r.f, date: r.date, company: r.co, site: r.site, region: r.region || '', supply: r.supply, total: r.total, items: (r.items || []).map(function(i) { return { name: i[0], unit: i[1], qty: i[2], price: i[3], amount: i[4], note: i[5] || '', day: i[6] || '' }; }) };
+}) };
 });
-}).withFailureHandler(function(err) { renderPastBar_('❌ ' + (err.message || err) + ' — 다시 누르면 이어서 읽어요'); })
-.importPastStatementsBackend({ retryProblems: !!retry && round === 1 });
+dlvPastWait_.then(function() { if (cb) cb(); }, function() { dlvPastWait_ = null; });
 }
+// 납품현황에서 [앱 문서 열기]를 누르고 돌아왔을 때: 그 거래명세서를 바로 엶
+(function() {
+var id = ''; try { id = sessionStorage.getItem('naeup_open_doc') || ''; sessionStorage.removeItem('naeup_open_doc'); } catch (e) {}
+if (!id) return;
+var n = 0, t = setInterval(function() {
+if (++n > 60) { clearInterval(t); return; }
+if ((allDocRecords || []).some(function(r) { return String(r.id) === id; })) { clearInterval(t); openDocWriterFromSaved(id); }
+}, 500);
+})();
 function dlvNum_(v) { return Number(String(v == null ? '' : v).replace(/[^\d.-]/g, '')) || 0; }
-// 현장명 끝의 차수 번호 (1)·(2)·(10) 는 같은 현장으로 묶기 위해 떼어냄
-// (8)·(10)·(6-1)·(5-3)·(2차) 처럼 끝에 붙은 차수 번호
-var DLV_NO_RE_ = /\s*[\(（]\s*(\d{1,3}(?:\s*[-~_]\s*\d{1,3})?)\s*(?:차)?\s*[\)）]\s*$/;
-function dlvSiteBase_(s) { return String(s || '').replace(/\s+/g, ' ').replace(DLV_NO_RE_, '').trim(); }
-function dlvSiteNo_(s) { var m = String(s || '').match(DLV_NO_RE_); return m ? m[1].replace(/\s+/g, '') : ''; }
 function dlvKey_(s) { return String(s || '').replace(/\(주\)|㈜|주식회사/g, '').replace(/[\s\-_.·,()\[\]]/g, '').toLowerCase(); }
-function dlvEsc_(v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 // 출고 1건 = { id, src:'doc'|'tax', date, site, company, contact, items:[{name,unit,qty,price,amount,note}], total }
 function collectShipments_() {
 var out = [];
@@ -14992,148 +14945,7 @@ out.push({ id: tx.id, src: 'tax', date: tx.writeDate || '', site: String(tx.rema
 });
 return out;
 }
-function groupShipmentsBySite_(list) {
-var map = {}, order = [];
-list.forEach(function(sh) {
-var key = dlvKey_(dlvSiteBase_(sh.site)) || ('업체:' + dlvKey_(sh.company));
-if (!map[key]) { map[key] = { key: key, site: dlvSiteBase_(sh.site) || '(현장명 없음)', companies: [], contacts: [], ships: [] }; order.push(key); }
-var g = map[key];
-g.ships.push(sh);
-if (sh.company && !g.companies.some(function(c) { return dlvKey_(c) === dlvKey_(sh.company); })) g.companies.push(sh.company);
-String(sh.contact || '').split('/').map(function(x) { return x.trim(); }).filter(Boolean).forEach(function(c) { if (g.contacts.indexOf(c) === -1) g.contacts.push(c); });
-});
-return order.map(function(k) {
-var g = map[k];
-g.ships.sort(function(a, b) { return String(a.date).localeCompare(String(b.date)); });
-g.first = g.ships[0].date; g.last = g.ships[g.ships.length - 1].date;
-g.total = g.ships.reduce(function(a, x) { return a + (x.total || 0); }, 0);
-g.supply = g.ships.reduce(function(a, x) { return a + x.items.reduce(function(b, i) { return b + i.amount; }, 0); }, 0);
-return g;
-}).sort(function(a, b) { return String(b.last).localeCompare(String(a.last)); });
-}
-function sumItems_(ships) {
-var map = {}, order = [];
-ships.forEach(function(sh) { sh.items.forEach(function(it) {
-var k = it.name.replace(/\s+/g, '') + '|' + it.unit;
-if (!map[k]) { map[k] = { name: it.name, unit: it.unit, qty: 0, amount: 0 }; order.push(k); }
-map[k].qty += it.qty; map[k].amount += it.amount;
-}); });
-return order.map(function(k) { return map[k]; });
-}
-function dlvFiltered_() {
-var per = (document.getElementById('dlvPeriod') || {}).value || 'all';
-var from = '';
-var now = new Date();
-if (per === 'year') from = now.getFullYear() + '-01-01';
-else if (per === '6m' || per === '3m') { var d = new Date(now.getTime() + 9 * 3600000); d.setUTCMonth(d.getUTCMonth() - (per === '6m' ? 6 : 3)); from = d.toISOString().slice(0, 10); }
-var list = collectShipments_().filter(function(sh) { return !from || String(sh.date) >= from; });
-var kw = String((document.getElementById('dlvSearch') || {}).value || '').trim().toLowerCase();
-var groups = groupShipmentsBySite_(list);
-if (!kw) return groups;
-var words = kw.split(/\s+/).filter(Boolean);
-return groups.filter(function(g) {
-var hay = [g.site, g.companies.join(' '), g.contacts.join(' '), g.ships.map(function(s) { return s.location + ' ' + s.items.map(function(i) { return i.name; }).join(' '); }).join(' ')].join(' ').toLowerCase();
-var hayK = hay.replace(/\s+/g, '');
-return words.every(function(w) { return hay.indexOf(w) !== -1 || hayK.indexOf(w.replace(/\s+/g, '')) !== -1; });
-});
-}
-function openDeliveryHistory(keyword) {
-var m = document.getElementById('docHistoryModal'); if (m) m.style.display = 'none';
-openSection('deliverySection');
-if (keyword != null) document.getElementById('dlvSearch').value = keyword;
-renderDeliveryList();
-if (dlvPast === null) loadPastShipments_(function() { if (document.getElementById('dlvList').style.display !== 'none') renderDeliveryList(); });
-else renderPastBar_();
-// 드라이브 거래명세서(H) 폴더에 새로 생긴 명세서(PDF·엑셀)를 열 때마다 조용히 읽어 반영 (예전엔 버튼을 눌러야만 읽었음)
-if (!window.__dlvAutoRead) { window.__dlvAutoRead = true; setTimeout(function(){ try { runPastImport_(); } catch (e) {} }, 1500); }
-}
-function renderDeliveryList() {
-dlvCurrentKey = '';
-document.getElementById('dlvDetail').style.display = 'none';
-var box = document.getElementById('dlvList');
-box.style.display = 'block';
-var kwNow = String((document.getElementById('dlvSearch') || {}).value || '').trim();
-if (!kwNow) {
-// 검색 전에는 목록을 펼치지 않음 (창이 길어지지 않게) · 전체 현장 수만 안내
-var allG = groupShipmentsBySite_(collectShipments_());
-box.innerHTML = '<div style="text-align:center; padding:22px 12px; color:#64748B; font-size:13px; line-height:1.6; background:#fff; border:1px dashed #CBD5E1; border-radius:10px;">🔍 위 검색칸에 <b>현장명·업체명·담당자·품목</b>을 넣으면 납품 현황이 나와요.<br><small style="color:#94A3B8;">기록된 현장 ' + allG.length + '곳 · 예) 장유 우림, 전하동, D300</small></div>';
-return;
-}
-var groups = dlvFiltered_();
-if (!groups.length) { box.innerHTML = '<div style="text-align:center; padding:24px; color:#94A3B8; font-size:13px;">' + (collectShipments_().length ? '찾는 현장이 없어요. 다른 단어로 찾아 보세요.' : '아직 거래명세서(출고) 기록이 없어요.') + '</div>'; return; }
-box.innerHTML = '<div style="font-size:12px; color:#64748B; font-weight:800; margin:0 2px 6px;">현장 ' + groups.length + '곳</div>' + groups.map(function(g) {
-return '<div class="dlv-site" data-dlv-key="' + escapeHtmlAttr_(g.key) + '" onclick="showDeliveryDetail(this.dataset.dlvKey)">' +
-'<div class="t">' + dlvEsc_(g.site) + '</div>' +
-'<div class="s">🏢 ' + dlvEsc_(g.companies.join(', ') || '-') + (g.contacts.length ? ' · 👤 ' + dlvEsc_(g.contacts.join(', ')) : '') + '</div>' +
-'<div class="r"><span>🚚 출고 ' + g.ships.length + '회 · ' + dlvEsc_(g.first === g.last ? g.first : g.first + ' ~ ' + g.last) + '</span><span>₩ ' + g.total.toLocaleString() + '</span></div></div>';
-}).join('');
-}
-function dlvGroup_(key) { return groupShipmentsBySite_(collectShipments_()).find(function(g) { return g.key === key; }); }
-function showDeliveryDetail(key) {
-var g = dlvGroup_(key); if (!g) return;
-dlvCurrentKey = key;
-var sums = sumItems_(g.ships);
-var html = '<div class="dlv-actions"><button type="button" onclick="renderDeliveryList()">‹ 목록</button>' +
-'<button type="button" class="main" onclick="downloadDeliveryExcel()">📥 엑셀 받기</button>' +
-'<button type="button" onclick="copyDeliveryText()">📋 내용 복사 (카톡용)</button></div>' +
-'<div class="dlv-box"><div style="font-size:15px; font-weight:900; color:#0F172A;">' + dlvEsc_(g.site) + '</div>' +
-'<div style="font-size:12.5px; color:#475569; margin-top:3px; line-height:1.6;">🏢 ' + dlvEsc_(g.companies.join(', ') || '-') + (g.contacts.length ? '<br>👤 ' + dlvEsc_(g.contacts.join(', ')) : '') +
-'<br>🚚 출고 ' + g.ships.length + '회 · ' + dlvEsc_(g.first) + ' ~ ' + dlvEsc_(g.last) + '<br>💰 공급가 ' + g.supply.toLocaleString() + '원 · 합계(VAT 포함) ' + g.total.toLocaleString() + '원</div></div>' +
-'<div class="dlv-box"><h4>📊 품목별 합계 (' + sums.length + '품목)</h4><table class="dlv-tbl"><colgroup><col style="width:54%"><col style="width:20%"><col style="width:26%"></colgroup>' +
-'<thead><tr><th>품명</th><th class="n">수량</th><th class="n">금액</th></tr></thead><tbody>' +
-sums.map(function(s) { return '<tr><td>' + dlvEsc_(s.name) + '</td><td class="n">' + s.qty.toLocaleString() + ' ' + dlvEsc_(s.unit) + '</td><td class="n">' + s.amount.toLocaleString() + '</td></tr>'; }).join('') +
-'</tbody><tfoot><tr><td>공급가 합계</td><td></td><td class="n">' + g.supply.toLocaleString() + '</td></tr></tfoot></table></div>' +
-'<div class="dlv-box"><h4>🚚 출고 내역 (날짜순 · 누르면 품목)</h4>' +
-g.ships.map(function(sh) {
-var sup = sh.items.reduce(function(a, i) { return a + i.amount; }, 0);
-return '<div class="dlv-ship"><div class="h" onclick="this.parentNode.classList.toggle(\'open\')"><span>' + dlvEsc_(sh.date || '-') + (dlvSiteNo_(sh.site) ? ' <small style="color:#1F5FD6; font-weight:900;">(' + dlvSiteNo_(sh.site) + '차)</small>' : '') + ' · ' + dlvEsc_(sh.company) + (sh.src === 'tax' ? ' <small style="color:#B45309;">(계산서)</small>' : sh.src === 'past' ? ' <small style="color:#0369A1;">(예전 PDF' + (sh.warn ? ' ⚠️' : '') + ')</small>' : '') + '</span><span style="color:#1F5FD6; white-space:nowrap;">' + sup.toLocaleString() + '원</span></div>' +
-'<div class="b">' + sh.items.map(function(i) { return '• ' + dlvEsc_(i.name) + ' — ' + i.qty.toLocaleString() + ' ' + dlvEsc_(i.unit) + ' × ' + i.price.toLocaleString() + ' = ' + i.amount.toLocaleString() + '원' + (i.note ? ' <small style="color:#94A3B8;">(' + dlvEsc_(i.note) + ')</small>' : ''); }).join('<br>') +
-(sh.src === 'past' ? '<br><a href="https://drive.google.com/file/d/' + sh.fileId + '/view" target="_blank" style="display:inline-block; margin-top:6px; font-weight:800;">📄 PDF 보기</a>' + (sh.warn ? ' <small style="color:#B45309;">⚠️ 금액은 문서 합계 기준이에요. 일부 품목이 빠졌을 수 있으니 PDF로 확인해 주세요.</small>' : '') : '') +
-(sh.src === 'doc' ? '<br><button type="button" onclick="closeSection(\'deliverySection\'); openDocWriterFromSaved(\'' + sh.id + '\')" style="margin-top:6px; height:32px; padding:0 10px; border-radius:6px; border:1px solid #CBD5E1; background:#F8FAFC; font-weight:800; cursor:pointer;">📄 거래명세서 열기</button>' : '') +
-'</div></div>';
-}).join('') + '</div>';
-document.getElementById('dlvList').style.display = 'none';
-var det = document.getElementById('dlvDetail');
-det.innerHTML = html; det.style.display = 'block';
-var sec = document.getElementById('deliverySection'); if (sec) sec.scrollTop = 0;
-}
-function deliveryText_(g) {
-var sums = sumItems_(g.ships);
-var lines = ['[' + g.site + '] 납품 현황', '기간: ' + g.first + ' ~ ' + g.last + ' (출고 ' + g.ships.length + '회)', ''];
-lines.push('■ 품목별 합계');
-sums.forEach(function(s) { lines.push('- ' + s.name + ' : ' + s.qty.toLocaleString() + ' ' + s.unit); });
-lines.push('', '■ 출고 내역');
-g.ships.forEach(function(sh) { lines.push(sh.date + ' : ' + sh.items.map(function(i) { return i.name + ' ' + i.qty.toLocaleString() + i.unit; }).join(', ')); });
-lines.push('', '공급가 합계 ' + g.supply.toLocaleString() + '원 (VAT 포함 ' + g.total.toLocaleString() + '원)');
-return lines.join('\n');
-}
-function copyDeliveryText() {
-var g = dlvGroup_(dlvCurrentKey); if (!g) return;
-var t = deliveryText_(g);
-var done = function() { showToast('📋 복사했어요. 카톡이나 메일에 붙여넣으세요.'); };
-try { navigator.clipboard.writeText(t).then(done).catch(function() { dlvFallbackCopy_(t); done(); }); } catch (e) { dlvFallbackCopy_(t); done(); }
-}
 function dlvFallbackCopy_(t) { var ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (e) {} document.body.removeChild(ta); }
-function downloadDeliveryExcel() {
-var g = dlvGroup_(dlvCurrentKey); if (!g) return;
-if (typeof XLSX === 'undefined') { showToast('⚠️ 엑셀 도구를 불러오지 못했어요. 잠시 후 다시 눌러 주세요.'); return; }
-var today = (typeof getTodayKstYmd === 'function') ? getTodayKstYmd() : new Date().toISOString().slice(0, 10);
-var sums = sumItems_(g.ships);
-var a1 = [['현장별 납품 현황'], ['현장', g.site], ['거래처', g.companies.join(', ')], ['기간', g.first + ' ~ ' + g.last + ' (출고 ' + g.ships.length + '회)'], ['작성일', today], [],
-['No', '품명', '단위', '수량', '금액(공급가)']];
-sums.forEach(function(s, i) { a1.push([i + 1, s.name, s.unit, s.qty, s.amount]); });
-a1.push(['', '합계', '', '', g.supply]);
-var a2 = [['출고일', '차수', '거래처', '품명', '단위', '수량', '단가', '금액(공급가)', '비고', '구분']];
-g.ships.forEach(function(sh) { sh.items.forEach(function(i) { a2.push([sh.date, dlvSiteNo_(sh.site) ? dlvSiteNo_(sh.site) + '차' : '', sh.company, i.name, i.unit, i.qty, i.price, i.amount, i.note, sh.src === 'tax' ? '세금계산서' : sh.src === 'past' ? '거래명세서(예전)' : '거래명세서']); }); });
-var wb = XLSX.utils.book_new();
-var ws1 = XLSX.utils.aoa_to_sheet(a1); ws1['!cols'] = [{ wch: 6 }, { wch: 40 }, { wch: 8 }, { wch: 10 }, { wch: 16 }];
-var ws2 = XLSX.utils.aoa_to_sheet(a2); ws2['!cols'] = [{ wch: 12 }, { wch: 6 }, { wch: 20 }, { wch: 40 }, { wch: 8 }, { wch: 10 }, { wch: 12 }, { wch: 14 }, { wch: 16 }, { wch: 10 }];
-XLSX.utils.book_append_sheet(wb, ws1, '품목별 합계');
-XLSX.utils.book_append_sheet(wb, ws2, '출고 내역');
-XLSX.writeFile(wb, '납품현황_' + g.site.replace(/[\\/:*?"<>|\n]/g, ' ').slice(0, 40).trim() + '_' + today + '.xlsx');
-showToast('📥 엑셀을 받았어요 (품목별 합계 · 출고 내역 2장)');
-}
-
 
 // ==================== [§23] 내 주변 거래처 (앱이 켜져 있는 동안만 위치 사용 · 위치는 저장하지 않음) ====================
 var nearState = { on: false, watchId: null, pos: null, points: null, pending: 0, hasKey: false, busy: false };
@@ -15212,6 +15024,7 @@ return;
 }
 if (!navigator.geolocation) { showToast('이 기기에서는 위치를 쓸 수 없어요'); return; }
 nearState.on = true; nearLS_('near_on', '1');
+loadPastShipments_();   // '마지막 납품' 날짜
 btn.innerText = '⏹ 끄기'; btn.style.background = '#64748B';
 document.getElementById('nearMapBar').style.display = 'flex';
 if (nearState.points === null) {
@@ -16341,7 +16154,7 @@ function v3AfterVisibility(){
 /* ===== [§1-E-2] 화면 = 페이지 (☰ 머리줄 아래), 메뉴 재구성 ===== */
 V3_TITLES = { hub: '나의 업무', schedule: '일정', todo: '나의수첩', crm: '현장 관리', near: '내 주변 거래처', deposit: '입금관리', mail: '메일관리', doc: '문서 작성' };
 var V3_ORDER_TABS = { manhole: '맨홀발주', po: '일반발주', pump: '펌프장맨홀' };
-var V3_PAGE_TITLES = [ ['bizModal', '거래처'], ['docHistoryModal', '대장관리'], ['contactBookSection', '담당자'], ['generalLogSection', '외근 일지'], ['extractInboxSection', '추출함'], ['deliverySection', '납품현황'], ['manualAddSection', '신규 사업 등록'], ['updateSection', '사업 수정'], ['manholeOrderSection', 'ORDER'], ['docWriterSection', '문서 작성'] ];
+var V3_PAGE_TITLES = [ ['bizModal', '거래처'], ['docHistoryModal', '대장관리'], ['contactBookSection', '담당자'], ['generalLogSection', '외근 일지'], ['extractInboxSection', '추출함'], ['manualAddSection', '신규 사업 등록'], ['updateSection', '사업 수정'], ['manholeOrderSection', 'ORDER'], ['docWriterSection', '문서 작성'] ];
 var v3OrderTab = 'manhole', v3OrderOpen = false, v3DocOpened = false;
 function v3Vis(id){ var el = document.getElementById(id); return !!(el && el.style.display !== 'none' && getComputedStyle(el).display !== 'none'); }
 function v3SyncTitle(){
@@ -16494,7 +16307,7 @@ function v3BizPickContact(id){
 /* ===== [§1-E-3] 문서관리 소분류 · 세금계산서 목록 · 머리줄 고정 ===== */
 V3_TITLES.doc = '문서관리';
 var V3_DOC_TABS = { EST: '견적서', PO: '발주서', TAX: '거래명세서', INV: '거래송장' };
-V3_PAGE_TITLES = [ ['bizModal', '거래처'], ['docHistoryModal', '대장관리'], ['taxInvoiceSection', '세금계산서'], ['contactBookSection', '담당자'], ['generalLogSection', '외근 일지'], ['extractInboxSection', '추출함'], ['deliverySection', '납품현황'], ['manualAddSection', '신규 사업 등록'], ['updateSection', '사업 수정'], ['manholeOrderSection', 'ORDER'], ['docWriterSection', 'DOC'] ];
+V3_PAGE_TITLES = [ ['bizModal', '거래처'], ['docHistoryModal', '대장관리'], ['taxInvoiceSection', '세금계산서'], ['contactBookSection', '담당자'], ['generalLogSection', '외근 일지'], ['extractInboxSection', '추출함'], ['manualAddSection', '신규 사업 등록'], ['updateSection', '사업 수정'], ['manholeOrderSection', 'ORDER'], ['docWriterSection', 'DOC'] ];
 var v3DocOpen = false;
 var _v3SyncOld = v3SyncTitle;
 v3SyncTitle = function(){
@@ -16906,7 +16719,7 @@ function v3RenderBizList(kw){
 /* ===== [§1-E-8] 메뉴 이름 4글자로 통일 ===== */
 V3_TITLES = { hub: '오늘업무', schedule: '일정관리', todo: '나의수첩', crm: '사업관리', near: '주변업체', deposit: '입금관리', mail: '메일관리', doc: '문서관리' };
 V3_ORDER_TABS = { manhole: '맨홀발주', po: '일반발주', pump: '펌프맨홀' };
-V3_PAGE_TITLES = [ ['bizModal', '업체관리'], ['docHistoryModal', '대장관리'], ['taxInvoiceSection', '세금계산서'], ['contactBookSection', '명함관리'], ['generalLogSection', '외근일지'], ['extractInboxSection', '추출함'], ['deliverySection', '납품현황'], ['manualAddSection', '사업등록'], ['updateSection', '사업수정'], ['manholeOrderSection', 'ORDER'], ['docWriterSection', 'DOC'] ];
+V3_PAGE_TITLES = [ ['bizModal', '업체관리'], ['docHistoryModal', '대장관리'], ['taxInvoiceSection', '세금계산서'], ['contactBookSection', '명함관리'], ['generalLogSection', '외근일지'], ['extractInboxSection', '추출함'], ['manualAddSection', '사업등록'], ['updateSection', '사업수정'], ['manholeOrderSection', 'ORDER'], ['docWriterSection', 'DOC'] ];
 v3RenderMenu = function(){
   var d = window.hubBriefingData || {};
   var cur = v3CurKey();
@@ -16923,9 +16736,9 @@ v3RenderMenu = function(){
   if (oo) html += it('order_manhole', '맨홀발주', '', false, 'sub') + it('order_po', '일반발주', '', false, 'sub') + it('order_pump', '펌프맨홀', '', false, 'sub');
   html += '<button type="button" class="v3-mi' + (dd ? ' open' : '') + '" onclick="v3DocOpen=!v3DocOpen; v3RenderMenu();"><span>문서관리</span>' + car + '</button>';
   if (dd) html += it('doc_EST', '견적서', '', false, 'sub') + it('doc_PO', '발주서', '', false, 'sub') + it('doc_TAX', '거래명세서', '', false, 'sub') + it('doc_INVOICE', '세금계산서', noInv ? '미발행 ' + noInv : '', !!noInv, 'sub') + it('doc_INV', '거래송장', '', false, 'sub');
-  html += it('quotes', '견적관리') + it('delivery', '납품현황');
+  html += it('quotes', '견적관리');
   html += '<div class="v3-gt">돈 · 연락</div>' + it('deposit', '입금관리', window.depN_ ? '미입금 ' + depN_ : '', !!window.depN_) + it('mail', '메일관리');
-  html += '<div class="v3-gt">내 앱</div>' + it('app_coating', '코팅코리아') + it('app_wolmagam', '월마감·경조사');
+  html += '<div class="v3-gt">내 앱</div>' + it('app_coating', '코팅코리아') + it('app_wolmagam', '월마감·경조사') + it('delivery', '납품현황');
   document.getElementById('v3MenuList').innerHTML = html;
   document.getElementById('v3Logout').style.display = typeof window.naeupLogout === 'function' ? '' : 'none';
 };
@@ -16941,7 +16754,7 @@ function v3OpenMyApp_(key) {
   showToast('🖥 ' + A[1] + '를 열고 있어요. 「연결할 수 없음」이 나오면 뒤로 가기(←)를 누르고, ' + A[1] + ' 프로그램을 먼저 켜 주세요.');
   location.href = 'http://127.0.0.1:' + A[2] + '/?from=naeup';   // 같은 탭에서 열기 → 왼쪽 위 [← 나의 업무]나 브라우저 뒤로 가기로 돌아옴
 }
-v3Go = function(key){ if (key === 'app_wolmagam' || key === 'app_coating') { v3OpenMyApp_(key); return; } if (key === 'naraj') { try { v3CloseMenu(); } catch (e) {} location.href = 'naraj.html?from=naeup'; return; } if (key === 'order_pump') { try { v3CloseMenu(); } catch (e) {} location.href = 'pump.html?from=naeup'; return; }   /* ?from=naeup → 왼쪽 위에 [← 나의 업무] 버튼 */ return _v3GoNaraj.apply(this, arguments); };
+v3Go = function(key){ if (key === 'app_wolmagam' || key === 'app_coating') { v3OpenMyApp_(key); return; } if (key === 'delivery') { openDeliveryHistory(); return; } if (key === 'naraj') { try { v3CloseMenu(); } catch (e) {} location.href = 'naraj.html?from=naeup'; return; } if (key === 'order_pump') { try { v3CloseMenu(); } catch (e) {} location.href = 'pump.html?from=naeup'; return; }   /* ?from=naeup → 왼쪽 위에 [← 나의 업무] 버튼 */ return _v3GoNaraj.apply(this, arguments); };
 setTimeout(function(){ try { v3SyncTitle(); } catch (e) {} }, 0);
 </script>
 
@@ -19009,7 +18822,7 @@ document.addEventListener('blur', function(e) {
 <script>
 /* 엑셀 만드는 버튼: 엑셀 도구가 아직이면 받은 뒤 이어서 실행 */
 (function(){
-  ['downloadHometaxBatchExcel', 'downloadHometaxBatchExcelList_', 'saveTaxInvoiceRecordOnly', 'downloadDeliveryExcel'].forEach(function(fn) {
+  ['downloadHometaxBatchExcel', 'downloadHometaxBatchExcelList_', 'saveTaxInvoiceRecordOnly'].forEach(function(fn) {
     var orig = window[fn]; if (typeof orig !== 'function') return;
     window[fn] = function() {
       var self = this, args = arguments;
