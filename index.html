@@ -292,7 +292,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20270101-1606';
+var APP_BUILD = '20270101-1620';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -11540,7 +11540,7 @@ showToast('🟢 PDF 사업자 [' + suppProf.name + '] 자동 추출 및 로그�
 <!-- [하단 신규] 맨홀 주문서 거래처별 · 날짜별 발주 품목 조회 및 내용 표기 -->
 <div class="tax-step-card" style="border:1.5px solid #0F766E; background:#FFFFFF;">
 <div class="tax-step-header" style="border-bottom-color:#CCFBF1;">
-<span style="color:#115E59;">🔍 발주 품목 조회 (거래처별 · 날짜별)</span>
+<span style="color:#115E59;">발주 내역</span>
 <span id="portalMhLookupCountBadge" style="font-size:11.5px; background:#CCFBF1; color:#115E59; padding:3px 9px; border-radius:10px; font-weight:800;">0건</span>
 </div>
 <div style="display:grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap:6px; margin-bottom:10px; align-items:center;">
@@ -11611,7 +11611,7 @@ showToast('🟢 PDF 사업자 [' + suppProf.name + '] 자동 추출 및 로그�
 <!-- [하단 신규] 일반 발주서 거래처별 · 날짜별 발주 품목 조회 및 내용 표기 -->
 <div class="tax-step-card" style="border:1.5px solid #1D4ED8; background:#FFFFFF;">
 <div class="tax-step-header" style="border-bottom-color:#DBEAFE;">
-<span style="color:#1E3A8A;">🔍 발주 품목 조회 (거래처별 · 날짜별)</span>
+<span style="color:#1E3A8A;">발주 내역</span>
 <span id="portalPoLookupCountBadge" style="font-size:11.5px; background:#DBEAFE; color:#1E3A8A; padding:3px 9px; border-radius:10px; font-weight:800;">0건</span>
 </div>
 <div style="display:grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap:6px; margin-bottom:10px; align-items:center;">
@@ -12660,26 +12660,21 @@ _portalMhAutoSaveTimer = setTimeout(function() {
 var today = (typeof getTodayKstYmd === 'function') ? getTodayKstYmd() : new Date().toISOString().slice(0, 10);
 var comp = (document.getElementById('mhCommonCompany') && document.getElementById('mhCommonCompany').value.trim()) || '미지정거래처';
 var proj = (document.getElementById('mhCommonProject') && document.getElementById('mhCommonProject').value.trim()) || '현장';
-try {
-var loc = JSON.parse(localStorage.getItem('saved_manhole_orders_v1') || '[]') || [];
-portalManholeItems.forEach(function(it) {
-var sp = it.spec || ('맨홀(' + (it.innerDia || '900') + '*' + (it.outDia || '200') + '*H' + Math.round((parseFloat(it.heightM) || 1.5) * 1000) + ')' + (it.mhType || 'C'));
-var exists = loc.some(function(x) { return x.orderDate === today && x.company === comp && x.spec === sp && x.mhNo === (it.mhNo || ''); });
-if (!exists) {
-loc.unshift({
+var mhFile = portalLoadedFileName_ || '';
+ordSaveLocal_('saved_manhole_orders_v1', 'mh', portalManholeItems.map(function(it) {
+return {
 orderDate: today,
 company: comp,
 project: proj,
-spec: sp,
+spec: it.spec || ('맨홀(' + (it.innerDia || '900') + '*' + (it.outDia || '200') + '*H' + Math.round((parseFloat(it.heightM) || 1.5) * 1000) + ')' + (it.mhType || 'C')),
 mhNo: it.mhNo || '',
+cbType: it.cbType || it.mhType || 'C',
 qty: Number(it.qty || 1),
 unitPrice: Number(it.unitPrice || 0),
-amount: Number(it.amount || (Number(it.qty || 1) * Number(it.unitPrice || 0)))
-});
-}
-});
-localStorage.setItem('saved_manhole_orders_v1', JSON.stringify(loc.slice(0, 200)));
-} catch (e) {}
+amount: Number(it.amount || (Number(it.qty || 1) * Number(it.unitPrice || 0))),
+fileName: mhFile
+};
+}));
 renderPortalManholeOrderLookup();
 if (typeof google !== 'undefined' && google.script && google.script.run) {
 var cleanFileTag = portalLoadedFileName_ || String((document.getElementById('mhPortalLoadedBadge') && document.getElementById('mhPortalLoadedBadge').innerText) || '자동저장').replace(/\s*\((?:맨홀\s*)?\d+건\)\s*$/, '').trim();
@@ -12693,7 +12688,7 @@ cbType: it.cbType || it.mhType || 'C',
 amount: Number(it.amount || (q * up))
 });
 });
-google.script.run.saveInlineManholeCorrectionAndRuleBackend({
+google.script.run.withSuccessHandler(function(r) { if (r && r.success && Array.isArray(r.orderList)) setServerManholeOrderHistory(r.orderList); }).withFailureHandler(function() {}).saveInlineManholeCorrectionAndRuleBackend({
 fileName: cleanFileTag,
 company: comp,
 project: proj,
@@ -12704,23 +12699,19 @@ updatedItems: itemsForSheet
 }, 500);
 }
 
-/* 일반발주 기록: 발주서·주문서를 [문서 작성]으로 넘길 때 한 번 저장 → 아래 '발주 품목 조회'에 나옴 (견적·명세는 저장 안 함) */
+/* 일반발주 기록: 발주서·주문서를 [문서 작성]으로 넘길 때 한 번 저장 → 아래 '발주 내역'에 나옴 (견적·명세는 저장 안 함) */
 function exSaveOrderHistory_() {
 var g = function(id) { var e = document.getElementById(id); return e ? String(e.value || '').trim() : ''; };
 var items = (portalExtractItems || []).filter(function(it) { return String(it.name || '').trim(); }).map(function(it) { return { rawName: it.name0 || it.name, stdName: it.name, unit: it.unit || 'EA', qty: Number(it.qty) || 1, unitPrice: Number(it.unitPrice) || 0, note: '' }; });
 if (!items.length) return;
 var today = (typeof getTodayKstYmd === 'function') ? getTodayKstYmd() : new Date().toISOString().slice(0, 10), comp = g('exCompany') || '미지정거래처', proj = g('exSite') || '현장';
-try {
-var loc = JSON.parse(localStorage.getItem('saved_general_po_orders_v1') || '[]') || [];
-items.forEach(function(it) {
-if (loc.some(function(x) { return x.orderDate === today && x.company === comp && x.stdName === it.stdName && Number(x.qty) === it.qty; })) return;
-loc.unshift({ orderDate: today, company: comp, project: proj, rawName: it.rawName, stdName: it.stdName, unit: it.unit, qty: it.qty, unitPrice: it.unitPrice, amount: Math.round(it.qty * it.unitPrice) });
-});
-localStorage.setItem('saved_general_po_orders_v1', JSON.stringify(loc.slice(0, 200)));
-} catch (e) {}
+var poFile = (portalExtractMeta && portalExtractMeta.fileName) || '';
+ordSaveLocal_('saved_general_po_orders_v1', 'po', items.map(function(it) {
+return { orderDate: today, company: comp, project: proj, rawName: it.rawName, stdName: it.stdName, unit: it.unit, qty: it.qty, unitPrice: it.unitPrice, amount: Math.round(it.qty * it.unitPrice), fileName: poFile };
+}));
 renderPortalGeneralPoOrderLookup();
 if (typeof google !== 'undefined' && google.script && google.script.run) {
-google.script.run.withSuccessHandler(function() {}).withFailureHandler(function() {}).saveGeneralPoCorrectionAndRuleBackend({ fileName: (portalExtractMeta && portalExtractMeta.fileName) || '직접 입력', company: comp, project: proj, ruleNote: '자동저장', items: items });
+google.script.run.withSuccessHandler(function(r) { if (r && r.success && Array.isArray(r.orderList)) setServerGeneralPoOrderHistory(r.orderList); }).withFailureHandler(function() {}).saveGeneralPoCorrectionAndRuleBackend({ fileName: (portalExtractMeta && portalExtractMeta.fileName) || '직접 입력', company: comp, project: proj, ruleNote: '자동저장', items: items });
 }
 }
 
@@ -12960,56 +12951,7 @@ if (document.getElementById('portalMhLookupKeyword')) document.getElementById('p
 renderPortalManholeOrderLookup();
 }
 
-function renderPortalManholeOrderLookup() {
-var box = document.getElementById('portalMhLookupResultBox');
-var sel = document.getElementById('portalMhLookupCompany');
-var badge = document.getElementById('portalMhLookupCountBadge');
-if (!box) return;
-var allList = getMergedPortalMhOrderHistory();
-if (sel) {
-var curComp = sel.value;
-var comps = [];
-allList.forEach(function(x) {
-var c = String(x.company || '').trim();
-if (c && comps.indexOf(c) === -1) comps.push(c);
-});
-sel.innerHTML = '<option value="">전체 거래처 (' + comps.length + '곳)</option>' +
-comps.map(function(c) { return '<option value="' + c + '">' + c + '</option>'; }).join('');
-sel.value = curComp;
-}
-var fComp = sel ? sel.value : '';
-var fDate = document.getElementById('portalMhLookupDate') ? document.getElementById('portalMhLookupDate').value : '';
-var fKw = document.getElementById('portalMhLookupKeyword') ? document.getElementById('portalMhLookupKeyword').value.trim().toLowerCase() : '';
-
-var filtered = allList.filter(function(item) {
-if (fComp && String(item.company || '').trim() !== fComp) return false;
-if (fDate && String(item.orderDate || '').slice(0, 10) !== fDate) return false;
-if (fKw) {
-var hay = [item.company, item.project, item.spec, item.mhNo, item.orderDate].join(' ').toLowerCase();
-if (hay.indexOf(fKw) === -1) return false;
-}
-return true;
-});
-
-if (badge) badge.innerText = filtered.length + '건';
-if (filtered.length === 0) {
-box.innerHTML = '<div style="padding:14px; text-align:center; color:#94A3B8; font-size:12.5px; background:#F8FAFC; border-radius:8px;">조건에 맞는 맨홀 발주 내역이 없습니다.</div>';
-return;
-}
-box.innerHTML = filtered.slice(0, 50).map(function(it) {
-var amt = Number(it.amount || (Number(it.qty || 1) * Number(it.unitPrice || 0))) || 0;
-return '<div style="background:#F8FAFC; border:1px solid #CBD5E1; border-left:4px solid #0F766E; border-radius:8px; padding:9px 11px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; font-size:12.5px;">' +
-'<div style="flex:1; min-width:180px;">' +
-'<div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:2px;">' +
-'<span style="font-size:11px; font-weight:900; background:#CCFBF1; color:#115E59; padding:1px 6px; border-radius:4px;">📅 ' + (it.orderDate || '-') + '</span>' +
-'<b style="color:#0F172A;">🏢 ' + (it.company || '거래처') + '</b>' +
-'<span style="color:#475569; font-size:11.5px;">(' + (it.project || '현장') + ')</span>' +
-'</div>' +
-'<div style="color:#0F766E; font-weight:800;">📦 ' + (it.spec || '-') + (it.mhNo ? ' [' + it.mhNo + ']' : '') + ' · 수량 ' + (it.qty || 1) + '조' + (amt > 0 ? ' · ₩' + amt.toLocaleString() : '') + '</div>' +
-'</div>' +
-'</div>';
-}).join('');
-}
+function renderPortalManholeOrderLookup() { ordRender_('mh', 'portalMhLookup', getMergedPortalMhOrderHistory()); }
 
 function resetPortalPoLookupFilter() {
 if (document.getElementById('portalPoLookupCompany')) document.getElementById('portalPoLookupCompany').value = '';
@@ -13018,54 +12960,154 @@ if (document.getElementById('portalPoLookupKeyword')) document.getElementById('p
 renderPortalGeneralPoOrderLookup();
 }
 
-function renderPortalGeneralPoOrderLookup() {
-var box = document.getElementById('portalPoLookupResultBox');
-var sel = document.getElementById('portalPoLookupCompany');
-var badge = document.getElementById('portalPoLookupCountBadge');
+function renderPortalGeneralPoOrderLookup() { ordRender_('po', 'portalPoLookup', getMergedPortalPoOrderHistory()); }
+
+/* ===== 발주서 1건 = 사업 1건 공통 규칙 (앱 화면과 서버 Code.gs가 똑같은 내용을 씀. 고칠 때 두 곳을 같이 고침) =====
+   - 한 번에 저장된 줄들을 한 묶음으로 보고, 같은 발주서를 다시 저장한 것이면 최근 내용으로 덮어씀
+   - 같은 발주서: 맨홀번호(번호가 없으면 품명)가 반 이상 같고, 현장·거래처나 파일이 같을 때 */
+function ordComp_(s) { return String(s || '').replace(/\s*(?:담\s*당(?:자)?|연\s*락\s*처|전\s*화|휴대폰|TEL)\s*[:：].*$/i, '').replace(/\s+/g, ' ').trim(); }
+function ordCompKey_(s) { var k = ordComp_(s).replace(/\(주\)|㈜|주식회사|\(유\)|유한회사|[\s.,·]/g, '').toLowerCase(); return /^(?:거래처|미지정거래처|기타거래처|-)$/.test(k) ? '' : k; }
+function ordSite_(s) { return String(s || '').replace(/\s*(?:현\s*장)?\s*주\s*소\s*$/, '').replace(/\s+/g, ' ').trim(); }
+function ordSiteKey_(s) { var k = ordSite_(s).replace(/[\s.,·()\[\]_-]/g, '').toLowerCase(); return k === '현장' ? '' : k.replace(/현장$/, ''); }
+function ordFile_(s) { return String(s || '').replace(/\s*\([^()]*\d+\s*(?:건|품목)\)\s*$/, '').trim(); }
+function ordFileKey_(s) {
+  var k = ordFile_(s).replace(/\.[a-z0-9]{2,5}$/i, '').replace(/\s+/g, '').toLowerCase();
+  return /^(?:자동저장|직접입력|수동검토수정|발주서직접수정|(?:image|img|photo|scan|사진|스캔|캡처|붙여넣은사진)[\d_()-]*)$/.test(k) ? '' : k;
+}
+function ordNorm_(s) { return String(s || '').replace(/\s+/g, '').toLowerCase(); }
+function ordItemKey_(it, kind) {
+  if (kind === 'po') return '@' + ordNorm_(it.rawName || it.stdName);
+  var b = (it.cbType === '부관' || /^부관/.test(String(it.spec || ''))) ? 'B:' : '', no = ordNorm_(it.mhNo);
+  return b + (no ? no : '@' + ordNorm_(it.spec));
+}
+function ordName_(it, kind) { return ordNorm_(kind === 'po' ? it.stdName || it.rawName : it.spec); }
+/** 저장된 줄 목록 → 한 번에 저장된 묶음들. rows는 최근 줄이 앞 */
+function ordBatches_(rows, kind) {
+  var map = {}, out = [];
+  (rows || []).forEach(function(x) {
+    if (!x) return;
+    var day = String(x.orderDate || '').slice(0, 10), t = 0, id, exact = true, m;
+    if (x.batch) { t = Number(x.batch) || 0; id = 'L' + x.batch; }
+    else if ((m = String(x.orderNo || '').match(/^PO-(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)/))) { t = Date.parse(m[1] + '-' + m[2] + '-' + m[3] + 'T' + m[4] + ':' + m[5] + ':00+09:00'); id = m[0]; }
+    else if (x.savedAt) { t = Date.parse(String(x.savedAt).replace(' ', 'T') + '+09:00'); id = 'S' + x.savedAt; }
+    else { t = Date.parse(day + 'T00:00:00+09:00'); id = 'D' + day; exact = false; }
+    id = [id, ordCompKey_(x.company), ordSiteKey_(x.project), ordFileKey_(x.fileName)].join('|');
+    var b = map[id];
+    if (!b) { b = map[id] = { t: t || 0, date: day, exact: exact, company: ordComp_(x.company), project: ordSite_(x.project), file: ordFile_(x.fileName), rows: [] }; out.push(b); }
+    b.rows.push(x);
+  });
+  out.forEach(function(b) {
+    var seen = {}, list = [];
+    b.all = b.rows;
+    if (!b.exact) b.rows = b.rows.filter(function(x) { var k = ordItemKey_(x, kind); if (seen[k]) return false; return (seen[k] = true); });
+    if (!b.rows[0].batch) b.rows.reverse();
+    seen = {};
+    b.rows.forEach(function(x) { var k = ordItemKey_(x, kind); seen[k] = (seen[k] || 0) + 1; list.push({ k: k + (seen[k] > 1 ? '#' + seen[k] : ''), x: x }); });
+    b.items = list; delete b.rows;
+  });
+  return out;
+}
+/** b가 a와 같은 발주서면 'all'(통째로 덮어씀) 또는 'part'(일부만 다시 보낸 것 → 그 줄만 덮어씀), 아니면 '' */
+function ordSame_(a, b, kind) {
+  var A = {}, n = 0, sp = 0, nos = 0, eq = 0, num = function(v) { return Number(v) || 0; };
+  a.items.forEach(function(i) { A[i.k] = i.x; });
+  b.items.forEach(function(i) {
+    var o = A[i.k]; if (!o) return;
+    n++; if (i.k.indexOf('@') < 0) nos++;
+    if (ordName_(o, kind) === ordName_(i.x, kind)) { sp++; if (num(o.qty || 1) === num(i.x.qty || 1)) eq++; }
+  });
+  if (!n || n * 2 < Math.min(a.items.length, b.items.length)) return '';
+  var fa = ordFileKey_(a.file), fb = ordFileKey_(b.file), file = !!fa && fa === fb, day = a.date === b.date;
+  var ca = ordCompKey_(a.company), cb = ordCompKey_(b.company), sa = ordSiteKey_(a.project), sb = ordSiteKey_(b.project);
+  var ok;
+  if (ca === cb && sa === sb) {
+    if (nos * 2 >= n) ok = file || day || sp * 2 >= n;
+    else ok = file || (day && ((!fa && !fb) || (eq === a.items.length && eq === b.items.length)));
+  } else ok = day && sp * 2 >= n && (file || ((ca === cb || !ca || !cb) && (sa === sb || !sa || !sb) && nos * 2 >= n));   // 현장·거래처를 나중에 적은 경우
+  if (!ok) return '';
+  return file || n * 2 >= a.items.length ? 'all' : 'part';
+}
+function ordIsReg_(x) { return /완료/.test(String(x.spaceproReg || '')); }
+/** a 위에 b를 덮어쓴 결과 */
+function ordOver_(a, b, how) {
+  var reg = {}, B = {}, items;
+  a.items.forEach(function(i) { if (ordIsReg_(i.x)) reg[i.k] = i.x; });
+  var fresh = b.items.map(function(i) {
+    var r = reg[i.k], x = i.x;
+    if (r && !ordIsReg_(x) && ordNorm_(r.spec) === ordNorm_(x.spec)) { x = Object.assign({}, x, { spaceproReg: r.spaceproReg, status: r.status }); }
+    return { k: i.k, x: x };
+  });
+  fresh.forEach(function(i) { B[i.k] = i; });
+  if (how === 'part') {
+    items = a.items.map(function(i) { var z = B[i.k]; if (z) { delete B[i.k]; return z; } return i; });
+    fresh.forEach(function(i) { if (B[i.k]) items.push(i); });
+  } else items = fresh;
+  return { t: b.t, date: b.date, dates: (a.dates || [a.date]).concat(b.date), exact: b.exact, all: (a.all || []).concat(b.all || []), items: items, file: b.file || a.file,
+    company: ordCompKey_(b.company) ? b.company : a.company, project: ordSiteKey_(b.project) ? b.project : a.project };
+}
+/** 저장된 줄 전체 → 발주서별 1건 (최근 것이 앞) */
+function ordGroups_(rows, kind) {
+  var out = [];
+  ordBatches_(rows, kind).map(function(b, i) { b.i = i; return b; }).sort(function(x, y) { return x.t - y.t || y.i - x.i; }).forEach(function(b) {
+    for (var g = out.length - 1; g >= 0; g--) {
+      var how = ordSame_(out[g], b, kind);
+      if (how) { b = ordOver_(out[g], b, how); out.splice(g, 1); }
+    }
+    out.push(b);
+  });
+  return out.reverse();
+}
+
+/** 이 기기에 남기는 기록: 같은 발주서가 있으면 덮어씀 */
+function ordSaveLocal_(key, kind, rows) {
+if (!rows.length) return;
+try {
+var loc = JSON.parse(localStorage.getItem(key) || '[]') || [], id = Date.now();
+rows.forEach(function(x) { x.batch = id; });
+var nb = ordBatches_(rows, kind)[0], keep = [];
+ordBatches_(loc, kind).forEach(function(b) {
+var how = ordSame_(b, nb, kind);
+if (how === 'part') { nb = ordOver_(b, nb, how); }
+else if (!how) keep.push(b);
+});
+var out = nb.items.map(function(i) { return Object.assign({}, i.x, { batch: id, orderDate: nb.date, company: nb.company, project: nb.project, fileName: nb.file }); });
+keep.forEach(function(b) { if (out.length + b.items.length > 400) return; out = out.concat(b.exact ? b.items.map(function(i) { return i.x; }) : b.items.map(function(i) { return i.x; }).reverse()); });
+localStorage.setItem(key, JSON.stringify(out));
+} catch (e) {}
+}
+var ordOpen_ = {};
+/** 발주 내역: 발주서 1건 = 카드 1장, 누르면 품목이 펼쳐짐 */
+function ordRender_(kind, pre, rows) {
+var $ = function(k) { return document.getElementById(pre + k); }, H = escapeHtmlAttr_, box = $('ResultBox'), sel = $('Company');
 if (!box) return;
-var allList = getMergedPortalPoOrderHistory();
+var all = ordGroups_(rows, kind), cur = sel ? sel.value : '';
 if (sel) {
-var curComp = sel.value;
-var comps = [];
-allList.forEach(function(x) {
-var c = String(x.company || '').trim();
-if (c && comps.indexOf(c) === -1) comps.push(c);
+var names = {};
+all.forEach(function(g) { var k = ordCompKey_(g.company); if (k && !names[k]) names[k] = g.company; });
+var ks = Object.keys(names);
+sel.innerHTML = '<option value="">전체 거래처</option>' + ks.map(function(k) { return '<option value="' + H(k) + '">' + H(names[k]) + '</option>'; }).join('');
+sel.value = names[cur] ? cur : '';
+cur = sel.value;
+}
+var fDate = $('Date') ? $('Date').value : '', kw = $('Keyword') ? $('Keyword').value.trim().toLowerCase() : '';
+var list = all.filter(function(g) {
+if (cur && ordCompKey_(g.company) !== cur) return false;
+if (fDate && (g.dates || [g.date]).indexOf(fDate) < 0) return false;
+return !kw || [g.company, g.project, g.date, g.file].concat(g.items.map(function(i) { return [i.x.spec, i.x.mhNo, i.x.stdName, i.x.rawName].join(' '); })).join(' ').toLowerCase().indexOf(kw) >= 0;
 });
-sel.innerHTML = '<option value="">전체 거래처 (' + comps.length + '곳)</option>' +
-comps.map(function(c) { return '<option value="' + escapeHtmlAttr_(c) + '">' + escapeHtmlAttr_(c) + '</option>'; }).join('');
-sel.value = curComp;
-}
-var fComp = sel ? sel.value : '';
-var fDate = document.getElementById('portalPoLookupDate') ? document.getElementById('portalPoLookupDate').value : '';
-var fKw = document.getElementById('portalPoLookupKeyword') ? document.getElementById('portalPoLookupKeyword').value.trim().toLowerCase() : '';
-
-var filtered = allList.filter(function(item) {
-if (fComp && String(item.company || '').trim() !== fComp) return false;
-if (fDate && String(item.orderDate || '').slice(0, 10) !== fDate) return false;
-if (fKw) {
-var hay = [item.company, item.project, item.stdName, item.rawName, item.orderDate].join(' ').toLowerCase();
-if (hay.indexOf(fKw) === -1) return false;
-}
-return true;
-});
-
-if (badge) badge.innerText = filtered.length + '건';
-if (filtered.length === 0) {
-box.innerHTML = '<div style="padding:14px; text-align:center; color:#94A3B8; font-size:12.5px; background:#F8FAFC; border-radius:8px;">조건에 맞는 일반 발주 내역이 없습니다.</div>';
-return;
-}
-box.innerHTML = filtered.slice(0, 50).map(function(it) {
-var amt = Number(it.amount || (Number(it.qty || 1) * Number(it.unitPrice || 0))) || 0;
-return '<div style="background:#F8FAFC; border:1px solid #CBD5E1; border-left:4px solid #1D4ED8; border-radius:8px; padding:9px 11px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; font-size:12.5px;">' +
-'<div style="flex:1; min-width:180px;">' +
-'<div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:2px;">' +
-'<span style="font-size:11px; font-weight:900; background:#DBEAFE; color:#1E3A8A; padding:1px 6px; border-radius:4px;">📅 ' + escapeHtmlAttr_(it.orderDate || '-') + '</span>' +
-'<b style="color:#0F172A;">🏢 ' + escapeHtmlAttr_(it.company || '거래처') + '</b>' +
-'<span style="color:#475569; font-size:11.5px;">(' + escapeHtmlAttr_(it.project || '현장') + ')</span>' +
-'</div>' +
-'<div style="color:#1E3A8A; font-weight:800;">📦 ' + escapeHtmlAttr_(it.stdName || it.rawName || '-') + ' · 수량 ' + Number(it.qty || 1) + escapeHtmlAttr_(it.unit || 'EA') + (amt > 0 ? ' · ₩' + amt.toLocaleString() : '') + '</div>' +
-'</div>' +
-'</div>';
+if ($('CountBadge')) $('CountBadge').innerText = list.length + '건';
+if (!list.length) { box.innerHTML = '<div class="ord-none">발주 내역 없음</div>'; return; }
+box.innerHTML = list.slice(0, 100).map(function(g) {
+var sum = 0, qty = 0, units = {}, id = [kind, ordCompKey_(g.company), ordSiteKey_(g.project), g.items[0].k, g.items.length].join('|');
+var tr = g.items.map(function(i) {
+var x = i.x, q = Number(x.qty) || 1, amt = Number(x.amount) || q * (Number(x.unitPrice) || 0), u = kind === 'mh' ? '조' : (x.unit || 'EA');
+sum += amt; qty += q; units[u] = 1;
+return '<tr>' + (kind === 'mh' ? '<td class="n">' + H(x.mhNo || '') + '</td>' : '') + '<td class="s">' + H(kind === 'mh' ? x.spec || '' : x.stdName || x.rawName || '') + '</td><td class="q">' + q.toLocaleString() + H(u) + '</td><td class="a">' + (amt ? Math.round(amt).toLocaleString() : '') + '</td></tr>';
+}).join('');
+var reg = g.items.every(function(i) { return ordIsReg_(i.x); });
+return '<details class="ord-card"' + (ordOpen_[id] ? ' open' : '') + ' data-k="' + H(id) + '" ontoggle="ordOpen_[this.dataset.k]=this.open"><summary><div class="t">' + H(ordSiteKey_(g.project) ? g.project : '현장 미입력') + (reg ? '<em>등록완료</em>' : '') + '</div>' +
+'<div class="m">' + H(g.date) + ' · ' + H(ordCompKey_(g.company) ? g.company : '거래처 미입력') + '</div>' +
+'<div class="v"><span>' + (kind === 'mh' ? '맨홀 ' + qty.toLocaleString() + '조' : g.items.length + '품목') + '</span><b>' + (sum ? Math.round(sum).toLocaleString() + '원' : '') + '</b></div></summary><table>' + tr + '</table></details>';
 }).join('');
 }
 
@@ -18448,6 +18490,24 @@ body.va-open #v4Nav{display:none}
 /* 발주 조회 거르기 칸: 2줄로 (거래처·날짜 / 검색·전체) */
 div:has(> #portalPoLookupCompany),div:has(> #portalMhLookupCompany){grid-template-columns:minmax(0,1fr) minmax(0,1fr) !important}
 #portalPoLookupKeyword,#portalMhLookupKeyword{grid-column:1 / 2}
+.ord-card{background:#fff;border:1px solid #E2E8F0;border-radius:12px;flex:none}
+.ord-card>summary{list-style:none;cursor:pointer;padding:12px 38px 12px 14px;position:relative}
+.ord-card>summary::-webkit-details-marker{display:none}
+.ord-card>summary::after{content:'';position:absolute;right:18px;top:50%;width:8px;height:8px;margin-top:-7px;border:solid #94A3B8;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.ord-card[open]>summary::after{transform:rotate(225deg);margin-top:-2px}
+.ord-card .t{font-size:15px;font-weight:800;color:#0F172A;line-height:1.4;word-break:keep-all;overflow-wrap:anywhere}
+.ord-card .t em{font-style:normal;font-size:12px;font-weight:800;color:#047857;background:#ECFDF5;border-radius:6px;padding:2px 7px;margin-left:6px;white-space:nowrap}
+.ord-card .m{font-size:13px;color:#64748B;margin-top:3px}
+.ord-card .v{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:#334155;margin-top:6px}
+.ord-card .v b{color:#0F172A;font-weight:800}
+.ord-card table{width:calc(100% - 28px);margin:0 14px 10px;border-collapse:collapse;border-top:1px solid #E2E8F0;font-size:13px}
+.ord-card td{padding:8px 4px;border-bottom:1px solid #F1F5F9;vertical-align:top;color:#334155}
+.ord-card tr:last-child td{border-bottom:0}
+.ord-card .n{font-weight:800;color:#0F172A;padding-left:0;word-break:break-all;min-width:52px}
+.ord-card .s{overflow-wrap:anywhere}
+.ord-card .q,.ord-card .a{text-align:right;white-space:nowrap}
+.ord-card .a{padding-right:0;font-weight:700}
+.ord-none{padding:16px;text-align:center;color:#94A3B8;font-size:13px}
 #portalPoLookupCompany,#portalMhLookupCompany,#portalPoLookupDate,#portalMhLookupDate{font-size:15px !important}
 
 body.v4-nav #contactBookSection,body.v4-nav #generalLogSection,body.v4-nav #manualAddSection,body.v4-nav #updateSection,body.v4-nav #detailEditSection,body.v4-nav #taxInvoiceSection,body.v4-nav #manholeOrderSection,body.v4-nav #extractInboxSection,body.v4-nav #deliverySection,body.v4-nav #gyeongjoSection{height:calc(100% - 56px - 66px) !important;height:calc(100dvh - 56px - 66px - env(safe-area-inset-bottom)) !important}
