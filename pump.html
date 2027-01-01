@@ -150,6 +150,17 @@
     .btn-print { background: #2563eb; }
     .btn-print:hover { background: #1d4ed8; }
 
+    .top-right-actions .btn-top { padding: 8px 12px; font-size: 12.5px; gap: 4px; }
+    @media (max-width: 700px) {
+      .app-wrapper .top-bar { height: auto; flex-wrap: wrap; padding: 6px 8px; gap: 6px; overflow: visible; }
+      .top-right-actions { order: 2; width: 100%; }
+      .top-right-actions .btn-top { flex: 1; min-height: 44px; padding: 8px 4px; font-size: 13px; }
+      .manhole-tab-bar { order: 3; flex: 1 0 100%; padding: 0; }
+      .mh-tab-btn, .mh-action-btn { min-height: 36px; font-size: 12.5px; }
+      .btn-naeup-back { min-height: 36px; }
+      .app-wrapper .workspace { height: auto; min-height: 0; }
+    }
+
     /* 메인 워크스페이스 */
     .workspace {
       display: flex;
@@ -530,18 +541,14 @@
   <header class="top-bar">
     <div class="top-left-group">
       <button type="button" class="btn-top btn-naeup-back" id="backNaeup" hidden aria-label="나의 업무로 돌아가기">← 나의 업무</button>
-      <button type="button" class="btn-top btn-toggle-left" id="btnToggleLeft" onclick="toggleLeftPanel()" title="좌측 입력창을 접어서 도면/주문서를 더 크게 봅니다">◀ 입력창 접기</button>
-      <div class="top-title">GRP 펌프장 맨홀 주문/제도 시스템</div>
+      <div class="top-title">펌프장 맨홀 도면</div>
     </div>
 
     <div class="manhole-tab-bar" id="mhTabBar"></div>
 
     <div class="top-right-actions">
-      <button type="button" class="btn-top btn-fit-mode" id="btnFitMode" onclick="toggleFitMode()" title="한 화면에 100% 맞추거나 가로폭에 맞춥니다">🔍 한화면 맞춤</button>
-      <button type="button" class="btn-top btn-fullscreen" onclick="openInNewFullWindow()" title="새 창으로 엽니다">⛶ 새창(전체화면)</button>
-      <button type="button" class="btn-top btn-reset" onclick="resetAllData()" title="모든 입력 내용을 초기화합니다">↺ 비우기</button>
-      <button type="button" class="btn-top btn-save" onclick="openSaveModal()" title="파일 저장">💾 파일저장</button>
-      <button type="button" class="btn-top btn-print" onclick="window.print()">🖨 인쇄/PDF</button>
+      <button type="button" class="btn-top btn-print" id="btnDrawPdf" onclick="openDrawingSheet(true)" title="제작 도면을 확인하고 PDF로 저장합니다">📐 도면 PDF</button>
+      <button type="button" class="btn-top btn-reset" onclick="if (confirm('지금 내용을 모두 지우고 새 주문서를 시작할까요?')) resetAllData();" title="지금 내용을 지우고 새 주문서를 시작합니다">↺ 새로 시작</button>
     </div>
   </header>
 
@@ -1064,16 +1071,11 @@
 
   function toggleLeftPanel() {
     var lp = document.getElementById('leftPanel');
-    var btn = document.getElementById('btnToggleLeft');
     isLeftCollapsed = !isLeftCollapsed;
     if (isLeftCollapsed) {
       lp.classList.add('collapsed');
-      btn.textContent = '▶ 입력창 펼치기';
-      btn.style.background = '#2563eb';
     } else {
       lp.classList.remove('collapsed');
-      btn.textContent = '◀ 입력창 접기';
-      btn.style.background = '#334155';
     }
     setTimeout(applyResponsiveSheetScale, 220);
   }
@@ -1130,10 +1132,8 @@
       var noLabel = manholes[i].mhNo ? ' (' + escapeHtml(manholes[i].mhNo) + ')' : '';
       html += '<button type="button" class="mh-tab-btn ' + activeCls + '" onclick="selectManhole(' + i + ')">맨홀 ' + (i + 1) + noLabel + '</button>';
     }
-    html += '<button type="button" class="mh-action-btn" onclick="addManhole()">+ 맨홀 추가</button>';
-    html += '<button type="button" class="mh-action-btn" onclick="duplicateManhole()">복제</button>';
     if (manholes.length > 1) {
-      html += '<button type="button" class="mh-action-btn" style="background:#be123c;border-color:#f43f5e;color:#fff;" onclick="removeManhole()">삭제</button>';
+      html += '<button type="button" class="mh-action-btn" style="background:#be123c;border-color:#f43f5e;color:#fff;" onclick="if (confirm(\'지금 보는 맨홀을 지울까요?\')) removeManhole()">이 맨홀 삭제</button>';
     }
     bar.innerHTML = html;
   }
@@ -2954,13 +2954,6 @@
     saveBlob(new Blob([X.toString()], { type: 'application/dxf' }), name + '.dxf');
   };
 
-  /* 상단 버튼 추가 */
-  var bar = document.querySelector('.top-bar .btn-save');
-  if (bar && bar.parentNode) {
-    var b3 = document.createElement('button'); b3.type = 'button'; b3.id = 'btn3d'; b3.className = 'btn-top btn-3d'; b3.textContent = '🧊 3D 보기'; b3.title = '입력한 제원으로 3D 모델을 봅니다'; b3.onclick = window.toggle3DView;
-    var bd = document.createElement('button'); bd.type = 'button'; bd.className = 'btn-top btn-dwg'; bd.textContent = '📐 도면 다운로드'; bd.title = 'PDF·CAD(DXF) 도면 저장'; bd.onclick = window.openDwgModal;
-    bar.parentNode.insertBefore(b3, bar); bar.parentNode.insertBefore(bd, bar);
-  }
 })();
 </script>
 
@@ -3043,7 +3036,7 @@
     2: '맨홀 내경과 전체 높이만 넣으면 슬라브 규격은 자동으로 정해져요. 상부 홀 수와 크기도 골라 주세요.',
     3: '유출관은 도면 오른쪽(0°)이 기준이에요. 각도 칸 옆 [📍]를 누르고 도면에서 방향을 찍으면 각도가 자동 입력돼요.',
     4: '사다리와 그레이팅 방향도 [📍]로 도면에서 찍으면 돼요. 그레이팅 높이는 하부슬라브 상단 기준이에요.',
-    5: '빠진 항목이 없는지 확인하고, 오른쪽 주문서를 눈으로 본 뒤 [인쇄/PDF] 또는 [파일저장]을 하세요.'
+    5: '빠진 항목이 없는지 확인하고, [도면 PDF]를 누르세요.'
   };
   var SEC_STEP = [1, 2, 3, 3, 3, 4, 5];  /* 입력 카드 7개가 속하는 단계 */
   var wizOn = true, curStep = 1;
@@ -3155,7 +3148,7 @@
   }
   $('wizPrev').onclick = function () { goStep(curStep - 1); };
   $('wizNext').onclick = function () {
-    if (curStep >= 5) { openSaveModal(); return; }
+    if (curStep >= 5) { window.openDrawingSheet(true); return; }
     goStep(curStep + 1);
   };
 
@@ -3238,11 +3231,11 @@
       if (chips[k2].getAttribute('data-h') !== base) { chips[k2].innerHTML = base; chips[k2].setAttribute('data-h', base); }
     }
     $('wizPrev').disabled = (curStep <= 1);
-    $('wizNext').textContent = (curStep >= 5) ? '💾 파일저장' : '다음 ▶';
+    $('wizNext').textContent = (curStep >= 5) ? '📐 도면 PDF' : '다음 ▶';
     /* 점검 카드 */
     var body = $('chkBody'), html = '';
     if (!lastMissing.length) {
-      html += '<div class="chk-ok">✓ 필수 항목이 모두 입력됐어요.<br>오른쪽 주문서를 확인하고 [인쇄/PDF]를 누르세요.</div>';
+      html += '<div class="chk-ok">✓ 필수 항목이 모두 입력됐어요.<br>[도면 PDF]를 눌러 도면을 확인하세요.</div>';
     } else {
       for (var st = 1; st <= 4; st++) {
         var line = '';
@@ -3468,7 +3461,6 @@
     $('pkSel').value = pickKey;
     pBar.classList.add('open');
     document.body.classList.add('pick-on');
-    $('btnPick').classList.add('on');
     if (window.innerWidth < 900 && !isLeftCollapsed) { toggleLeftPanel(); autoCollapsed = true; }
     var msg = precheck(pickKey);
     setInfo(msg || (labelOf(pickKey) + ' 방향을 도면의 원 둘레에서 누르거나 끌어 보세요 (OUT 0° 기준, 시계방향)'));
@@ -3480,7 +3472,6 @@
     pickKey = null; dragging = false;
     pBar.classList.remove('open');
     document.body.classList.remove('pick-on');
-    $('btnPick').classList.remove('on');
     if (autoCollapsed && isLeftCollapsed) toggleLeftPanel();
     autoCollapsed = false;
     syncPins();
@@ -3491,15 +3482,6 @@
   $('pkSnap').onchange = function () { snap = Number(this.value) || 5; decorate(); };
   $('pkDone').onclick = stopPick;
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && pickKey) stopPick(); });
-
-  /* 상단 버튼 */
-  var tr = document.querySelector('.top-right-actions');
-  var pb = document.createElement('button');
-  pb.type = 'button'; pb.id = 'btnPick'; pb.className = 'btn-top btn-pick';
-  pb.textContent = '📍 도면 클릭 입력';
-  pb.title = '도면을 눌러서 유입관·사다리·그레이팅 등의 각도를 정합니다';
-  pb.onclick = function () { if (pickKey) stopPick(); else startPick(); };
-  tr.insertBefore(pb, tr.firstChild);
 
   /* 각도 입력칸 옆 📍 버튼 */
   var PIN_FIELDS = { c1Angle: 'c1', c2Angle: 'c2', topLadderAngle: 'topLad', botLadderAngle: 'botLad', hole1Ang: 'hole1', gratingAngC: 'gC', gratingAng1: 'g1', gratingAng2: 'g2' };
@@ -4275,6 +4257,7 @@
     <b>📐 제작 도면 미리보기 (A4 세로)</b>
     <span>PDF 저장: 인쇄 창에서 대상 "PDF로 저장", 용지 A4, 여백 없음, 배율 100%</span>
     <button type="button" class="green" id="dsPrint">🖨 PDF 저장 / 인쇄</button>
+    <button type="button" class="gray" onclick="downloadDXF(manholes.length > 1)" title="시공사가 수정을 요청할 때만 사용">CAD</button>
     <button type="button" class="gray" id="dsClose">닫기</button>
   </div>
   <div id="dsPages"></div>
