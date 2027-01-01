@@ -292,7 +292,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20270101-1445';
+var APP_BUILD = '20270101-1544';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -11457,8 +11457,12 @@ showToast('🟢 PDF 사업자 [' + suppProf.name + '] 자동 추출 및 로그�
 <button type="button" id="portalTabBtnPump" class="portal-order-tab" onclick="switchPortalParserTab('pump')">펌프장<br>맨홀</button>
 </div>
 
-<!-- ==================== [맨홀 주문서] ==================== -->
+<!-- ==================== [맨홀 주문서] 왼쪽 원본(mhxSrc) · 오른쪽 기입 ==================== -->
 <div id="portalManholeSubView">
+<div id="mhxWrap">
+<aside id="mhxSrc" hidden></aside>
+<div id="mhxBarDrag" hidden title="끌어서 폭 조절"></div>
+<div id="mhxForm">
 <!-- [1단계] 파일 선택 & 문서 작성 -->
 <div class="tax-step-card" style="border:1.5px solid #0F766E;">
 <div class="tax-step-header">
@@ -11486,90 +11490,27 @@ showToast('🟢 PDF 사업자 [' + suppProf.name + '] 자동 추출 및 로그�
 </div>
 </div>
 
-<!-- 상단 작성 칸 (설명 제거, 5.상부구분 제거) -->
-<div style="overflow-x:auto; margin-bottom:12px; border:2px solid #0F172A; border-radius:8px;">
-<table class="sp-sheet-table">
-<colgroup>
-<col style="width:105px;" /><col style="width:170px;" /><col style="width:135px;" /><col style="width:155px;" /><col style="width:105px;" /><col style="width:130px;" />
-</colgroup>
-<tbody>
-<tr>
-<td class="sp-label-cell">공사명</td>
-<td colspan="5"><input type="text" id="mhCommonProject" class="sp-inline-input" style="text-align:left;" value="" oninput="syncPortalManholeCommonMeta()" /></td>
-</tr>
-<tr>
-<td class="sp-label-cell">시공사명</td>
-<td colspan="2"><input type="text" id="mhCommonCompany" class="sp-inline-input" style="text-align:left;" value="" oninput="syncPortalManholeCommonMeta()" /></td>
-<td class="sp-label-cell">담당자/연락처</td>
-<td colspan="2">
-<div style="display:flex; gap:4px;">
-<input type="text" id="mhCommonContact" class="sp-inline-input" style="width:42%;" placeholder="담당자" value="" oninput="syncPortalManholeCommonMeta()" />
-<input type="text" id="mhCommonPhone" class="sp-inline-input" style="width:58%;" placeholder="연락처" value="" oninput="syncPortalManholeCommonMeta()" />
-</div>
-</td>
-</tr>
-<tr>
-<td class="sp-label-cell">기타사항</td>
-<td colspan="5"><input type="text" id="mhCommonEtc" class="sp-inline-input" style="text-align:left;" value="" oninput="syncPortalManholeCommonMeta()" /></td>
-</tr>
-<tr>
-<td class="sp-label-cell" style="color:#0F766E;">*특이사항</td>
-<td colspan="3"><input type="text" id="mhPortalSpecialNote" class="sp-inline-input" style="text-align:left; background:#F0FDFA; color:#0F766E;" value="" oninput="onPortalSpecialNoteChange(this.value)" /></td>
-<td class="sp-label-cell">납기일자</td>
-<td><input type="date" id="mhCommonDeliv" class="sp-inline-input" value="" onchange="onPortalMasterDelivChange(this.value)" /></td>
-</tr>
-<tr>
-<td colspan="4" style="background:#E2E8F0; font-weight:900; text-align:left; padding:5px 8px;">
-<div style="display:flex; justify-content:space-between; align-items:center;">
-<span>1. 분기관 관종</span>
-<button type="button" onclick="addPortalPipeRuleRow()" style="background:#0F766E; color:#fff; border:none; border-radius:4px; padding:2px 7px; font-size:11px; font-weight:800; cursor:pointer;">+ 관경 추가</button>
-</div>
-</td>
-<td class="sp-label-cell">4. 상부타입</td>
-<td class="sp-cell-orange">
-<select id="portalMasterTopType" class="sp-inline-select" onchange="onPortalMasterDropdownChange('topType', this.value)">
-<option value="일반(A)" selected>일반(A)</option>
-<option value="내입(B)">내입(B)</option>
-<option value="기타">기타</option>
-</select>
-</td>
-</tr>
-<tr>
-<td class="sp-label-cell">관경(D)</td>
-<td class="sp-label-cell">관종</td>
-<td class="sp-label-cell">업체명</td>
-<td class="sp-label-cell">외경(내경+두께)</td>
-<td class="sp-label-cell">5. 인버터</td>
-<td class="sp-cell-orange">
-<select id="portalMasterInver" class="sp-inline-select" onchange="onPortalMasterDropdownChange('inverYn', this.value)">
-<option value="유" selected>유</option>
-<option value="무">무</option>
-</select>
-</td>
-</tr>
-<tbody id="portalPipeKindRuleTbody"></tbody>
-<tr>
-<td colspan="2" class="sp-label-cell" style="text-align:left; padding-left:8px;">2. OUT분기관 연결구 삽입 여부</td>
-<td class="sp-cell-orange">
-<select id="portalMasterOutCoupling" class="sp-inline-select" onchange="onPortalMasterDropdownChange('outCoupling', this.value)">
-<option value="X" selected>X</option>
-<option value="O">O</option>
-</select>
-</td>
-<td colspan="2" class="sp-label-cell">3. GRP분기관 종류</td>
-<td class="sp-cell-orange">
-<select id="portalMasterGrpKind" class="sp-inline-select" onchange="onPortalMasterDropdownChange('grpKind', this.value)">
-<option value="없음" selected>없음</option>
-<option value="하수1-4">하수1-4</option>
-<option value="하수2-4">하수2-4</option>
-<option value="상수1-1">상수1-1</option>
-<option value="상수1-2">상수1-2</option>
-</select>
-</td>
-</tr>
-</tbody>
+<!-- 위쪽 칸: 스페이스프로 주문서와 같은 순서 -->
+<table class="mhx-head">
+<tr><th>공 사 명</th><td colspan="3"><input type="text" id="mhCommonProject" data-k="-1|project" value="" oninput="syncPortalManholeCommonMeta()" /></td></tr>
+<tr><th>시공사명</th><td><input type="text" id="mhCommonCompany" data-k="-1|company" value="" oninput="syncPortalManholeCommonMeta()" /></td>
+<th>담당자/연락처</th><td><span class="mhx-two"><input type="text" id="mhCommonContact" data-k="-1|contact" placeholder="담당자" value="" oninput="syncPortalManholeCommonMeta()" /><input type="text" id="mhCommonPhone" data-k="-1|phone" placeholder="연락처" value="" oninput="syncPortalManholeCommonMeta()" /></span></td></tr>
+<tr><th>기타사항</th><td colspan="3"><textarea id="mhCommonEtc" data-k="-1|etc" rows="2" oninput="syncPortalManholeCommonMeta()"></textarea></td></tr>
 </table>
+<input type="hidden" id="mhPortalSpecialNote" value="" />
+<!-- 모든 맨홀에 한 번에 넣기 -->
+<div class="mhx-all">
+<div class="mhx-all-t">한 번에 넣기</div>
+<div id="mhxDiaBox"></div>
+<div class="mhx-all-g">
+<label>납기일자<input type="date" id="mhCommonDeliv" data-k="-1|deliv" value="" onchange="onPortalMasterDelivChange(this.value)" /></label>
+<label>OUT 연결구 삽입<select id="portalMasterOutCoupling" data-k="-1|coup" onchange="onPortalMasterDropdownChange('outCoupling', this.value)"><option value="X" selected>X</option><option value="O">O</option></select></label>
+<label>GRP관 종류<select id="portalMasterGrpKind" data-k="-1|grp" onchange="onPortalMasterDropdownChange('grpKind', this.value)"><option value="없음" selected>GRP (종류 안 적음)</option><option value="하수1-4">하수1-4</option><option value="하수2-4">하수2-4</option><option value="상수1-1">상수1-1</option><option value="상수1-2">상수1-2</option></select></label>
+<label>상부타입<select id="portalMasterTopType" onchange="onPortalMasterDropdownChange('topType', this.value)"><option value="일반(A)" selected>일반(A)</option><option value="내입(B)">내입(B)</option><option value="기타">기타</option></select></label>
+<label>인버터<select id="portalMasterInver" onchange="onPortalMasterDropdownChange('inverYn', this.value)"><option value="유" selected>유</option><option value="무">무</option></select></label>
 </div>
+</div>
+<table style="display:none;"><tbody id="portalPipeKindRuleTbody"></tbody></table>
 
 <!-- 하단 맨홀 블록 렌더링 영역 -->
 <div id="mhCheckBox" style="display:none;"></div>
@@ -11613,6 +11554,9 @@ showToast('🟢 PDF 사업자 [' + suppProf.name + '] 자동 추출 및 로그�
 </div>
 <div id="portalMhLookupResultBox" style="max-height:320px; overflow-y:auto; display:flex; flex-direction:column; gap:6px;"></div>
 </div>
+<div id="mhxBar" hidden></div>
+</div><!-- /#mhxForm -->
+</div><!-- /#mhxWrap -->
 </div><!-- /#portalManholeSubView 끝 -->
 
 <!-- ==================== [일반 발주서] ==================== -->
@@ -11911,6 +11855,7 @@ if (sId && document.getElementById('portalSpIdInput') && !document.getElementByI
 } catch (e) {}
 openSection('manholeOrderSection');
 switchPortalParserTab(defaultTab === 'po' ? 'po' : 'manhole');
+mhxLoad_().then(function() { renderPortalManholeTable(); }).catch(function() {});
 }
 
 function openExternalManholeAutoOrderApp() {
@@ -11963,24 +11908,25 @@ dancha: step0
 }
 for (var i = 0; i < 5; i++) {
 var src = rawList[i] || {};
-var ang = (bgiCntNum === 1) ? '' : String(src.angle !== undefined ? src.angle : '').trim();
-var diaStr = (bgiCntNum === 1) ? '' : String(src.dia !== undefined ? src.dia : '').replace(/[^\d]/g, '');
-var danStr = (bgiCntNum === 1) ? '' : String(src.dancha !== undefined && src.dancha !== '' ? src.dancha : '0').trim();
-if (!diaStr && ang) diaStr = String(outDia || 200);
+var mhxOn = Boolean(r.mhx);   // 새 읽기: 주문서에 없는 값은 빈칸 그대로(짐작 금지)
+var ang = (bgiCntNum === 1 && !mhxOn) ? '' : String(src.angle !== undefined ? src.angle : '').trim();
+var diaStr = (bgiCntNum === 1 && !mhxOn) ? '' : String(src.dia !== undefined ? src.dia : '').replace(/[^\d]/g, '');
+var danStr = (bgiCntNum === 1 && !mhxOn) ? '' : String(src.dancha !== undefined && src.dancha !== '' ? src.dancha : '0').trim();
+if (!diaStr && ang && !mhxOn) diaStr = String(outDia || 200);
 var diaNum = diaStr ? (parseInt(diaStr, 10) || 0) : 0;
-var hasSlot = (diaNum >= 50);
+var hasSlot = (diaNum >= 50) || (mhxOn && Boolean(src.usageLabel));
 var uLbl = src.usageLabel === '부관' ? '부관' : (src.usageLabel === 'OUT' ? 'OUT' : 'IN');
 // IN 분기관은 OUT 연결구 삽입 여부('O')에 따라가지 않고 독립적인 관종/두께보강/상하각도를 유지!
-var slotCat = hasSlot ? (src.pkindCategory || src.tagwanItem || defaultInCat || ('세종화학_PE다중벽관(' + diaNum + ')')) : '';
-var slotTag = hasSlot ? (src.tagwanItem || src.pkindCategory || defaultInTagwan || ('세종화학_PE다중벽관(' + diaNum + ')')) : '';
+var slotCat = hasSlot ? (src.pkindCategory || src.tagwanItem || (mhxOn ? '' : (defaultInCat || ''))) : '';
+var slotTag = hasSlot ? (src.tagwanItem || src.pkindCategory || (mhxOn ? '' : (defaultInTagwan || ''))) : '';
 slots.push({
 slotIndex: i + 1,
 gubn: hasSlot ? (uLbl === '부관' ? 'B' : (uLbl === 'OUT' ? 'O' : 'I')) : '',
 usageLabel: hasSlot ? uLbl : '',
-angle: hasSlot ? (ang || '180') : '',
-gakdo: hasSlot ? (ang || '180') : '',
-dia: hasSlot ? String(diaNum) : '',
-sizeCode: hasSlot ? (PORTAL_DIA_CODE_MAP[diaNum] || 'D') : '',
+angle: hasSlot ? (ang || (mhxOn ? '' : '180')) : '',
+gakdo: hasSlot ? (ang || (mhxOn ? '' : '180')) : '',
+dia: hasSlot && diaNum ? String(diaNum) : '',
+sizeCode: hasSlot && diaNum ? (PORTAL_DIA_CODE_MAP[diaNum] || '') : '',
 pkind: hasSlot ? (slotCat === 'GRP' || slotCat === 'GRP연결구' ? 'TH' : 'DP') : '',
 pkindCategory: slotCat,
 tagwanItem: slotTag,
@@ -11988,6 +11934,7 @@ reinforce: hasSlot ? String(src.reinforce !== undefined ? src.reinforce : '') : 
 upDownAngle: hasSlot ? String(src.upDownAngle !== undefined ? src.upDownAngle : '') : '',
 manualPkindOverride: Boolean(src.manualPkindOverride),
 manualReinfOverride: Boolean(src.manualReinfOverride),
+mhx: src.mhx,
 dancha: hasSlot ? danStr : ''
 });
 }
@@ -11995,12 +11942,12 @@ return slots;
 }
 
 function buildPortalManholeRow(r) {
-var innerDia = parseInt(r.innerDia || 900, 10) || 900;
-var hosuLabel = r.hosuLabel || (innerDia === 600 ? '소형' : (innerDia === 900 ? '1호' : (innerDia === 1200 ? '2호' : (innerDia === 1500 ? '3호' : (innerDia === 1800 ? '4호' : '5호')))));
-var hVal = parseFloat(r.heightM || r.heightMm || 1.5);
+var innerDia = parseInt(r.innerDia, 10) || (r.mhx ? 0 : 900);
+var hosuLabel = r.hosuLabel || (r.mhx && !innerDia ? ' ' : '') || (innerDia === 600 ? '소형' : (innerDia === 900 ? '1호' : (innerDia === 1200 ? '2호' : (innerDia === 1500 ? '3호' : (innerDia === 1800 ? '4호' : '5호')))));
+var hVal = parseFloat(r.heightM || r.heightMm || (r.mhx ? 0 : 1.5)) || 0;
 var hMm = hVal >= 100 ? Math.round(hVal) : Math.round(hVal * 1000);
 var hM = String(Number((hMm / 1000).toFixed(3)));
-var outDia = parseInt(r.outDia || 200, 10) || 200;
+var outDia = parseInt(r.outDia, 10) || (r.mhx ? 0 : 200);
 var outUsage = String(r.outUsage || 'OUT').trim() || 'OUT';
 var outAngle = String(r.outAngle !== undefined ? r.outAngle : '0').trim() || '0';
 var ladderAngle = (r.ladderAngle !== undefined && r.ladderAngle !== null) ? String(r.ladderAngle).trim() : '';
@@ -12008,9 +11955,7 @@ var specialNote = String(r.specialNote || (document.getElementById('mhPortalSpec
 var masterGrpKind = document.getElementById('portalMasterGrpKind') ? document.getElementById('portalMasterGrpKind').value : '없음';
 var grpKind = String(r.grpKind !== undefined ? r.grpKind : (masterGrpKind && masterGrpKind !== '없음' ? masterGrpKind : '')).trim();
 
-var defaultTagwan = /암\s*구/.test(specialNote)
-? ('만평산업_PE다중벽관(암구)(' + outDia + ')')
-: (/수\s*구/.test(specialNote) ? ('만평산업_PE다중벽관(수구)(' + outDia + ')') : ('세종화학_PE다중벽관(' + outDia + ')'));
+var defaultTagwan = '';   // 관종을 모르면 비워 둠 (예전에는 세종화학_PE다중벽관으로 채웠음 → 틀린 관종이 들어가는 원인)
 
 var outPkindCat = r.outPkindCat || r.tagwanItem || r.mainPkindCategory || defaultTagwan;
 if (outPkindCat === '타관') outPkindCat = defaultTagwan;
@@ -12024,7 +11969,7 @@ var rawOutH = r.rawOutH !== undefined ? parseFloat(r.rawOutH) : 0;   // OUT 높�
 // IN 분기관의 기본값은 OUT 연결구('GRP연결구')가 아니라 일반 관종(GRP 또는 타관)으로 독립 유지!
 var defaultInBase = (outPkindCat === 'GRP연결구') ? 'GRP' : outPkindCat;
 var inBranches = normalizePortalFiveInBranches(r, outDia, rawOutH, defaultInBase, defaultInBase, pkind);
-var activeIns = inBranches.filter(function(b) { return b.dia && parseInt(b.dia, 10) >= 50; });
+var activeIns = inBranches.filter(function(b) { return (b.dia && parseInt(b.dia, 10) >= 50) || (r.mhx && b.usageLabel); });
 var bgiCnt = r.bgiCntForce ? parseInt(r.bgiCnt, 10) : (1 + activeIns.length);
 if (!bgiCnt || bgiCnt < 1) bgiCnt = 1;
 if (bgiCnt > 6) bgiCnt = 6;
@@ -12037,10 +11982,10 @@ var topType = r.topType || '일반(A)';
 var topDiv = r.topDiv || resolvePortalAutoTopDiv(innerDia, hosuLabel, r.mhNo);
 var inverYn = r.inverYn !== undefined ? r.inverYn : (/인버터\s*무|인버터\s*없음/.test(specialNote) ? 'N' : 'Y');
 
-var allDiaNums = [outDia].concat(activeIns.map(function(b) { return parseInt(b.dia, 10); }));
+var allDiaNums = [outDia].concat(activeIns.map(function(b) { return parseInt(b.dia, 10) || 0; }));
 var specStr = '맨홀(' + innerDia + '*' + allDiaNums.join('*') + '*H' + hMm + ')' + (mhType === 'B' ? 'B' : 'C');
 var itemCode = 'P-' + innerDia + '-' + allDiaNums.join('-') + '-' + hMm + '-' + (mhType === 'B' ? 'B' : 'C');
-var uPrice = calcPortalManholeUnitPrice_(innerDia, allDiaNums, hMm);
+var uPrice = (r.mhx && (!innerDia || !outDia || !hMm)) ? 0 : calcPortalManholeUnitPrice_(innerDia, allDiaNums, hMm);
 
 var proj = document.getElementById('mhCommonProject') ? document.getElementById('mhCommonProject').value.trim() : (r.project || '');
 var comp = document.getElementById('mhCommonCompany') ? document.getElementById('mhCommonCompany').value.trim() : (r.company || '');
@@ -12048,14 +11993,15 @@ var cont = document.getElementById('mhCommonContact') ? document.getElementById(
 var ph = document.getElementById('mhCommonPhone') ? document.getElementById('mhCommonPhone').value.trim() : (r.contactPhone || '');
 var deliv = r.deliveryDate || (document.getElementById('mhCommonDeliv') && document.getElementById('mhCommonDeliv').value) || calcPortalDelivPlus15();
 
-var outCode = PORTAL_DIA_CODE_MAP[outDia] || 'D';
+var outCode = PORTAL_DIA_CODE_MAP[outDia] || (r.mhx ? '' : 'D');
 var firstIn = inBranches[0] || { angle: '', dia: '', sizeCode: '', dancha: '0' };
 
 return {
 no: r.no || 1,
-mhNo: r.mhNo || 'A-001',
+mhNo: r.mhx ? String(r.mhNo || '') : (r.mhNo || 'A-001'),
 hosuLabel: hosuLabel,
-innerDia: String(innerDia),
+innerDia: innerDia ? String(innerDia) : '',
+mhx: r.mhx,
 bgiCnt: String(bgiCnt),
 bgiCntForce: Boolean(r.bgiCntForce),
 explicitInBranches: true,
@@ -12068,7 +12014,7 @@ manualTopDivOverride: Boolean(r.manualTopDivOverride),
 manualInverOverride: Boolean(r.manualInverOverride),
 heightMm: String(hMm),
 heightM: hM,
-hMissing: Boolean(r.hMissing),
+hMissing: r.mhx ? !hMm : Boolean(r.hMissing),
 ladderAngle: ladderAngle,
 pipeKindRaw: r.pipeKindRaw || 'PE다중벽관',
 mainPkindCategory: outPkindCat,
@@ -12082,7 +12028,7 @@ manualOutPkindOverride: Boolean(r.manualOutPkindOverride),
 manualOutReinfOverride: Boolean(r.manualOutReinfOverride),
 pkindCode: pkind,
 outAngle: outAngle,
-outDia: String(outDia),
+outDia: outDia ? String(outDia) : '',
 outCode: outCode,
 inBranches: inBranches,
 inAngle: firstIn.angle || '',
@@ -12561,7 +12507,7 @@ var invV = document.getElementById('portalMasterInver') ? document.getElementByI
 var deliv = document.getElementById('mhCommonDeliv') ? document.getElementById('mhCommonDeliv').value : calcPortalDelivPlus15();
 
 portalManholeItems = (portalManholeItems || []).map(function(it, idx) {
-var oRule = findPortalMatchingRule(it.outDia || '200');
+var oRule = it.mhx ? null : findPortalMatchingRule(it.outDia || '200');
 var oOuter = oRule && oRule.outerDia !== undefined ? String(oRule.outerDia).trim() : '';
 
 // 1) OUT분기관 관종 및 두께보강 적용
@@ -12570,6 +12516,7 @@ it.outReinforce = oOuter;
 }
 if (!it.manualOutPkindOverride) {
 if (outOx === 'O') {
+if (it.mhx && it.outPkindCat !== 'GRP연결구') it.mhx.outWas = it.outPkindCat;
 // [요청 2번 핵심] 2. OUT분기관 연결구 삽입 여부 'O' 선택 시 오직 OUT분기관만 'GRP연결구'로 변경!
 it.outPkindCat = 'GRP연결구';
 it.tagwanItem = 'GRP연결구';
@@ -12581,7 +12528,7 @@ it.tagwanItem = outPname;
 it.mainPkindCategory = outPname;
 } else if (it.outPkindCat === 'GRP연결구') {
 // 'O'에서 'X'로 해제한 경우 원래 관종(GRP 또는 기본 타관)으로 복원
-var fallbackOut = (oRule && oRule.repPipe === 'GRP') ? 'GRP' : ('세종화학_PE다중벽관(' + (it.outDia || '200') + ')');
+var fallbackOut = (oRule && oRule.repPipe === 'GRP') ? 'GRP' : ((it.mhx && it.mhx.outWas) || '');
 it.outPkindCat = fallbackOut;
 it.tagwanItem = fallbackOut;
 it.mainPkindCategory = fallbackOut;
@@ -12592,7 +12539,7 @@ it.mainPkindCategory = fallbackOut;
 var hasInCoup = false, hasBugwan = false;
 (it.inBranches || []).forEach(function(sl) {
 if (!sl || !sl.dia || parseInt(sl.dia, 10) < 50) return;
-var sRule = findPortalMatchingRule(sl.dia);
+var sRule = it.mhx ? null : findPortalMatchingRule(sl.dia);
 var sOuter = sRule && sRule.outerDia !== undefined ? String(sRule.outerDia).trim() : '';
 if (!sl.manualReinfOverride && sRule && sRule.outerDia !== undefined) {
 sl.reinforce = sOuter;
@@ -12602,10 +12549,9 @@ if (sRule && sRule.repPipe) {
 var inPname = (sRule.repPipe === 'GRP') ? 'GRP' : buildPortalTagwanPname(sRule.repPipe, sRule.maker, sl.dia);
 sl.pkindCategory = inPname;
 sl.tagwanItem = inPname;
-} else if (!sl.pkindCategory || sl.pkindCategory === '타관') {
-var defIn = '세종화학_PE다중벽관(' + sl.dia + ')';
-sl.pkindCategory = defIn;
-sl.tagwanItem = defIn;
+} else if (sl.pkindCategory === '타관') {
+sl.pkindCategory = '';
+sl.tagwanItem = '';
 }
 }
 if (sl.pkindCategory === 'GRP연결구' || sl.tagwanItem === 'GRP연결구') hasInCoup = true;
@@ -12632,7 +12578,9 @@ function renderPortalManholeTable() {
 var badge = document.getElementById('mhPortalCountBadge');
 if (badge) badge.innerText = portalManholeItems.length + '건';
 var blockWrap = document.getElementById('portalSujeong1BlocksContainer');
-if (blockWrap) {
+if (window.MHX && MHX.render) {
+MHX.render(blockWrap);
+} else if (blockWrap) {
 if (portalManholeItems.length === 0) {
 blockWrap.innerHTML = '';
 } else {
@@ -12787,6 +12735,7 @@ return list;
 
 function autoSavePortalManholeToSheet() {
 if (!portalManholeItems || portalManholeItems.length === 0) return;
+if (window.MHX && MHX.errors && MHX.errors().length) return;   // 확인 안 끝난 주문은 기록하지 않음
 if (_portalMhAutoSaveTimer) clearTimeout(_portalMhAutoSaveTimer);
 _portalMhAutoSaveTimer = setTimeout(function() {
 var today = (typeof getTodayKstYmd === 'function') ? getTodayKstYmd() : new Date().toISOString().slice(0, 10);
@@ -12818,7 +12767,7 @@ var cleanFileTag = portalLoadedFileName_ || String((document.getElementById('mhP
 var itemsForSheet = portalManholeItems.map(function(it) {
 var q = Number(it.qty || 1);
 var up = Number(it.unitPrice || 0);
-return Object.assign({}, it, {
+return Object.assign({}, mhxBare_(it), {
 company: comp,
 project: proj,
 cbType: it.cbType || it.mhType || 'C',
@@ -12937,11 +12886,13 @@ showToast('⚠️ 전표 취소 통신 오류: ' + errM);
 
 /* ===== 스페이스프로 자동기입: 중복 방지 + 끝나면 스페이스프로 화면으로 자동 이동 ===== */
 var SP_SENT_KEY_ = 'spAutoFillSentV1';
+/* 점검용 표시(mhx)를 뺀 복사본 */
+function mhxBare_(it) { var c = Object.assign({}, it); delete c.mhx; c.inBranches = (it.inBranches || []).map(function(b) { var d = Object.assign({}, b); delete d.mhx; return d; }); if (c.spaceproForm) { c.spaceproForm = Object.assign({}, c.spaceproForm); c.spaceproForm.branches = (c.spaceproForm.branches || []).map(function(b) { var d = Object.assign({}, b); delete d.mhx; return d; }); } return c; }
 function spOrderSignature_() {
 var proj = (document.getElementById('mhCommonProject') && document.getElementById('mhCommonProject').value.trim()) || '';
 var comp = (document.getElementById('mhCommonCompany') && document.getElementById('mhCommonCompany').value.trim()) || '';
 var raw = proj + '|' + comp + '|' + JSON.stringify((portalManholeItems || []).map(function(it) {
-var c = Object.assign({}, it); delete c.deliveryDate; delete c._id; delete c.savedAt; return c;
+var c = mhxBare_(it); delete c.deliveryDate; delete c._id; delete c.savedAt; return c;
 }));
 var h = 0;
 for (var i = 0; i < raw.length; i++) { h = ((h << 5) - h + raw.charCodeAt(i)) | 0; }
@@ -12964,6 +12915,7 @@ showToast('⚠️ 발주할 맨홀 품목이 없습니다. 파일을 선택하�
 return;
 }
 try { syncPortalManholeCommonMeta(); } catch (e) {}
+if (window.MHX && MHX.canGo && !MHX.canGo()) return;   // 빨간 칸이나 아직 보낼 수 없는 관종이 있으면 멈춤
 var info = spOrderSignature_();
 var dup = spSentList_().filter(function(x) { return x.sig === info.sig; })[0];
 if (dup) {
@@ -13011,13 +12963,13 @@ var grpKindSel = document.getElementById('portalMasterGrpKind') ? document.getEl
 var effGrpKind = (grpKindSel && grpKindSel !== '없음') ? grpKindSel : '';
 
 var ordersPayload = portalManholeItems.map(function(it) {
-return Object.assign({}, it, {
+return Object.assign({}, mhxBare_(it), {
 project: proj,
 company: comp,
 contactName: cont,
 contactPhone: ph,
 commonEtc: etcVal,
-grpKind: it.grpKind || effGrpKind,
+grpKind: it.grpKind || effGrpKind || 'GRP',   // 종류를 안 고르면 'GRP' (부장님이 직접 넣으신 방식. 예전에는 서버가 하수1-4로 바꿔 넣었음)
 cbType: it.cbType || it.mhType || 'C',
 fileName: portalLoadedFileName_ || '',
 deliveryDate: it.deliveryDate || delivVal
@@ -13341,10 +13293,32 @@ portalManholeItems = portalManholeItems.map(function(it) { return buildPortalMan
 
 function addPortalBlankManholeRow() {
 var nextNo = portalManholeItems.length + 1;
+if (window.MHX && MHX.blank) { portalManholeItems.push(buildPortalManholeRow(MHX.blank(nextNo))); renderPortalManholeTable(); return; }
 portalManholeItems.push(buildPortalManholeRow({ no: nextNo, mhNo: 'A-00' + nextNo, innerDia: 900, heightMm: 1500, outAngle: '0', outDia: 200, inAngle: '180', inDia: 200, danchaM: '0' }));
 applyPortalMasterRulesToItems();
 }
+/* 맨홀주문서 새 화면(원본과 나란히 보기·점검)은 mh-check.js 에 있음 — 맨홀발주를 열 때만 불러옴 */
+var mhxLoading_ = null;
+function mhxLoad_() {
+if (window.MHX && MHX.render) return Promise.resolve();
+if (mhxLoading_) return mhxLoading_;
+mhxLoading_ = new Promise(function(ok, bad) {
+var sc = document.createElement('script'); sc.src = 'mh-check.js?v=' + APP_BUILD; sc.async = true;
+sc.onload = function() { ok(); }; sc.onerror = function() { mhxLoading_ = null; bad(new Error('점검 화면을 불러오지 못했어요')); };
+document.head.appendChild(sc);
+});
+return mhxLoading_;
+}
 async function handlePortalManholeFileUpload(event) {
+var mhxFiles = Array.from((event.target && event.target.files) || []);
+if (!mhxFiles.length) return;
+try {
+await mhxLoad_(); await naeupLibs();
+if (await MHX.load(mhxFiles)) { try { event.target.value = ''; } catch (eV) {} return; }
+} catch (eM) { console.warn('mhx', eM); }
+return handlePortalManholeFileUploadOld_({ target: { files: mhxFiles, value: '' } });
+}
+async function handlePortalManholeFileUploadOld_(event) {
 var files = Array.from((event.target && event.target.files) || []);
 if (!files.length) return;
 var file = files[0];
@@ -13700,6 +13674,7 @@ yellow.map(function(t) { return '<div style="color:#92400E;">• ' + escapeHtmlS
 }
 function escapeHtmlSafe_(t) { return String(t).replace(/[&<>"]/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 function mhRunChecks_() {
+if (window.MHX && MHX.render) { var ob = document.getElementById('mhCheckBox'); if (ob) ob.style.display = 'none'; MHX.recheck(); return; }
 var items = portalManholeItems || [];
 if (!items.length) { renderCheckBox_('mhCheckBox', [], [], ''); return; }
 var v = function(id) { var el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; };
