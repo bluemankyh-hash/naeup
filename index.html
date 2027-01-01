@@ -130,6 +130,7 @@
     if (typeof v === 'object') { for (var k in v) if (Object.prototype.hasOwnProperty.call(v, k) && !DEF_SKIP.test(k)) v[k] = defang(v[k], inArr, depth + 1); return v; }
     return v;
   }
+  window.__naeupToken = getToken;   // [§45] 리멤버 명함 엑셀 읽기에 씀
   window.__naeupDefang = function(v){ return defang(v, false, 0); };
   function clean(v) {   // google.script.run 처럼: 함수·DOM 은 빼고 보냄
     try { return JSON.parse(JSON.stringify(v === undefined ? null : v)); } catch (e) { return null; }
@@ -292,7 +293,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20270101-1620';
+var APP_BUILD = '20270101-1625';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -4399,7 +4400,7 @@ smsPcBox_(cleanNum);   // PC는 문자 앱이 없음 → 여기서 내용을 적
 function smsPcBox_(digits) {
 var old = document.getElementById('smsPcBox'); if (old) old.remove();
 var esc = function(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function(m) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]; }); };
-var c = (typeof allContacts !== 'undefined' && allContacts || []).filter(function(x) { return String(x.phone || '').replace(/[^0-9]/g, '') === digits; })[0] || {};
+var c = (typeof allContacts !== 'undefined' && allContacts || []).concat(window.rmList_ || []).filter(function(x) { return String(x.phone || '').replace(/[^0-9]/g, '') === digits; })[0] || {};
 var nm = String(c.name || '').trim(), rl = String(c.role || '').trim();
 var fmt = digits.replace(/^(\d{3})(\d{3,4})(\d{4})$/, '$1-$2-$3');
 var wrap = document.createElement('div'); wrap.id = 'smsPcBox';
@@ -4529,7 +4530,7 @@ showToast("❌ 담당자 저장 오류: " + ((err && err.message) || err));
 })
 .handleAction({
 action: editId ? "updateContact" : "saveContact",
-phoneSync: !editId,   // 새 담당자(명함)만 휴대폰 연락처에도
+phoneSync: !editId && !window.rmPick_,   // 새 담당자(명함)만 휴대폰 연락처에도
 id: editId || '',
 origName: origC ? origC.name : '',
 origPhone: origC ? origC.phone : '',
@@ -16824,7 +16825,7 @@ renderContacts = function(list){
   if (!list || !list.length) { c.innerHTML = '<div class="v3-empty">찾는 담당자가 없어요.</div>'; return; }
   c.innerHTML = list.map(function(it){
     var id = v3Esc(it.id), ph = v3Esc(it.phone || ''), em = v3Esc(it.email || '');
-    var sub = [it.org || it.region, it.role, it.phone].filter(Boolean).map(v3Esc).join(' · ');
+    var sub = [it.org || it.region, it.role, it.phone, it.dept].filter(Boolean).map(v3Esc).join(' · ');
     return '<div class="v3li"><span class="v3li-main" onclick="editContact(\'' + id + '\')"><b>' + v3Esc(it.name || '(이름 없음)') + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span><span class="v3li-act">' +
       (it.phone ? '<button type="button" aria-label="전화" onclick="callPhone(\'' + ph + '\')">📞</button><button type="button" aria-label="문자" onclick="sendDirectSMS(\'' + ph + '\')">💬</button>' : '') +
       (it.email ? '<button type="button" aria-label="메일" onclick="sendDirectMail(\'' + em + '\')">✉️</button>' : '') + '</span></div>';
@@ -16915,7 +16916,7 @@ v3RenderMenu = function(){
   var oo = v3OrderOpen || /^order_/.test(cur), dd = v3DocOpen || /^doc_/.test(cur);
   var schedN = (function(){ try { var t = v3Today(); return (window.allSchedules || []).filter(function(x){ return isScheduleOnDate(x, t); }).length; } catch (e) { return 0; } })();
   var html = it('hub', '오늘업무', document.getElementById('v3Count') ? document.getElementById('v3Count').textContent.replace('건', '') : '');
-  html += '<div class="v3-gt">영업</div>' + it('schedule', '일정관리', schedN ? '오늘 ' + schedN : '') + it('todo', '나의수첩', todoN || '') + it('crm', '사업관리', (window.allProjects || []).length || '') + it('contacts', '명함관리', (window.allContacts || []).length || '') + it('biz', '업체관리', (window.allBizPartners || []).length || '') + it('fieldlog', '외근일지') + it('near', '주변업체', '', false, 'sub');
+  html += '<div class="v3-gt">영업</div>' + it('schedule', '일정관리', schedN ? '오늘 ' + schedN : '') + it('todo', '나의수첩', todoN || '') + it('crm', '사업관리', (window.allProjects || []).length || '') + it('contacts', '명함관리', (typeof rmTotal_ === 'function' ? rmTotal_() : (window.allContacts || []).length) || '') + it('biz', '업체관리', (window.allBizPartners || []).length || '') + it('fieldlog', '외근일지') + it('near', '주변업체', '', false, 'sub');
   html += it('naraj', '조달사업');
   html += '<div class="v3-gt">서류 · 발주</div>' + it('ledger', '대장관리');
   html += '<button type="button" class="v3-mi' + (oo ? ' open' : '') + '" onclick="v3OrderOpen=!v3OrderOpen; v3RenderMenu();"><span>발주관리</span>' + car + '</button>';
@@ -20794,6 +20795,102 @@ textarea:not(.cell-input):not(#printSheet *):not(#sheetWrapper *):not(#rcSheet *
     }).catch(function(){});
   }
   setTimeout(load, 1500); document.addEventListener('visibilitychange', function(){ if (document.visibilityState === 'visible') load(); }); window.addEventListener('pageshow', function(e){ if (e.persisted) load(); });
+})();
+</script>
+<script>
+/* ===== [§45] 명함관리에 리멤버 명함 전체 보이기 (2027-01-01) =====
+   코팅코리아 프로그램(core/contacts.py)과 같은 방식: 드라이브 '리멤버명함' 폴더의 엑셀을 읽기만 한다.
+   시트 '담당자' 탭에 옮겨 적지 않고, 엑셀도 고치지 않는다. 새 엑셀을 폴더에 넣으면 다음에 열 때 반영된다.
+   같은 사람이 '담당자' 탭에도 있으면 탭의 내용만 보인다. 리멤버 명함을 고쳐 저장하면 '담당자' 탭에 저장된다 */
+(function(){
+  var FOLDER = '1guCk9Tt6gQzw92elDyyIimV7XjsCMYap', KN = 'rm_n', sig = '', loading = null;
+  window.rmList_ = []; window.rmPick_ = '';
+  var dg = function(v){ return String(v || '').replace(/[^0-9]/g, ''); };
+  var nm = function(v){ return String(v || '').replace(/\s+/g, '').toLowerCase(); };
+  var co = function(v){ return nm(v).replace(/주식회사|유한회사|\(주\)|㈜|\(유\)|\(株\)/g, '').replace(/[^0-9a-z가-힣一-龥]/g, ''); };
+  var mob = function(v){ var d = dg(v); return /^01\d{8,9}$/.test(d) ? d : ''; };
+  var coll = new Intl.Collator('ko');
+  function get(path, bin, again){
+    return window.__naeupToken().then(function(t){ return fetch('https://www.googleapis.com/drive/v3/files' + path, { cache: 'no-store', headers: { Authorization: 'Bearer ' + t } }); }).then(function(r){
+      if (!r.ok) { var e = new Error('드라이브 ' + r.status); e.status = r.status; throw e; }
+      return bin ? r.arrayBuffer() : r.json();
+    });
+  }
+  /* 주소에서 지자체: 경남 김해시 → 김해, 부산광역시 → 부산 */
+  function region(a){
+    a = String(a || '').trim(); var m = a.match(/^(서울|부산|대구|인천|광주|대전|울산|세종)(특별자치시|특별시|광역시|시)?(?=\s|$)/); if (m) return m[1];
+    m = a.match(/^(?:(?:경기|강원|충북|충남|전북|전남|경북|경남|제주|충청[남북]|전라[남북]|경상[남북])(?:특별자치)?도?\s*)?([가-힣]{1,4})[시군](?=\s|$)/); return m ? m[1] : '';
+  }
+  function parse(rows, out){
+    var h = 0; for (var i = 0; i < Math.min(5, rows.length); i++) if (/이름|성명|회사|상호/.test(rows[i].join(' '))) { h = i; break; }
+    var hd = (rows[h] || []).map(function(x){ return String(x || '').replace(/\s/g, ''); });
+    var col = function(ks){ for (var k = 0; k < ks.length; k++) for (var j = 0; j < hd.length; j++) if (hd[j].indexOf(ks[k]) >= 0) return j; return -1; };
+    var C = { name: col(['이름', '성명']), org: col(['회사', '상호', '소속']), dept: col(['부서']), role: col(['직함', '직책', '직급']), mobile: col(['휴대폰', '휴대전화', '모바일', '핸드폰']), tel: col(['근무처전화', '전화', '연락처']), email: col(['전자메일', '이메일', '메일']), addr: col(['근무지주소', '주소']), memo: col(['메모']) };
+    if (C.name < 0 && C.org < 0) return;
+    rows.slice(h + 1).forEach(function(r){
+      var v = function(k){ return C[k] < 0 ? '' : String(r[C[k]] == null ? '' : r[C[k]]).replace(/\s+/g, ' ').trim(); };
+      var o = { name: v('name'), org: v('org'), dept: v('dept'), role: v('role'), phone: (v('mobile') || v('tel')).replace(/[^0-9+\-() ]/g, '').trim(), email: emailsSplit_(v('email')).join(', '), address: v('addr') };
+      if (!o.name && !o.org) return;
+      o.region = region(o.address); o.memo = [o.dept, v('memo')].filter(Boolean).join(' / '); o.rm = true; out.push(o);
+    });
+  }
+  function load(){
+    if (loading) return loading;
+    var q = '?' + new URLSearchParams({ q: "'" + FOLDER + "' in parents and trashed=false", orderBy: 'modifiedTime desc', pageSize: 100, fields: 'files(id,name,modifiedTime)' });
+    loading = get(q).then(function(d){
+      var fs = (d.files || []).filter(function(f){ return /\.xlsx?$/i.test(f.name) && !/^[~.]/.test(f.name); });
+      var s = fs.map(function(f){ return f.id + f.modifiedTime; }).join();
+      if (s && s === sig) return;
+      if (!fs.length) { window.rmList_ = []; sig = ''; count(); redraw(); return; }
+      return Promise.all([Promise.all(fs.map(function(f){ return get('/' + f.id + '?alt=media', true); })), naeupLib('xlsx')]).then(function(r){
+        var all = [], seen = {};
+        r[0].forEach(function(buf){   // 새 파일부터: 같은 사람은 새 파일의 내용을 쓴다
+          var wb = XLSX.read(new Uint8Array(buf), { type: 'array' }), one = [], mine = {};
+          wb.SheetNames.forEach(function(n){ parse(XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: '', raw: false }), one); });
+          one.forEach(function(o){
+            var a = nm(o.name) + '|' + (dg(o.phone) || o.email || co(o.org)), b = nm(o.name) + '@' + co(o.org);
+            if (seen[a] || seen[b] || mine[a]) return; mine[a] = mine[b] = 1; all.push(o);
+          });
+          Object.keys(mine).forEach(function(k){ seen[k] = 1; });
+        });
+        all.forEach(function(o, i){ o.id = 'RM' + i; });
+        window.rmList_ = all; sig = s; count(); redraw();
+      });
+    }).catch(function(e){
+      if (window.console) console.error(e);
+      var had = 0; try { had = Number(localStorage.getItem(KN)) || 0; } catch (x) {}
+      if (had || e.status !== 404) showToast('❌ 리멤버 명함을 불러오지 못했어요');
+    }).then(function(){ loading = null; });
+    return loading;
+  }
+  /* 담당자 탭 + 리멤버 (같은 휴대번호, 또는 번호가 있는 같은 이름·같은 회사는 탭의 것만) */
+  function merged(){
+    var ph = {}, no = {};
+    (allContacts || []).forEach(function(c){ if (!c) return; var m = mob(c.phone); if (m) ph[m] = 1; if (dg(c.phone)) no[nm(c.name) + '@' + co(c.org)] = 1; });
+    return (allContacts || []).filter(Boolean).concat(window.rmList_.filter(function(o){ var m = mob(o.phone); return !(m && ph[m]) && !no[nm(o.name) + '@' + co(o.org)]; })).sort(function(a, b){ return coll.compare(a.name || '', b.name || ''); });
+  }
+  function count(){ try { if (window.rmList_.length) localStorage.setItem(KN, merged().length - (allContacts || []).length); else localStorage.removeItem(KN); } catch (e) {} try { v3RenderMenu(); } catch (e) {} }
+  window.rmTotal_ = function(){ if (window.rmList_.length) return merged().length; var n = 0; try { n = Number(localStorage.getItem(KN)) || 0; } catch (e) {} return (window.allContacts || []).length + n; };
+  var shown = function(){ var s = document.getElementById('contactBookSection'); return s && s.style.display !== 'none' && s.style.display !== ''; };
+  function redraw(){ if (shown()) searchContacts(); }
+  var draw = renderContacts;
+  renderContacts = function(list){ if (list === allContacts) { if (shown()) searchContacts(); return; } draw(list); };
+  searchContacts = function(){
+    var q = nm((document.getElementById('contactSearch') || {}).value), d = dg(q), l = merged();
+    if (q) l = l.filter(function(c){ return nm([c.name, c.org, c.region, c.role, c.dept, c.memo, c.address, c.email].join(' ')).indexOf(q) >= 0 || (d.length >= 3 && d.length === q.replace(/-/g, '').length && dg(c.phone).indexOf(d) >= 0); });
+    draw(l);
+  };
+  var tog = toggleContactBook; toggleContactBook = function(){ tog.apply(this, arguments); if (shown()) { searchContacts(); load(); } };
+  var rs = resetContactForm; resetContactForm = function(){ window.rmPick_ = ''; rs.apply(this, arguments); };
+  var ed = editContact; editContact = function(id){
+    if (!/^RM\d+$/.test(String(id))) { window.rmPick_ = ''; return ed.apply(this, arguments); }
+    var c = window.rmList_.find(function(x){ return x.id === id; }); if (!c) return;
+    resetContactForm(); window.rmPick_ = id;
+    var put = function(i, v){ var el = document.getElementById(i); if (el) el.value = v || ''; };
+    put('addContRegion', c.region); put('addContOrg', c.org); put('addContName', c.name); put('addContRole', c.role); put('addContPhone', c.phone); put('addContEmail', c.email); put('addContAddress', c.address); put('addContMemo', c.memo);
+    setContactFormMode_(true); document.getElementById('btnSaveContact').innerText = '저장';
+    v3ContactForm(true);
+  };
 })();
 </script>
 </body>
