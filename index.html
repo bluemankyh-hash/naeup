@@ -293,7 +293,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20270101-1638';
+var APP_BUILD = '20270101-1641';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -12637,22 +12637,19 @@ spec: it.spec || ('맨홀(' + (it.innerDia || '900') + '*' + (it.outDia || '200'
 mhNo: it.mhNo || '',
 cbType: it.cbType || it.mhType || 'C',
 qty: Number(it.qty || 1),
-unitPrice: Number(it.unitPrice || 0),
-amount: Number(it.amount || (Number(it.qty || 1) * Number(it.unitPrice || 0))),
-fileName: mhFile
+fileName: mhFile   // 맨홀발주에는 단가를 남기지 않음 (관급·사급 금액이 달라서). 단가는 [문서 작성]으로 옮길 때만 들어감
 };
 }));
 renderPortalManholeOrderLookup();
 if (typeof google !== 'undefined' && google.script && google.script.run) {
 var cleanFileTag = portalLoadedFileName_ || String((document.getElementById('mhPortalLoadedBadge') && document.getElementById('mhPortalLoadedBadge').innerText) || '자동저장').replace(/\s*\((?:맨홀\s*)?\d+건\)\s*$/, '').trim();
 var itemsForSheet = portalManholeItems.map(function(it) {
-var q = Number(it.qty || 1);
-var up = Number(it.unitPrice || 0);
 return Object.assign({}, mhxBare_(it), {
 company: comp,
 project: proj,
 cbType: it.cbType || it.mhType || 'C',
-amount: Number(it.amount || (q * up))
+unitPrice: '',
+amount: ''
 });
 });
 google.script.run.withSuccessHandler(function(r) { if (r && r.success && Array.isArray(r.orderList)) setServerManholeOrderHistory(r.orderList); }).withFailureHandler(function() {}).saveInlineManholeCorrectionAndRuleBackend({
@@ -13067,9 +13064,9 @@ if (!list.length) { box.innerHTML = '<div class="ord-none">발주 내역 없음<
 box.innerHTML = list.slice(0, 100).map(function(g) {
 var sum = 0, qty = 0, units = {}, id = [kind, ordCompKey_(g.company), ordSiteKey_(g.project), g.items[0].k, g.items.length].join('|');
 var tr = g.items.map(function(i) {
-var x = i.x, q = Number(x.qty) || 1, amt = Number(x.amount) || q * (Number(x.unitPrice) || 0), u = kind === 'mh' ? '조' : (x.unit || 'EA');
+var x = i.x, q = Number(x.qty) || 1, amt = kind === 'mh' ? 0 : Number(x.amount) || q * (Number(x.unitPrice) || 0), u = kind === 'mh' ? '조' : (x.unit || 'EA');
 sum += amt; qty += q; units[u] = 1;
-return '<tr>' + (kind === 'mh' ? '<td class="n">' + H(x.mhNo || '') + '</td>' : '') + '<td class="s">' + H(kind === 'mh' ? x.spec || '' : x.stdName || x.rawName || '') + '</td><td class="q">' + q.toLocaleString() + H(u) + '</td><td class="a">' + (amt ? Math.round(amt).toLocaleString() : '') + '</td></tr>';
+return '<tr>' + (kind === 'mh' ? '<td class="n">' + H(x.mhNo || '') + '</td>' : '') + '<td class="s">' + H(kind === 'mh' ? x.spec || '' : x.stdName || x.rawName || '') + '</td><td class="q">' + q.toLocaleString() + H(u) + '</td>' + (kind === 'mh' ? '' : '<td class="a">' + (amt ? Math.round(amt).toLocaleString() : '') + '</td>') + '</tr>';
 }).join('');
 var reg = g.items.every(function(i) { return ordIsReg_(i.x); });
 return '<details class="ord-card"' + (ordOpen_[id] ? ' open' : '') + ' data-k="' + H(id) + '" ontoggle="ordOpen_[this.dataset.k]=this.open"><summary><div class="t">' + H(ordSiteKey_(g.project) ? g.project : '현장 미입력') + (reg ? '<em>등록완료</em>' : '') + '</div>' +
