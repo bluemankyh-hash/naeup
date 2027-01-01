@@ -293,7 +293,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20270101-1907';
+var APP_BUILD = '20270101-1910';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -20280,6 +20280,7 @@ button[style*="width: 100%"]:where(:not(.exs-add-btn):not(.v3-row):not(.v3-mi):n
 #taxInvoiceSection .two-col, #taxInvoiceSection .three-col { align-items: end !important; }
 #taxInvoiceSection .two-col:has(.me-add) { align-items: start !important; }
 @media (max-width: 600px) { #taxInvoiceSection .two-col:has(.me-add) > div > label { display: flex !important; align-items: flex-end; min-height: 42px; } }
+select.tax-status-sel:not(#_1):not(#_2):not(#_3):not(#_4):not(#_5) { height: var(--u-inp-sm-h) !important; min-height: var(--u-inp-sm-h) !important; padding: 0 8px !important; }   /* 세금계산서 목록: 옆 [삭제]와 같은 높이 */
 .v3-tools .v3-pill:not(#_) { height: var(--u-btn-md-h) !important; min-height: var(--u-btn-md-h) !important; font-size: var(--u-btn-md-fs) !important; border-radius: var(--u-btn-md-r) !important; }
 /* 5. 입력칸 · 드롭다운 전체 통일 (일반 44px/15px, 카드·목록·분할창 34px/13.5px) */
 input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]):not([type=color]):not(.cell-input):not(.sp-inline-input):not(#printSheet *):not(#sheetWrapper *):not(#rcSheet *):not(#hqInvPreview *):not(table *),
