@@ -292,7 +292,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20261231-2242';
+var APP_BUILD = '20270101-1421';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -17098,23 +17098,23 @@ v3RenderMenu = function(){
   if (dd) html += it('doc_EST', '견적서', '', false, 'sub') + it('doc_PO', '발주서', '', false, 'sub') + it('doc_TAX', '거래명세서', '', false, 'sub') + it('doc_INVOICE', '세금계산서', noInv ? '미발행 ' + noInv : '', !!noInv, 'sub') + it('doc_INV', '거래송장', '', false, 'sub');
   html += it('quotes', '견적관리') + it('delivery', '납품현황');
   html += '<div class="v3-gt">돈 · 연락</div>' + it('deposit', '입금관리', unpaid ? '미입금 ' + unpaid : '', !!unpaid) + it('mail', '메일관리');
-  html += '<div class="v3-gt">내 앱</div>' + it('app_wolmagam', '월마감·경조사');
+  html += '<div class="v3-gt">내 앱</div>' + it('app_coating', '코팅코리아') + it('app_wolmagam', '월마감·경조사');
   document.getElementById('v3MenuList').innerHTML = html;
   document.getElementById('v3Logout').style.display = typeof window.naeupLogout === 'function' ? '' : 'none';
 };
 /* 조달사업(영업 지역 조달청 프로젝트) 화면 열기 — 같은 로그인으로 naraj.html */
 var _v3GoNaraj = v3Go;
-/* 내 앱: 월마감·경조사(컴퓨터에 설치된 프로그램 → 같은 탭에서 열고 [← 나의 업무]로 돌아옴) */
+/* 내 앱: 코팅코리아, 월마감·경조사(컴퓨터에 설치된 프로그램)
+   컴퓨터: 그 컴퓨터의 프로그램을 같은 탭에서 열고 [← 나의 업무]로 돌아옴 / 휴대폰: 드라이브 자료를 보기만 하는 pcview.html */
 function v3OpenMyApp_(key) {
   try { v3CloseMenu(); } catch (e) {}
-  if (key === 'app_wolmagam') {
-    var ua = navigator.userAgent || '';
-    if (/iPhone|iPad|iPod|Android/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) { showToast('🖥 월마감·경조사는 사무실 PC 프로그램이라 PC에서만 열려요.'); return; }
-    showToast('🖥 월마감·경조사를 열고 있어요. 「연결할 수 없음」이 나오면 뒤로 가기(←)를 누르고, 바탕화면의 월마감·경조사를 먼저 켜 주세요.');
-    location.href = 'http://127.0.0.1:8787/?from=naeup';   // 같은 탭에서 열기 → 왼쪽 위 [← 나의 업무]나 브라우저 뒤로 가기로 돌아옴
-  }
+  var A = { app_coating: ['coating', '코팅코리아', 8810], app_wolmagam: ['wolmagam', '월마감·경조사', 8787] }[key]; if (!A) return;
+  var ua = navigator.userAgent || '';
+  if (/iPhone|iPad|iPod|Android/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) { location.href = 'pcview.html?app=' + A[0]; return; }
+  showToast('🖥 ' + A[1] + '를 열고 있어요. 「연결할 수 없음」이 나오면 뒤로 가기(←)를 누르고, ' + A[1] + ' 프로그램을 먼저 켜 주세요.');
+  location.href = 'http://127.0.0.1:' + A[2] + '/?from=naeup';   // 같은 탭에서 열기 → 왼쪽 위 [← 나의 업무]나 브라우저 뒤로 가기로 돌아옴
 }
-v3Go = function(key){ if (key === 'app_wolmagam') { v3OpenMyApp_(key); return; } if (key === 'naraj') { try { v3CloseMenu(); } catch (e) {} location.href = 'naraj.html?from=naeup'; return; } if (key === 'order_pump') { try { v3CloseMenu(); } catch (e) {} location.href = 'pump.html?from=naeup'; return; }   /* ?from=naeup → 왼쪽 위에 [← 나의 업무] 버튼 */ return _v3GoNaraj.apply(this, arguments); };
+v3Go = function(key){ if (key === 'app_wolmagam' || key === 'app_coating') { v3OpenMyApp_(key); return; } if (key === 'naraj') { try { v3CloseMenu(); } catch (e) {} location.href = 'naraj.html?from=naeup'; return; } if (key === 'order_pump') { try { v3CloseMenu(); } catch (e) {} location.href = 'pump.html?from=naeup'; return; }   /* ?from=naeup → 왼쪽 위에 [← 나의 업무] 버튼 */ return _v3GoNaraj.apply(this, arguments); };
 setTimeout(function(){ try { v3SyncTitle(); } catch (e) {} }, 0);
 </script>
 
