@@ -293,7 +293,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20270101-1641';
+var APP_BUILD = '20270101-1643';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -4283,7 +4283,7 @@ return out;
 }
 // 일지의 담당자 찾기: 이름 + 소속(저장돼 있으면)으로
 function fieldLogContact_(x) {
-var same = (window.allContacts || []).filter(function(k) { return k && k.name === x.name && (!k.rm || k.tab.length || rmOrg_(k, x.org) || (x.region && k.region === x.region)); });
+var same = (window.allContacts || []).filter(function(k) { return k && k.name === x.name && (!k.rm || k.mine || rmOrg_(k, x.org) || (x.region && k.region === x.region)); });
 if (same.length <= 1) return same[0];
 var o = genLogOrgKey_(x.org);
 if (o) { var hit = same.find(function(k) { if (k.rm && rmOrg_(k, x.org)) return true; var a = genLogOrgKey_(k.org); return a && (a.indexOf(o) >= 0 || o.indexOf(a) >= 0); }); if (hit) return hit; }
@@ -15747,7 +15747,7 @@ role = matchedBiz.contactRole || '';
 }
 if (!email) {
 var contHits = (allContacts || []).filter(function(c) { return c && c.org && c.org.indexOf(companyName) !== -1 && c.email; });
-var matchedCont = contHits.find(function(c) { return !c.rm || c.tab.length; }) || (contHits.length === 1 ? contHits[0] : null);   // 같은 회사에 리멤버 명함이 여럿이면 아무에게나 보내지 않음
+var matchedCont = contHits.find(function(c) { return !c.rm || c.mine; }) || (contHits.length === 1 ? contHits[0] : null);   // 같은 회사에 리멤버 명함이 여럿이면 아무에게나 보내지 않음
 if (matchedCont) {
 email = matchedCont.email;
 name = matchedCont.name || '';
@@ -20671,7 +20671,7 @@ textarea:not(.cell-input):not(#printSheet *):not(#sheetWrapper *):not(#rcSheet *
     tabs.forEach(function(t){ if (!t) return; var o = find(t); if (o) (link[o.id] = link[o.id] || []).push(t); else rest.push(t); });
     var withTab = [], only = [];
     base.forEach(function(o){
-      var ts = link[o.id] || [], e = edits[o.key] || {}, c = { id: o.id, rm: true, key: o.key, dept: o.dept, tab: ts };
+      var ts = link[o.id] || [], e = edits[o.key] || {}, c = { id: o.id, rm: true, key: o.key, dept: o.dept, tab: ts, mine: !!(ts.length || e.was), was: ts.map(function(t){ return t.org; }).concat(e.was || []) };   // was: 예전에 담당자 탭에 적혀 있던 소속
       F.forEach(function(f){ c[f] = o[f] || ''; });
       ts.forEach(function(t){
         F.forEach(function(f){ if (!c[f] && f !== 'memo' && t[f] && t[f] !== '-' && t[f] !== '기타') c[f] = t[f]; });
@@ -20687,7 +20687,7 @@ textarea:not(.cell-input):not(#printSheet *):not(#sheetWrapper *):not(#rcSheet *
     allContacts = window.__naeupDefang(withTab.concat(rest, only));
   }
   /* 회사 이름이 그 사람의 회사·부서·직책이나 예전에 탭에 적힌 소속과 같은가 */
-  window.rmOrg_ = function(c, org){ var o = co(org); if (!o) return false; var h = [c.org, c.dept, c.role].concat((c.tab || []).map(function(t){ return t.org; })).map(co); return h.some(function(x){ return x && (x.indexOf(o) >= 0 || (x.length > 1 && o.indexOf(x) >= 0)); }); };
+  window.rmOrg_ = function(c, org){ var o = co(org); if (!o) return false; var h = [c.org, c.dept, c.role].concat(c.was || []).map(co); return h.some(function(x){ return x && (x.indexOf(o) >= 0 || (x.length > 1 && o.indexOf(x) >= 0)); }); };
   window.rmApply_ = function(list){ tabs = list || []; merge(); if (!sig) setTimeout(function(){ load(false); }, 1500); };
   function readEdits(){ return get('/' + EDIT + '?alt=media').then(function(d){ if (!d || typeof d.p !== 'object' || !d.p) throw new Error('명함 수정 자료가 올바르지 않아요'); return d; }); }
   function load(loud){
@@ -20732,7 +20732,7 @@ textarea:not(.cell-input):not(#printSheet *):not(#sheetWrapper *):not(#rcSheet *
   function edit(c, v, full){
     var f = {}; Object.keys(v).forEach(function(k){ var x = String(v[k] || '').trim(); if (/^(기타|-|실무자|거래처담당)$/.test(x)) x = ''; if (!full && !x) return; if (x !== String(c[k] || '')) f[k] = x; });
     if (!Object.keys(f).length) return Promise.resolve();
-    return write(c.key, function(o){ var g = o.f || {}; Object.keys(f).forEach(function(k){ if (f[k] === c.base[k]) delete g[k]; else g[k] = f[k]; }); return { name: c.name, f: g }; });
+    return write(c.key, function(o){ var g = o.f || {}; Object.keys(f).forEach(function(k){ if (f[k] === c.base[k]) delete g[k]; else g[k] = f[k]; }); o.name = c.name; o.f = g; return o; });
   }
   var row = function(r){ return { region: r[0], org: r[1], name: r[2], role: r[3], memo: r[6], phone: r[7], email: r[8], address: r[9] }; };
   var byId = function(id){ return (allContacts || []).find(function(x){ return x.rm && x.id === String(id); }); };
