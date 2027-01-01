@@ -261,7 +261,8 @@ MHX.check = function (items, meta) {
   if (!S(meta.company)) add(-1, 'company', 'err', '시공사', '시공사명이 비어 있어요');
   if (!S(meta.contact) || !S(meta.phone)) add(-1, !S(meta.contact) ? 'contact' : 'phone', 'warn', '담당자', '담당자나 연락처가 비어 있어요');
   if (/외경|관종|벽관|사다리|뚜껑|인버|수정|각도|연결구|즉시|긴급/.test(S(meta.notes))) add(-1, 'etc', 'warn', '특이사항', '주문서 특이사항을 기타사항에 옮겼어요. 아래 칸에도 맞게 들어갔는지 봐 주세요');
-  if (/연결구/.test(S(meta.notes))) add(-1, 'coup', 'warn', 'TYPE', '주문서에 “OUT 연결구 삽입”이 있어 OUT을 연결구로 했어요. 예전처럼 TYPE은 (C)로 두고 기타사항에만 적으시려면 X로 바꿔 주세요');
+  // OUT 연결구 삽입 = TYPE (A) (부장님 2027-01-01 확정) → 자동으로 O·(A). 사람이 X로 바꿨을 때만 물어봄
+  if (/연결구\s*삽입/.test(S(meta.notes)) && meta.coup === 'X') add(-1, 'coup', 'warn', 'TYPE', '주문서에 “OUT 연결구 삽입”이 있는데 X로 되어 있어요. 삽입이면 O로 바꿔 주세요 (TYPE A)');
   var dv = S(meta.deliv).replace(/\D/g, ''); if (!dv) add(-1, 'deliv', 'warn', '납기일자', '납기일자가 비어 있어요'); else if (meta.today && dv < meta.today) add(-1, 'deliv', 'err', '납기일자', '납기일자가 지난 날짜예요');
   var seen = {};
   items.forEach(function (it, i) {
@@ -381,7 +382,7 @@ function blockHtml(it, i) {
 }
 function metaNow() {
   var d = new Date(), t = '' + d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2);
-  return { project: val('mhCommonProject'), company: val('mhCommonCompany'), contact: val('mhCommonContact'), phone: val('mhCommonPhone'), etc: val('mhCommonEtc'), deliv: val('mhCommonDeliv'), notes: st.notes, today: t, ack: st.ack, grp: val('portalMasterGrpKind') };
+  return { project: val('mhCommonProject'), company: val('mhCommonCompany'), contact: val('mhCommonContact'), phone: val('mhCommonPhone'), etc: val('mhCommonEtc'), deliv: val('mhCommonDeliv'), notes: st.notes, today: t, ack: st.ack, grp: val('portalMasterGrpKind'), coup: val('portalMasterOutCoupling') };
 }
 MHX.recheck = function () { if (st.mute) return; var L = items(); st.flags = L.length ? MHX.check(L, metaNow()).concat(aiFlags(L)) : []; paintMeta(); bar(); };
 function aiFlags(L) { var o = []; L.forEach(function (it, i) { ((it.mhx || {}).ai || []).forEach(function (f) { var id = f.k + '|' + f.m; if (!((it.mhx.ack || {})[id])) o.push({ i: i, k: f.k, lv: 'warn', g: 'AI 대조', m: f.m, id: id }); }); }); return o; }
