@@ -252,6 +252,7 @@
       color: #0f172a;
       font-weight: 700;
     }
+    .f-input, .f-select { height: 24px; }   /* 글칸과 고르는 칸 높이를 같게 */
     .f-input::placeholder, .f-textarea::placeholder {
       color: #94a3b8;
       font-weight: 400;
@@ -318,6 +319,11 @@
     /* =========================================================================
        2. 우측 도면 및 주문서 뷰포트
        ========================================================================= */
+    @media (max-width: 430px) {   /* 휴대폰: 주문 입력 칸을 화면 폭에 딱 맞춤 (작은 아이폰에서 오른쪽이 잘리던 것) */
+      .left-panel { width: 100vw; min-width: 100vw; max-width: 100vw; }
+      .left-panel.collapsed { margin-left: -100vw; }
+    }
+
     .right-preview {
       flex: 1;
       height: 100%;

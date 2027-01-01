@@ -293,7 +293,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20270101-1701';
+var APP_BUILD = '20270101-1907';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -1603,10 +1603,10 @@ body.v3-paged #mainContainer,body.v3-paged:not(.v3-overdoc) #docWriterSection{vi
 #todoSection>.section-title:first-child:not(:has(#btnCancelEditTodo[style*="inline"])){display:none !important}
 .todo-inputs{display:flex !important;gap:8px !important;background:none !important;border:none !important;padding:0 0 10px !important;margin:0 !important}
 .todo-inputs input{flex:1;min-width:0;height:46px !important;margin:0 !important}
-.todo-inputs .btn-add{width:auto !important;height:46px !important;padding:0 18px !important;margin:0 !important;border-radius:12px !important;flex:none}
+.todo-inputs .btn-add{width:auto !important;height:var(--u-inp-h) !important;padding:0 18px !important;margin:0 !important;border-radius:12px !important;flex:none}
 #todoSection .todo-inputs{display:flex !important;flex-direction:row !important;gap:8px !important;align-items:center !important;background:none !important;border:none !important;padding:0 0 10px !important}
 #todoSection .todo-inputs #todoTask{flex:1 1 auto !important;width:auto !important;min-width:0 !important;height:46px !important;margin:0 !important;border:1px solid #D5D8DD !important;border-radius:12px !important;padding:0 12px !important;font-size:16px !important}
-#todoSection .todo-inputs #btnAddTodo{flex:none !important;width:auto !important;height:46px !important;padding:0 18px !important;margin:0 !important;border-radius:12px !important}
+#todoSection .todo-inputs #btnAddTodo{flex:none !important;width:auto !important;height:var(--u-inp-h) !important;min-height:0 !important;padding:0 18px !important;margin:0 !important;border-radius:12px !important}
 #todoList .v3li-main b{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .v3li{list-style:none;display:flex;align-items:center;gap:10px;min-height:58px;padding:9px 2px;border-top:1px solid #F0F1F3;background:#fff}
 .v3li:first-child{border-top:none}
@@ -2417,7 +2417,7 @@ try { fetchInitialData(false); } catch (e) { ov.style.display = 'none'; }
 <div id="genLogFormWrap" style="display:none;">
 <div class="form-group">
 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-<label style="color:#166534; font-size:15px; font-weight:800; margin:0;">👤 담당자</label>
+<label style="color:#166534; font-size:15px; font-weight:800; margin:0; white-space:nowrap; flex:none;">👤 담당자</label>
 <div style="display: flex; align-items: center; gap: 8px;">
 <span id="genLogAiStatus" style="font-size: 12px; font-weight: bold;"></span>
 <input type="file" id="cameraGenLogInput" accept="image/*" style="display: none;"><div id="genLogPhoto3" style="min-width:250px"></div>
@@ -2541,7 +2541,7 @@ try { fetchInitialData(false); } catch (e) { ov.style.display = 'none'; }
 </select>
 </div>
 <div>
-<label>요율 (%)</label>
+<label style="margin:0 0 4px; min-height:var(--u-btn-sm-h); display:flex; align-items:center;">요율 (%)</label>
 <div style="display:flex; gap:4px; align-items:center;">
 <input type="number" id="docRateInput" value="100" min="1" max="200" step="1" oninput="applyCustomDiscountRate()" style="height:42px; font-weight:bold; font-size:16px !important; text-align:center;" />
 <span style="font-weight:bold; color:#475569;">%</span>
@@ -9930,7 +9930,7 @@ wrap.innerHTML =
 '<tbody>' + (itemRowsHtml || '<tr><td colspan="7" style="padding:8px; text-align:center;">품목 없음</td></tr>') + '</tbody>' +
 '</table>' +
 '</div>' +
-'<div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">' +
+'<div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:8px;">' +
 '<button type="button" onclick="addCurrentToTaxBatchQueue()" style="background:linear-gradient(135deg, #0369A1, #0284C7); color:#ffffff; border:none; border-radius:10px; padding:13px 8px; font-size:14px; font-weight:900; cursor:pointer;">➕ <span id="btnAddTaxQueueLabel">(휴대폰)발행 대기에 담기 (' + (typeof getQueuedTaxInvoices_ === 'function' ? getQueuedTaxInvoices_().length : 0) + '건)</span></button>' +
 '<button type="button" onclick="downloadHometaxBatchExcel(\'xls\', false)" style="background:linear-gradient(135deg, #1F5FD6, #134E3B); color:#ffffff; border:none; border-radius:10px; padding:13px 8px; font-size:14px; font-weight:900; cursor:pointer;">📥 이 건만 바로 엑셀</button>' +
 '</div>' +
@@ -20134,23 +20134,23 @@ body.exs-open #v4Nav, body.exs-open #vaFab { display: none !important; }
 <style id="masterUnifyV5">
 /* ==========================================================================
    [§MASTER-V5] 전 관리 화면 UI 규격 100% 통일 시스템 (16개 화면 일괄 적용)
-   - 버튼 3단: 큰(46px/15px) · 기본(40px/14px) · 작은/목록/칩(34px/13px)
-   - 입력칸 2단: 일반(42px/15px) · 줄안 콤팩트(34px/13.5px)
+   - 버튼 3단: 큰(46px/15px) · 기본(44px/14px) · 작은/목록/칩(34px/13px)
+   - 입력칸 2단: 일반(44px/15px, 옆 단추와 같은 높이) · 줄안 콤팩트(34px/13.5px)
    - 글자 4단: 화면제목(17px) · 소제목(15px) · 본문/라벨(14px) · 보조/메타(12.5px)
    - 카드 2단: 메인(16px) · 내부카드(12px)
    - 인쇄용 A4 서류(#printSheet, #sheetWrapper, #rcSheet, #hqInvPreview)는 원형 보존
    ========================================================================== */
 :root {
   --u-btn-lg-h: 46px; --u-btn-lg-fs: 15px; --u-btn-lg-r: 12px;
-  --u-btn-md-h: 40px; --u-btn-md-fs: 14px; --u-btn-md-r: 11px;
+  --u-btn-md-h: 44px; --u-btn-md-fs: 14px; --u-btn-md-r: 11px;
   --u-btn-sm-h: 34px; --u-btn-sm-fs: 13px; --u-btn-sm-r: 10px;
-  --u-inp-h: 42px;    --u-inp-fs: 15px;    --u-inp-r: 10px;
+  --u-inp-h: 44px;    --u-inp-fs: 15px;    --u-inp-r: 10px;
   --u-inp-sm-h: 34px; --u-inp-sm-fs: 13.5px;
   --u-card-r: 16px;   --u-subcard-r: 12px;
   --u-border: #D8DCE3;
 }
 
-/* 1. 모든 기본 버튼 (전 관리 화면 40px / 14px / 11px) */
+/* 1. 모든 기본 버튼 (전 관리 화면 44px / 14px / 11px) */
 button:where(
   :not(.v3-ib):not(.mic):not(#vaFab):not(#vaMic):not(#vaX)
   :not(.v3-row):not(.v3-mi):not(.v3-stat):not(.v3-gmore):not(.v3-srcmore)
@@ -20271,7 +20271,17 @@ button[style*="width: 100%"]:where(:not(.exs-add-btn):not(.v3-row):not(.v3-mi):n
   white-space: nowrap !important;
 }
 
-/* 5. 입력칸 · 드롭다운 전체 통일 (일반 42px/15px, 카드·목록·분할창 34px/13.5px) */
+/* 아이폰·아이패드: 날짜 칸이 정해 준 너비를 무시하고 제 크기로 그려져 옆 칸을 덮던 것 → 다른 칸과 똑같이 */
+@supports (-webkit-touch-callout:none){
+  input:is([type=date],[type=time],[type=month],[type=datetime-local]):not(.cell-input){-webkit-appearance:none !important;appearance:none !important;box-sizing:border-box !important;min-width:0 !important;max-width:100% !important}
+  input:is([type=date],[type=time],[type=month],[type=datetime-local]):not(.cell-input)::-webkit-date-and-time-value{text-align:left;margin:0}
+}
+/* 같은 줄 높이 맞추기: 세금계산서 이름표가 두 줄이 돼도 칸은 나란히 / 명함·업체관리 [+ 새 …]를 옆 사진 단추와 같은 크기로 */
+#taxInvoiceSection .two-col, #taxInvoiceSection .three-col { align-items: end !important; }
+#taxInvoiceSection .two-col:has(.me-add) { align-items: start !important; }
+@media (max-width: 600px) { #taxInvoiceSection .two-col:has(.me-add) > div > label { display: flex !important; align-items: flex-end; min-height: 42px; } }
+.v3-tools .v3-pill:not(#_) { height: var(--u-btn-md-h) !important; min-height: var(--u-btn-md-h) !important; font-size: var(--u-btn-md-fs) !important; border-radius: var(--u-btn-md-r) !important; }
+/* 5. 입력칸 · 드롭다운 전체 통일 (일반 44px/15px, 카드·목록·분할창 34px/13.5px) */
 input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]):not([type=color]):not(.cell-input):not(.sp-inline-input):not(#printSheet *):not(#sheetWrapper *):not(#rcSheet *):not(#hqInvPreview *):not(table *),
 select:not(.cell-input):not(#printSheet *):not(#sheetWrapper *):not(#rcSheet *):not(#hqInvPreview *):not(table *) {
   height: var(--u-inp-h) !important;

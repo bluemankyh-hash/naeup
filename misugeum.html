@@ -80,6 +80,11 @@ main{max-width:640px;margin:0 auto;padding:0 12px calc(40px + env(safe-area-inse
 @media(max-width:350px){.sg-nums{grid-template-columns:1fr;gap:4px}.sg-nums>div{display:flex;justify-content:space-between;align-items:baseline;font-size:15px}}
 
 .sg-fold{font-weight:700;min-height:32px;display:flex;align-items:center;cursor:pointer;color:#5B6170}
+/* 아이폰·아이패드: 날짜 칸이 정해 준 너비를 무시하고 제 크기로 그려져 옆 칸을 덮던 것 → 다른 칸과 똑같이 */
+@supports (-webkit-touch-callout:none){
+  input:is([type=date],[type=time],[type=month],[type=datetime-local]):not(.cell-input){-webkit-appearance:none !important;appearance:none !important;box-sizing:border-box !important;min-width:0 !important;max-width:100% !important}
+  input:is([type=date],[type=time],[type=month],[type=datetime-local]):not(.cell-input)::-webkit-date-and-time-value{text-align:left;margin:0}
+}
 </style></head><body><div id="loadingOverlay"></div><main><div class="tr-h"><button type="button" class="hm" onclick="location.href='./'">← 나의 업무</button><b>입금관리</b><button type="button" aria-label="새로 고침" onclick="refresh_()">↻</button></div><div id="tAsk" hidden></div><div id="tState" class="sg-empty">불러오는 중</div>
 <div id="depositSection" hidden>
 <div id="bankMsgBox" class="bx"><h3>입금 문자</h3><textarea id="bankMsgInput" rows="3" aria-label="입금 문자"></textarea>
