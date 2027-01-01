@@ -292,7 +292,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20270101-1544';
+var APP_BUILD = '20270101-1558';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -1467,7 +1467,7 @@ details.tax-fold > .tax-step-card { margin:0 8px 8px !important; }
 /* 대장·일정 창 위에서 뜨는 확인창/알림창/로딩/토스트는 항상 그보다 위 */
 #customConfirmModal, #customAlertModal { z-index: 100050 !important; }
 #loadingOverlay { z-index: 100040 !important; }
-#mhPortalLoadedBadge:empty, #poPortalLoadedBadge:empty, #exLoadedBadge:empty { display: none; }
+#mhPortalLoadedBadge:empty, #exLoadedBadge:empty { display: none; }
 #toastMessage { z-index: 100060 !important; }
 </style>
 
@@ -2100,7 +2100,7 @@ try { fetchInitialData(false); } catch (e) { ov.style.display = 'none'; }
 </div>
 <div>
 <div class="big-tile-title" style="color:#115E59;">발주관리</div>
-<div class="big-tile-desc">맨홀 · 일반 · 파일 추출 · 펌프장</div>
+<div class="big-tile-desc">맨홀 · 일반 · 펌프장</div>
 </div>
 </button>
 </div>
@@ -11449,11 +11449,10 @@ showToast('🟢 PDF 사업자 [' + suppProf.name + '] 자동 추출 및 로그�
 </div>
 </div>
 
-<!-- 상단 탭: 맨홀 주문서 / 일반 발주서(맨홀 제외) / 파일 추출 / 펌프장 맨홀 -->
+<!-- 상단 탭: 맨홀 주문서 / 일반발주(모든 서류 읽기) / 펌프장 맨홀 -->
 <div class="portal-order-tabs">
 <button type="button" id="portalTabBtnManhole" class="portal-order-tab active" onclick="switchPortalParserTab('manhole')">맨홀<br>주문서</button>
-<button type="button" id="portalTabBtnPo" class="portal-order-tab" onclick="switchPortalParserTab('po')">일반<br>발주서</button>
-<button type="button" id="portalTabBtnExtract" class="portal-order-tab" onclick="switchPortalParserTab('extract')">파일<br>추출</button>
+<button type="button" id="portalTabBtnPo" class="portal-order-tab" onclick="switchPortalParserTab('po')">일반<br>발주</button>
 <button type="button" id="portalTabBtnPump" class="portal-order-tab" onclick="switchPortalParserTab('pump')">펌프장<br>맨홀</button>
 </div>
 
@@ -11559,113 +11558,21 @@ showToast('🟢 PDF 사업자 [' + suppProf.name + '] 자동 추출 및 로그�
 </div><!-- /#mhxWrap -->
 </div><!-- /#portalManholeSubView 끝 -->
 
-<!-- ==================== [일반 발주서] ==================== -->
-<div id="portalGeneralPoSubView" style="display:none;">
-<div class="tax-step-card" style="border:1.5px solid #1D4ED8;">
-<div class="tax-step-header">
-<span style="color:#1E3A8A;">1단계</span>
-<span id="poPortalLoadedBadge" style="font-size:11.5px; background:#DBEAFE; color:#1E3A8A; padding:3px 9px; border-radius:10px; font-weight:800;"></span>
-</div>
-<div style="display:grid; grid-template-columns: 2fr 1fr; gap:8px;">
-<label style="display:inline-flex; justify-content:center; align-items:center; gap:8px; width:100%; background:linear-gradient(135deg, #1D4ED8, #1E3A8A); color:#fff; padding:13px; border-radius:10px; font-size:14.5px; font-weight:900; cursor:pointer; margin:0;">
-<span>📂 파일 선택</span>
-<input type="file" id="poPortalFileInput" accept=".xls,.xlsx,.csv,.pdf,.jpg,.jpeg,.png" multiple style="display:none;" onchange="handlePortalGeneralPoFileUpload(event)" />
-</label>
-<button type="button" onclick="applyPortalGeneralPoToDocWriter()" style="background:linear-gradient(135deg, #0F766E, #115E59); color:#fff; border:none; border-radius:10px; padding:13px; font-size:14.5px; font-weight:900; cursor:pointer;">
-📄 문서 작성
-</button>
-</div>
-<div id="poPortalUploadStatus" style="display:none;"></div>
-</div>
-
-<div class="tax-step-card" style="border:1.5px solid #93C5FD;">
-<div class="tax-step-header">
-<span style="color:#1E3A8A;">2단계</span>
-<span id="poPortalCountBadge" style="font-size:12px; background:#DBEAFE; color:#1E3A8A; padding:3px 9px; border-radius:10px; font-weight:800;">0품목</span>
-</div>
-
-<div style="display:grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap:6px; background:#EFF6FF; border:1px solid #BFDBFE; border-radius:8px; padding:8px; margin-bottom:10px;">
-<div>
-<label style="font-size:11px; font-weight:800; color:#1E3A8A;">공사명</label>
-<input type="text" id="poPortalProject" value="" style="width:100%; height:34px; border:1px solid #93C5FD; border-radius:5px; padding:0 6px; font-weight:700;" />
-</div>
-<div>
-<label style="font-size:11px; font-weight:800; color:#1E3A8A;">거래처</label>
-<input type="text" id="poPortalCompany" value="" style="width:100%; height:34px; border:1px solid #93C5FD; border-radius:5px; padding:0 6px; font-weight:700;" />
-</div>
-<div>
-<label style="font-size:11px; font-weight:800; color:#1E3A8A;">담당자</label>
-<input type="text" id="poPortalContact" value="" style="width:100%; height:34px; border:1px solid #93C5FD; border-radius:5px; padding:0 6px; font-weight:700;" />
-</div>
-<div>
-<label style="font-size:11px; font-weight:800; color:#1E3A8A;">연락처</label>
-<input type="text" id="poPortalPhone" value="" style="width:100%; height:34px; border:1px solid #93C5FD; border-radius:5px; padding:0 6px; font-weight:700;" />
-</div>
-<div>
-<label style="font-size:11px; font-weight:800; color:#1E3A8A;">납품장소</label>
-<input type="text" id="poPortalLocation" value="" style="width:100%; height:34px; border:1px solid #93C5FD; border-radius:5px; padding:0 6px; font-weight:700;" />
-</div>
-</div>
-
-<div id="poCheckBox" style="display:none;"></div>
-<div style="overflow-x:auto; border:1px solid #CBD5E1; border-radius:8px;">
-<table class="tax-item-table" style="font-size:12px;">
-<thead>
-<tr>
-<th style="width:36px;">No</th>
-<th style="width:210px;">원본 품명·규격</th>
-<th style="width:230px;">표준 품명</th>
-<th style="width:60px;">단위</th>
-<th style="width:65px;">수량</th>
-<th style="width:105px;">단가</th>
-<th style="width:115px;">공급가액</th>
-<th style="width:140px;">비고</th>
-<th style="width:38px;">삭제</th>
-</tr>
-</thead>
-<tbody id="poPortalDetailTbody"></tbody>
-</table>
-</div>
-
-<div style="margin-top:10px; margin-bottom:10px;">
-<button type="button" onclick="portalGeneralPoItems.push({rawName:'',stdName:'',unit:'EA',qty:1,unitPrice:0,note:''});renderPortalGeneralPoTable();" style="width:100%; height:40px; background:#EFF6FF; border:1.5px dashed #1D4ED8; color:#1E3A8A; border-radius:8px; font-size:13.5px; font-weight:900; cursor:pointer;">
-➕ 빈 발주 품목 행 추가
-</button>
-</div>
-
-<div id="poPortalLearnedRulesBox" style="font-size:11.5px; line-height:1.5; margin-top:4px;"></div>
-</div>
-
-<!-- [하단 신규] 일반 발주서 거래처별 · 날짜별 발주 품목 조회 및 내용 표기 -->
-<div class="tax-step-card" style="border:1.5px solid #1D4ED8; background:#FFFFFF;">
-<div class="tax-step-header" style="border-bottom-color:#DBEAFE;">
-<span style="color:#1E3A8A;">🔍 발주 품목 조회 (거래처별 · 날짜별)</span>
-<span id="portalPoLookupCountBadge" style="font-size:11.5px; background:#DBEAFE; color:#1E3A8A; padding:3px 9px; border-radius:10px; font-weight:800;">0건</span>
-</div>
-<div style="display:grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap:6px; margin-bottom:10px; align-items:center;">
-<select id="portalPoLookupCompany" onchange="renderPortalGeneralPoOrderLookup()" style="width:100%; min-width:0; height:36px; border:1px solid #CBD5E1; border-radius:6px; padding:0 6px; font-size:12.5px !important; font-weight:700; background:#F8FAFC;">
-<option value="">전체 거래처</option>
-</select>
-<input type="date" id="portalPoLookupDate" onchange="renderPortalGeneralPoOrderLookup()" style="width:100%; min-width:0; height:36px; border:1px solid #CBD5E1; border-radius:6px; padding:0 6px; font-size:12.5px !important; background:#F8FAFC;" />
-<input type="text" id="portalPoLookupKeyword" oninput="renderPortalGeneralPoOrderLookup()" placeholder="품목·현장 검색" style="width:100%; min-width:0; height:36px; border:1px solid #CBD5E1; border-radius:6px; padding:0 8px; font-size:12.5px !important; background:#fff;" />
-<button type="button" onclick="resetPortalPoLookupFilter()" style="height:36px; padding:0 10px; background:#F1F5F9; color:#334155; border:1px solid #CBD5E1; border-radius:6px; font-size:12px; font-weight:800; cursor:pointer; white-space:nowrap;">전체</button>
-</div>
-<div id="portalPoLookupResultBox" style="max-height:320px; overflow-y:auto; display:flex; flex-direction:column; gap:6px;"></div>
-</div>
-</div><!-- /#portalGeneralPoSubView 끝 -->
-
-<!-- ==================== [파일 추출] 본사 협의 완료 견적 사진·PDF·엑셀 → 문서 작성 ==================== -->
+<!-- ==================== [일반발주] 발주서·주문서·견적·명세 사진·PDF·엑셀 → 문서 작성 (2027-01-01 예전 '일반발주'와 '파일추출'을 하나로 합침) ==================== -->
 <div id="portalExtractSubView" style="display:none;">
 <div class="tax-step-card" style="border:1.5px solid #7C3AED;">
 <div class="tax-step-header">
 <span style="color:#5B21B6;">1단계 · 사진/파일 불러오기</span>
 <span id="exLoadedBadge" style="font-size:11.5px; background:#EDE9FE; color:#5B21B6; padding:3px 9px; border-radius:10px; font-weight:800;"></span>
 </div>
-<div style="font-size:12.5px; color:#475569; margin-bottom:8px;">본사와 협의가 끝난 견적·내역 사진(모니터 촬영 포함), PDF, 엑셀을 넣으면 품목·단가·현장·담당자를 그대로 가져옵니다. 맨홀·일반 구분 없이 모두 추출해요.</div>
+<div style="font-size:12.5px; color:#475569; margin-bottom:8px;">발주서·주문서·견적·명세를 사진, PDF, 엑셀로 넣으면 품목·단가·현장·담당자를 가져와요. 맨홀 주문서만 「맨홀발주」에서 해요.</div>
 <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:8px;">
-<input type="file" id="portalExFile" accept="image/*,.pdf,.xls,.xlsx,.csv" style="display:none;" onchange="handlePortalExtractFile(event)" />
+<input type="file" id="portalExFile" accept="image/*,.pdf,.xls,.xlsx,.csv" multiple style="display:none;" onchange="handlePortalExtractFile(event)" />
 <div id="portalExPhoto3" style="grid-column:1 / -1"></div>
-<button type="button" class="ex-btn" style="grid-column:1 / -1; background:linear-gradient(135deg,#0F766E,#115E59); border:none;" onclick="applyPortalExtractToDocWriter()">📄 문서 작성</button>
+<div style="grid-column:1 / -1; display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+<button type="button" class="ex-btn" style="background:#1D4ED8; border:none;" onclick="document.getElementById('portalExFile').click()">📂 PDF·엑셀 선택</button>
+<button type="button" class="ex-btn" style="background:linear-gradient(135deg,#0F766E,#115E59); border:none;" onclick="applyPortalExtractToDocWriter()">📄 문서 작성</button>
+</div>
 </div>
 <div id="exStatus" style="display:none; margin-top:8px; font-size:12.5px; font-weight:700;"></div>
 <details id="exRawWrap" style="display:none; margin-top:6px;">
@@ -11685,18 +11592,37 @@ showToast('🟢 PDF 사업자 [' + suppProf.name + '] 자동 추출 및 로그�
 <div><label>담당자</label><input type="text" id="exContact" /></div>
 <div><label>연락처</label><input type="text" id="exPhone" />
 <button type="button" onclick="openBizDocRequestSms(document.getElementById('exPhone').value, document.getElementById('exContact').value, '', document.getElementById('exCompany').value, document.getElementById('exSite').value)" style="margin-top:4px; width:100%; height:34px; border-radius:8px; border:1px solid #7C3AED; background:#F5F3FF; color:#5B21B6; font-weight:900; font-size:12.5px; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">📱 서류 요청 문자</button></div>
+<div class="ex-wide"><label>납품장소</label><input type="text" id="exLocation" /></div>
 <div class="ex-wide"><label>기타 · 특이사항 <span style="font-weight:600; color:#64748B;">(문서의 '특이사항 및 전달사항'으로 들어가요 · 한 줄에 하나씩)</span></label><textarea id="exMemo" rows="3" oninput="this.style.height='auto'; this.style.height=Math.min(240, this.scrollHeight + 2) + 'px';" style="width:100%; box-sizing:border-box; resize:vertical; font:inherit; line-height:1.5; padding:8px 10px; border:1px solid #CBD5E1; border-radius:8px; min-height:64px;"></textarea></div>
 </div>
+<div id="exStdAll" style="display:none; margin-bottom:6px;"></div>
 <div style="overflow-x:auto; border:1px solid #DDD6FE; border-radius:8px;">
 <table class="tax-item-table ex-table" style="font-size:12.5px;">
 <thead><tr><th style="width:32px;">No</th><th style="min-width:180px;">품명·규격</th><th style="width:56px;">단위</th><th style="width:90px;">수량</th><th style="width:100px;">단가</th><th style="width:105px;">금액</th><th style="width:36px;"></th></tr></thead>
 <tbody id="exTbody"></tbody>
 </table>
 </div>
-<div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px; gap:8px;">
+<div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; margin-top:8px; gap:8px;">
 <button type="button" onclick="portalExtractItems.push({name:'',unit:'EA',qty:1,unitPrice:0});renderPortalExtractTable();" style="flex:1; height:38px; background:#F5F3FF; border:1.5px dashed #7C3AED; color:#5B21B6; border-radius:8px; font-size:13px; font-weight:900; cursor:pointer;">➕ 품목 추가</button>
-<div style="font-size:14px; font-weight:900; color:#1E1B4B; white-space:nowrap;">합계 <span id="exTotal">0</span>원 <span id="exVatNote" style="font-size:11px; color:#64748B; font-weight:700;"></span></div>
+<div style="font-size:14px; font-weight:900; color:#1E1B4B;">합계 <span id="exTotal">0</span>원 <span id="exVatNote" style="font-size:11px; color:#64748B; font-weight:700;"></span></div>
 </div>
+</div>
+
+<!-- [하단 신규] 일반 발주서 거래처별 · 날짜별 발주 품목 조회 및 내용 표기 -->
+<div class="tax-step-card" style="border:1.5px solid #1D4ED8; background:#FFFFFF;">
+<div class="tax-step-header" style="border-bottom-color:#DBEAFE;">
+<span style="color:#1E3A8A;">🔍 발주 품목 조회 (거래처별 · 날짜별)</span>
+<span id="portalPoLookupCountBadge" style="font-size:11.5px; background:#DBEAFE; color:#1E3A8A; padding:3px 9px; border-radius:10px; font-weight:800;">0건</span>
+</div>
+<div style="display:grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap:6px; margin-bottom:10px; align-items:center;">
+<select id="portalPoLookupCompany" onchange="renderPortalGeneralPoOrderLookup()" style="width:100%; min-width:0; height:36px; border:1px solid #CBD5E1; border-radius:6px; padding:0 6px; font-size:12.5px !important; font-weight:700; background:#F8FAFC;">
+<option value="">전체 거래처</option>
+</select>
+<input type="date" id="portalPoLookupDate" onchange="renderPortalGeneralPoOrderLookup()" style="width:100%; min-width:0; height:36px; border:1px solid #CBD5E1; border-radius:6px; padding:0 6px; font-size:12.5px !important; background:#F8FAFC;" />
+<input type="text" id="portalPoLookupKeyword" oninput="renderPortalGeneralPoOrderLookup()" placeholder="품목·현장 검색" style="width:100%; min-width:0; height:36px; border:1px solid #CBD5E1; border-radius:6px; padding:0 8px; font-size:12.5px !important; background:#fff;" />
+<button type="button" onclick="resetPortalPoLookupFilter()" style="height:36px; padding:0 10px; background:#F1F5F9; color:#334155; border:1px solid #CBD5E1; border-radius:6px; font-size:12px; font-weight:800; cursor:pointer; white-space:nowrap;">전체</button>
+</div>
+<div id="portalPoLookupResultBox" style="max-height:320px; overflow-y:auto; display:flex; flex-direction:column; gap:6px;"></div>
 </div>
 </div><!-- /#portalExtractSubView 끝 -->
 
@@ -11752,7 +11678,6 @@ showToast('🟢 PDF 사업자 [' + suppProf.name + '] 자동 추출 및 로그�
 
 <script>
 var portalManholeItems = [];
-var portalGeneralPoItems = [];
 var portalLearnedPoRules = [];
 try {
 var savedPr = localStorage.getItem('general_po_learned_rules_v1');
@@ -11829,8 +11754,9 @@ showToast(val ? '✅ 독립 앱 주소가 연결되었습니다!' : 'ℹ️ 연�
 
 function switchPortalParserTab(mode) {
 if (mode === 'pump') { location.href = 'pump.html?from=naeup'; return; }
-var views = { manhole: 'portalManholeSubView', po: 'portalGeneralPoSubView', extract: 'portalExtractSubView', pump: 'portalPumpSubView' };
-var btns = { manhole: 'portalTabBtnManhole', po: 'portalTabBtnPo', extract: 'portalTabBtnExtract', pump: 'portalTabBtnPump' };
+if (mode === 'extract') mode = 'po';   // 예전 '파일추출' → 일반발주로 합침
+var views = { manhole: 'portalManholeSubView', po: 'portalExtractSubView', pump: 'portalPumpSubView' };
+var btns = { manhole: 'portalTabBtnManhole', po: 'portalTabBtnPo', pump: 'portalTabBtnPump' };
 if (!views[mode]) mode = 'manhole';
 Object.keys(views).forEach(function(k) {
 var v = document.getElementById(views[k]);
@@ -11838,7 +11764,7 @@ if (v) v.style.display = (k === mode) ? 'block' : 'none';
 var b = document.getElementById(btns[k]);
 if (b) b.classList.toggle('active', k === mode);
 });
-if (mode === 'extract') fillPortalExtractCompanyList();
+if (mode === 'po') { fillPortalExtractCompanyList(); try { renderPortalGeneralPoOrderLookup(); } catch (eL) {} }
 try { localStorage.setItem('portal_order_tab_v1', mode); } catch (e) {}
 }
 
@@ -11847,7 +11773,7 @@ renderPortalPipeRuleTable();
 if (typeof renderPortalManholeOrderLookup === 'function') renderPortalManholeOrderLookup();
 if (typeof renderPortalGeneralPoOrderLookup === 'function') renderPortalGeneralPoOrderLookup();
 renderPortalManholeTable();
-renderPortalGeneralPoTable();
+renderPortalExtractTable();
 try {
 var sId = localStorage.getItem('spacepro_saved_id_v1');
 localStorage.removeItem('spacepro_saved_pw_v1');   // 평문 비밀번호는 브라우저 저장소에서 제거 (서버 안전저장만 사용)
@@ -12193,22 +12119,15 @@ company = portalCleanCompany_(company);
 contact = portalCleanPerson_(contact);
 if (project) {
 if (document.getElementById('mhCommonProject')) document.getElementById('mhCommonProject').value = project;
-if (document.getElementById('poPortalProject')) document.getElementById('poPortalProject').value = project;
 }
 if (company) {
 if (document.getElementById('mhCommonCompany')) document.getElementById('mhCommonCompany').value = company;
-if (document.getElementById('poPortalCompany')) document.getElementById('poPortalCompany').value = company;
 }
 if (contact) {
 if (document.getElementById('mhCommonContact')) document.getElementById('mhCommonContact').value = contact;
-if (document.getElementById('poPortalContact')) document.getElementById('poPortalContact').value = contact;
 }
 if (phone) {
 if (document.getElementById('mhCommonPhone')) document.getElementById('mhCommonPhone').value = phone;
-if (document.getElementById('poPortalPhone')) document.getElementById('poPortalPhone').value = phone;
-}
-if (location && document.getElementById('poPortalLocation')) {
-document.getElementById('poPortalLocation').value = location;
 }
 var spNoteStr = spNotes.join(' / ');
 if (spNoteStr && document.getElementById('mhPortalSpecialNote')) {
@@ -12785,46 +12704,24 @@ updatedItems: itemsForSheet
 }, 500);
 }
 
-function autoSavePortalGeneralPoToSheet() {
-if (!portalGeneralPoItems || portalGeneralPoItems.length === 0) return;
-if (_portalPoAutoSaveTimer) clearTimeout(_portalPoAutoSaveTimer);
-_portalPoAutoSaveTimer = setTimeout(function() {
-var today = (typeof getTodayKstYmd === 'function') ? getTodayKstYmd() : new Date().toISOString().slice(0, 10);
-var comp = (document.getElementById('poPortalCompany') && document.getElementById('poPortalCompany').value.trim()) || '미지정거래처';
-var proj = (document.getElementById('poPortalProject') && document.getElementById('poPortalProject').value.trim()) || '현장';
+/* 일반발주 기록: 발주서·주문서를 [문서 작성]으로 넘길 때 한 번 저장 → 아래 '발주 품목 조회'에 나옴 (견적·명세는 저장 안 함) */
+function exSaveOrderHistory_() {
+var g = function(id) { var e = document.getElementById(id); return e ? String(e.value || '').trim() : ''; };
+var items = (portalExtractItems || []).filter(function(it) { return String(it.name || '').trim(); }).map(function(it) { return { rawName: it.name0 || it.name, stdName: it.name, unit: it.unit || 'EA', qty: Number(it.qty) || 1, unitPrice: Number(it.unitPrice) || 0, note: '' }; });
+if (!items.length) return;
+var today = (typeof getTodayKstYmd === 'function') ? getTodayKstYmd() : new Date().toISOString().slice(0, 10), comp = g('exCompany') || '미지정거래처', proj = g('exSite') || '현장';
 try {
 var loc = JSON.parse(localStorage.getItem('saved_general_po_orders_v1') || '[]') || [];
-portalGeneralPoItems.forEach(function(it) {
-var nm = String(it.stdName || it.rawName || '').trim();
-if (!nm) return;
-var exists = loc.some(function(x) { return x.orderDate === today && x.company === comp && x.stdName === nm && Number(x.qty) === Number(it.qty || 1); });
-if (!exists) {
-loc.unshift({
-orderDate: today,
-company: comp,
-project: proj,
-rawName: it.rawName || '',
-stdName: nm,
-unit: it.unit || 'EA',
-qty: Number(it.qty || 1),
-unitPrice: Number(it.unitPrice || 0),
-amount: Math.round(Number(it.qty || 1) * Number(it.unitPrice || 0))
-});
-}
+items.forEach(function(it) {
+if (loc.some(function(x) { return x.orderDate === today && x.company === comp && x.stdName === it.stdName && Number(x.qty) === it.qty; })) return;
+loc.unshift({ orderDate: today, company: comp, project: proj, rawName: it.rawName, stdName: it.stdName, unit: it.unit, qty: it.qty, unitPrice: it.unitPrice, amount: Math.round(it.qty * it.unitPrice) });
 });
 localStorage.setItem('saved_general_po_orders_v1', JSON.stringify(loc.slice(0, 200)));
 } catch (e) {}
 renderPortalGeneralPoOrderLookup();
 if (typeof google !== 'undefined' && google.script && google.script.run) {
-google.script.run.saveGeneralPoCorrectionAndRuleBackend({
-fileName: document.getElementById('poPortalLoadedBadge') ? document.getElementById('poPortalLoadedBadge').innerText : '자동저장',
-company: comp,
-project: proj,
-ruleNote: '자동저장',
-items: portalGeneralPoItems
-});
+google.script.run.withSuccessHandler(function() {}).withFailureHandler(function() {}).saveGeneralPoCorrectionAndRuleBackend({ fileName: (portalExtractMeta && portalExtractMeta.fileName) || '직접 입력', company: comp, project: proj, ruleNote: '자동저장', items: items });
 }
-}, 500);
 }
 
 
@@ -13509,9 +13406,7 @@ document.getElementById('mhPortalLoadedBadge').innerText = portalLoadedFileName_
 portalAutoMasterAfterLoad_(file.name);
 }
 if (dualRes.poItems && dualRes.poItems.length > 0) {
-portalGeneralPoItems = dualRes.poItems;
-document.getElementById('poPortalLoadedBadge').innerText = portalLoadedFileName_ + ' (일반자재 ' + dualRes.poItems.length + '건)';
-renderPortalGeneralPoTable();
+poFromManhole_(dualRes.poItems, portalLoadedFileName_);
 }
 if (statusEl) statusEl.innerText = '✅ [동시 분리 파싱 완료] 맨홀 ' + dualRes.mhItems.length + '건(모드 1) + 일반 발주 자재 ' + dualRes.poItems.length + '건(모드 2) 추출 완료!';
 // 🤖 AI도 같은 주문서를 읽어서 대조 (PDF 해석이 0건이면 AI 결과로 채움)
@@ -13604,13 +13499,14 @@ tbody.appendChild(tr);
 var nameIn = tr.querySelector('.item-name-input');
 if (nameIn) filterItemListDropdown(nameIn, true);
 });
+try { if (window.ieClose) ieClose(); } catch (eS) {}   // 휴대폰: 빈 품목 창 닫기
 calculateTotals();
 setTimeout(updateSheetScale, 80);
 showToast('📄 맨홀 ' + portalManholeItems.length + '건이 [문서 작성] 양식에 반영되었습니다!');
 }
 
 
-// ==================== [포털 내장 모드 2: 일반 발주서 분리 파싱 · 오류학습 함수군] ====================
+// ==================== [일반발주: 표준 품명 · 제외 학습규칙] ====================
 /* ===== 일반발주서 학습규칙: 제외 / 표준품명 변환 =====
    · 맨홀 몸체(예: GRP맨홀(오수) 1호맨홀)는 일반발주서 품목이 아님 → 항상 제외 (맨홀주문서·파일추출에서 처리)
    · 규칙 시트(주문서 추출 규칙)의 학습규칙을 불러와 모든 기기에서 적용 */
@@ -13649,10 +13545,7 @@ if (!from) return;
 if (/^(제외|삭제)$/.test(to) || (note !== '자동저장' && PO_EXCLUDE_NOTE_RE_.test(note))) { if (portalPoAddRule_({ fromKeyword: from, exclude: true, ruleNote: note })) added++; return; }
 if (to && to !== '없음' && poRuleNorm_(to) !== poRuleNorm_(from)) { if (portalPoAddRule_({ fromKeyword: from, toStdName: to, ruleNote: note })) added++; }
 });
-if (added && portalGeneralPoItems && portalGeneralPoItems.length) {
-portalGeneralPoItems.forEach(function(it) { if (it && it.rawName) it.stdName = normalizePortalGeneralPoName(it.rawName); });
-renderPortalGeneralPoTable();
-}
+if (added && portalExtractItems && portalExtractItems.length) renderPortalExtractTable();
 }).withFailureHandler(function() {}).getLearnedGeneralPoRulesBackend();
 }
 setTimeout(loadServerPoRules_, 2500);
@@ -13695,31 +13588,12 @@ if (dup.length) yellow.push('맨홀 번호가 겹쳐요: ' + dup.filter(function
 if (!v('mhCommonDeliv')) yellow.push('납기일자가 비어 있어요');
 renderCheckBox_('mhCheckBox', red, yellow, '확인할 것 없음 — 맨홀 ' + items.length + '건 모두 정상');
 }
-function poRunChecks_() {
-var items = portalGeneralPoItems || [];
-if (!items.length) { renderCheckBox_('poCheckBox', [], [], ''); return; }
-var v = function(id) { var el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; };
-var red = [], yellow = [];
-if (!v('poPortalCompany')) red.push('거래처가 비어 있어요');
-if (!v('poPortalProject')) yellow.push('공사명이 비어 있어요');
-var noName = [], noQty = [];
-items.forEach(function(it, i) {
-if (!String(it.stdName || '').trim()) noName.push(i + 1);
-if (!(parseFloat(it.qty) > 0)) noQty.push(i + 1);
-});
-if (noName.length) red.push(noName.join(', ') + '번 품목: 표준 품명이 비어 있어요');
-if (noQty.length) red.push(noQty.join(', ') + '번 품목: 수량이 0이에요');
-renderCheckBox_('poCheckBox', red, yellow, '확인할 것 없음 — 품목 ' + items.length + '건 정상');
-}
 (function() {
 var o1 = renderPortalManholeTable;
 renderPortalManholeTable = function() { var r = o1.apply(this, arguments); try { mhRunChecks_(); } catch (e) {} return r; };
-var o2 = renderPortalGeneralPoTable;
-renderPortalGeneralPoTable = function() { var r = o2.apply(this, arguments); try { poRunChecks_(); } catch (e) {} return r; };
 document.addEventListener('change', function(e) {
 var t = e.target; if (!t || !t.id) return;
 if (/^mhCommon/.test(t.id)) { try { mhRunChecks_(); } catch (er) {} }
-if (/^poPortal/.test(t.id)) { try { poRunChecks_(); } catch (er) {} }
 }, true);
 })();
 function normalizePortalGeneralPoName(rawStr) {
@@ -13744,137 +13618,34 @@ return s;
 }
 
 
-function renderPortalGeneralPoTable() {
-try {
-var removedPo = [];
-portalGeneralPoItems = (portalGeneralPoItems || []).filter(function(it) {
-var nm = String((it && (it.rawName || it.stdName)) || '');
-var why = nm ? portalPoExcludeReason_(nm) : '';
-if (why) { removedPo.push(nm + ' (' + why + ')'); return false; }
-return true;
-});
-if (removedPo.length) {
-showToast('🧹 일반발주서에서 제외: ' + removedPo.join(', '));
-var lb = document.getElementById('poPortalLearnedRulesBox');
-if (lb) { var dd = document.createElement('div'); dd.style.cssText = 'margin-top:4px; font-weight:800; color:#B45309;'; dd.innerText = '🧹 제외됨: ' + removedPo.join(', '); lb.appendChild(dd); }
+/* 맨홀 주문서 안에 같이 적힌 일반자재 → 일반발주로 넘겨 둠 */
+function poFromManhole_(list, fileName) {
+var add = (list || []).map(function(it) { var n = it.stdName || it.rawName || ''; return { name: n, name0: it.rawName || n, raw: it.rawName || n, unit: it.unit || 'EA', qty: Number(it.qty) || 1, unitPrice: Number(it.unitPrice) || 0, amount: 0, note: '', fromMh: 1 }; });
+if (!add.length) return;
+var mine = (portalExtractItems || []).filter(function(x) { return !x.fromMh; });   // 일반발주에서 하던 것은 지우지 않음
+portalExtractItems = mine.concat(add);
+if (!mine.length) { portalExtractMeta = { kind: 'po', fileName: fileName || '' }; var bd = document.getElementById('exLoadedBadge'); if (bd) bd.innerText = (fileName || '') + ' · ' + add.length + '품목'; }
+renderPortalExtractTable();
+setTimeout(function() {
+[['exSite', 'mhCommonProject'], ['exCompany', 'mhCommonCompany'], ['exContact', 'mhCommonContact'], ['exPhone', 'mhCommonPhone']].forEach(function(p) { var a = document.getElementById(p[0]), b = document.getElementById(p[1]); if (a && b && !a.value) a.value = b.value; });
+showToast('📦 일반자재 ' + add.length + '개는 「일반발주」에 넣어 뒀어요');
+}, 300);
 }
-} catch (eEx) {}
-if (typeof renderPortalGeneralPoOrderLookup === 'function') renderPortalGeneralPoOrderLookup();
-if (typeof autoSavePortalGeneralPoToSheet === 'function' && portalGeneralPoItems.length > 0) autoSavePortalGeneralPoToSheet();
-var tbody = document.getElementById('poPortalDetailTbody');
-var badge = document.getElementById('poPortalCountBadge');
-if (badge) badge.innerText = '총 ' + portalGeneralPoItems.length + '품목';
-if (!tbody) return;
-tbody.innerHTML = '';
-portalGeneralPoItems.forEach(function(it, idx) {
-var amt = Math.round((Number(it.qty || 1)) * (Number(it.unitPrice || 0)));
-var tr = document.createElement('tr');
-tr.innerHTML =
-'<td style="text-align:center; font-weight:bold;">' + (idx + 1) + '</td>' +
-'<td><input type="text" value="' + escapeHtmlAttr_(it.rawName || '') + '" style="background:#F8FAFC;" onchange="portalGeneralPoItems[' + idx + '].rawName=this.value;renderPortalGeneralPoTable();" /></td>' +
-'<td><input type="text" value="' + escapeHtmlAttr_(it.stdName || '') + '" style="border-color:#2563EB; color:#1E3A8A; font-weight:bold;" onchange="portalGeneralPoItems[' + idx + '].stdName=this.value;var _rf=document.getElementById(\'poPortalRuleFrom\'),_rt=document.getElementById(\'poPortalRuleTo\');if(_rf)_rf.value=portalGeneralPoItems[' + idx + '].rawName;if(_rt)_rt.value=this.value;renderPortalGeneralPoTable();" /></td>' +
-'<td><input type="text" value="' + escapeHtmlAttr_(it.unit || 'EA') + '" style="text-align:center;" onchange="portalGeneralPoItems[' + idx + '].unit=this.value;" /></td>' +
-'<td><input type="number" value="' + Number(it.qty || 1) + '" style="text-align:right;" onchange="portalGeneralPoItems[' + idx + '].qty=parseFloat(this.value)||1;renderPortalGeneralPoTable();" /></td>' +
-'<td><input type="text" value="' + Number(it.unitPrice || 0).toLocaleString() + '" style="text-align:right;" onchange="portalGeneralPoItems[' + idx + '].unitPrice=parseFloat(this.value.replace(/[^0-9.-]/g,\'\'))||0;renderPortalGeneralPoTable();" /></td>' +
-'<td style="text-align:right; font-weight:bold; padding-right:6px;">' + amt.toLocaleString() + '원</td>' +
-'<td><input type="text" value="' + escapeHtmlAttr_(it.note || '') + '" onchange="portalGeneralPoItems[' + idx + '].note=this.value;" /></td>' +
-'<td style="text-align:center;"><button type="button" onclick="portalGeneralPoItems.splice(' + idx + ',1);renderPortalGeneralPoTable();" style="background:#FEE2E2; color:#B91C1C; border:none; border-radius:4px; padding:4px 6px; font-weight:bold; cursor:pointer;">✕</button></td>';
-tbody.appendChild(tr);
-});
+/* 표준 품명 추천: 바꾸지 않고 보여 주기만 함. 종류가 안 적혀 앱이 짐작한 것은 그렇다고 알림 */
+function exStdName_(name) {
+var n = String(name || '').trim(), t = n ? normalizePortalGeneralPoName(n) : '';
+if (!t || poRuleNorm_(t) === poRuleNorm_(n)) return null;
+var learned = (portalLearnedPoRules || []).some(function(r) { return r && !r.exclude && r.toStdName === t; });
+if (!learned && /고무링|볼트|밴드|캡|엘보|곡관|이형|뚜껑|받침|패킹|본드|접착/.test(n)) return null;
+return { name: t, guess: !learned && /하수1-4/.test(t) && !/[12]\s*-\s*[1-4]/.test(n) };
 }
-
-async function handlePortalGeneralPoFileUpload(event) {
-var files = Array.from((event.target && event.target.files) || []);
-if (!files.length) return;
-var statusEl = document.getElementById('poPortalUploadStatus');
-if (statusEl) { statusEl.style.display = 'block'; statusEl.innerText = '⏳ [' + files.map(function(f){ return f.name; }).join(', ') + '] 일반 발주서 분리 파싱 중...'; }
-try {
-var extracted = [];
-var skippedImgs = [];
-for (var fi = 0; fi < files.length; fi++) {
-var file = files[fi];
-var lower = file.name.toLowerCase();
-if (/^image\//.test(file.type) || /\.(png|jpe?g|webp|heic|bmp|gif)$/i.test(lower)) {
-skippedImgs.push(file.name);
-continue;
-}
-if (typeof XLSX !== 'undefined' && (lower.endsWith('.xls') || lower.endsWith('.xlsx') || lower.endsWith('.csv'))) {
-var ab = await new Promise(function(resolve, reject) {
-var r = new FileReader();
-r.onload = function(e) { resolve(e.target.result); };
-r.onerror = reject;
-r.readAsArrayBuffer(file);
-});
-var wb = XLSX.read(new Uint8Array(ab), { type: 'array' });
-wb.SheetNames.forEach(function(sn) {
-var rows = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, defval: '' });
-rows.forEach(function(row) {
-var cells = (row || []).map(function(c) { return String(c !== null && c !== undefined ? c : '').trim(); }).filter(Boolean);
-var line = cells.join(' ');
-if (/유리섬유|GRP|연결구|악단관|악이음|T자관|단관|슬라브|고무링|다중벽|직관|엘보|곡관/i.test(line) && !/품명\s*및\s*규격/.test(line)) {
-var rawSpec = cells.find(function(x) { return x.length >= 4 && !/^\d+$/.test(x); }) || line;
-extracted.push({ rawName: rawSpec, stdName: normalizePortalGeneralPoName(rawSpec), unit: 'EA', qty: 1, unitPrice: 0, note: file.name });
-}
-});
-});
-} else if ((lower.endsWith('.pdf') || file.type === 'application/pdf') && typeof pdfjsLib !== 'undefined') {
-var pdfLinesPo = await extractPdfLinesFromFilePortal(file);
-var dualResPo = parsePortalPdfLinesDual(pdfLinesPo, file.name);
-if (dualResPo.poItems && dualResPo.poItems.length > 0) extracted = extracted.concat(dualResPo.poItems);
-if (dualResPo.mhItems && dualResPo.mhItems.length > 0) {
-portalManholeItems = dualResPo.mhItems;
-document.getElementById('mhPortalLoadedBadge').innerText = file.name + ' (맨홀 ' + dualResPo.mhItems.length + '건)';
-portalAutoMasterAfterLoad_(file.name);
-renderPortalManholeTable();
-}
-}
-}
-var labelName = files.length === 1 ? files[0].name : (files[0].name + ' 외 ' + (files.length - 1) + '개');
-if (extracted.length > 0) {
-portalGeneralPoItems = extracted;
-document.getElementById('poPortalLoadedBadge').innerText = labelName + ' (' + extracted.length + '품목)';
-renderPortalGeneralPoTable();
-if (statusEl) statusEl.innerText = '✅ [' + labelName + ']에서 총 ' + extracted.length + '개 발주 품목 추출 완료!' + (skippedImgs.length ? ' (사진 파일은 [파일추출] 탭을 이용해 주세요)' : '');
-showToast('📦 발주서 ' + extracted.length + '개 품목 분리 파싱 완료!');
-} else if (skippedImgs.length) {
-if (statusEl) statusEl.innerText = '📷 사진 발주서(' + skippedImgs.join(', ') + ')는 [파일추출] 탭에서 사진 OCR로 불러와 주세요.';
-showToast('📷 사진 발주서는 [파일추출] 탭을 이용해 주세요.');
-} else {
-if (statusEl) statusEl.innerText = 'ℹ️ [' + labelName + '] 파일 확인 완료! 아래 표에서 품목을 입력·수정 후 양식 규칙으로 학습시켜 주세요.';
-}
-} catch (err) {
-if (statusEl) statusEl.innerText = '⚠️ 발주서 파일 확인 필요: ' + (err.message || err);
-} finally {
-event.target.value = '';
-}
+function exUseStd_(i) {
+(i === 'all' ? portalExtractItems : [portalExtractItems[i]]).forEach(function(it) { var x = it && exStdName_(it.name); if (x && !(i === 'all' && x.guess)) it.name = x.name; });
+renderPortalExtractTable();
 }
 
 
-function applyPortalGeneralPoToDocWriter() {
-closeSection('manholeOrderSection');
-openDocWriterNew();
-document.getElementById('fieldProject').innerText = document.getElementById('poPortalProject').value || '';
-document.getElementById('recvCompany').innerText = document.getElementById('poPortalCompany').value || '';
-document.getElementById('recvContact').innerText = document.getElementById('poPortalContact').value || '';
-document.getElementById('recvTel').innerText = document.getElementById('poPortalPhone').value || '';
-document.getElementById('fieldLocation').innerText = document.getElementById('poPortalLocation').value || '';
-var tbody = document.getElementById('itemsBody');
-tbody.innerHTML = '';
-portalGeneralPoItems.forEach(function(it, idx) {
-var amt = Math.round((Number(it.qty || 1)) * (Number(it.unitPrice || 0)));
-var tr = createItemRowElem(idx + 1, it.stdName || it.rawName, it.unit || 'EA', it.qty || 1, it.unitPrice || 0, amt, it.note || '', it.unitPrice || 0, '');
-tr.dataset.rawOrderName = it.stdName || it.rawName || '';
-tbody.appendChild(tr);
-var nameIn = tr.querySelector('.item-name-input');
-if (nameIn) filterItemListDropdown(nameIn, true);
-});
-calculateTotals();
-setTimeout(updateSheetScale, 80);
-showToast('📄 검토 완료된 발주 품목(' + portalGeneralPoItems.length + '건)이 [문서 작성] 양식에 반영되었습니다!');
-}
-
-
-// ==================== [§7-E] 파일 추출: 협의 완료 견적 사진·PDF·엑셀 → 문서 작성 ====================
+// ==================== [§7-E] 일반발주: 발주서·주문서·견적·명세 사진·PDF·엑셀 → 문서 작성 (예전 파일추출 + 일반발주) ====================
 var portalExtractItems = [];
 var portalExtractMeta = {};
 
@@ -13948,10 +13719,14 @@ img.src = orig;
 });
 }
 
+var exAppend_ = false;
 async function handlePortalExtractFile(event) {
-var file = event.target.files && event.target.files[0];
+var exFiles = Array.from((event.target && event.target.files) || []), file = exFiles[0];
 event.target.value = '';
 if (!file) return;
+var exRest = exFiles.slice(1), exPrev = exAppend_ ? portalExtractItems.slice() : null, exKeep = null; exAppend_ = false;   // 여러 개를 고르면 차례로 읽어 이어 붙임
+if (exPrev) { exKeep = {}; ['exSite', 'exCompany', 'exContact', 'exPhone', 'exLocation', 'exMemo'].forEach(function(id) { var e = document.getElementById(id); exKeep[id] = e ? e.value : ''; }); }
+var exKind = window.__exKind || ''; window.__exKind = '';
 var lower = (file.name || '').toLowerCase();
 var isPdf = file.type === 'application/pdf' || lower.endsWith('.pdf');
 var isSheet = /\.(xls|xlsx|csv)$/.test(lower);
@@ -14009,6 +13784,7 @@ portalExtractItems = (res.items || []).map(function(it) {
 var qVal = (it.qty === '' || it.qty == null) ? '' : (Number(it.qty) || 0);
 return {
 name: it.name || '',
+name0: it.name || '',
 raw: it.raw || it.name || '',
 unit: it.unit || 'EA',
 qty: qVal,
@@ -14020,6 +13796,12 @@ xv: it.xv || null
 };
 });
 portalExtractMeta = res;
+res.kind = exKind || exKindOf_(file.name, res.rawText);
+if (res.kind === 'po') {   // 부장님이 '제외'로 가르친 품목은 뺌 (발주서·주문서만)
+var exOut = []; portalExtractItems = portalExtractItems.filter(function(it) { if (portalPoExcludeReason_(it.name) !== '학습규칙') return true; exOut.push(it.name); return false; });
+if (exOut.length) setTimeout(function() { showToast('🧹 제외로 정하신 품목을 뺐어요: ' + exOut.join(', ')); }, 400);
+}
+if (exPrev) portalExtractItems = exPrev.concat(portalExtractItems);
 var rawWrap = document.getElementById('exRawWrap');
 if (rawWrap) { rawWrap.style.display = res.rawText ? 'block' : 'none'; rawWrap.open = !(res.items || []).length; document.getElementById('exRawText').textContent = res.rawText || ''; }
 if (!res.site) { (function() {   // 앱이 만든 파일 이름(종류-공급자-날짜-공사명-거래처.pdf)이면 공사명·거래처를 이름에서
@@ -14031,12 +13813,15 @@ document.getElementById('exContact').value = [res.contactName, res.contactRole].
 document.getElementById('exPhone').value = res.phone || '';
 (function() { var mEl = document.getElementById('exMemo'); mEl.value = String(res.memo || '').split(/\s+\/\s+|\n+/).map(function(x) { return x.replace(/^[*·•\-]\s*/, '').trim(); }).filter(Boolean).join('\n'); mEl.style.height = 'auto'; mEl.style.height = Math.min(240, Math.max(64, mEl.scrollHeight + 2)) + 'px'; })();
 var comp = res.company || guessCompanyByPhone_(res.phone);
-if (comp) document.getElementById('exCompany').value = comp;
+document.getElementById('exCompany').value = comp || '';
+document.getElementById('exLocation').value = exLocOf_(res);
+if (exKeep) Object.keys(exKeep).forEach(function(id) { var e = document.getElementById(id); if (!e) return; if (id === 'exMemo') e.value = [exKeep[id], e.value].filter(Boolean).join('\n'); else if (exKeep[id]) e.value = exKeep[id]; });
 document.getElementById('exVatNote').innerHTML = res.vatSeparate ? '(부가세 별도)' : '<label style="font-weight:700;color:#B45309;white-space:nowrap"><input type="checkbox" id="exVatIncluded"' + (res.vatIncluded ? ' checked' : '') + '> 부가세 포함 금액 (문서도 부가세 포함으로 · 시·군)</label>';
 document.getElementById('exLoadedBadge').innerText = (file.name || '사진') + ' · ' + portalExtractItems.length + '품목';
 portalExtractMeta.fileName = file.name || '';
 var exTot = document.getElementById('exTotal'); if (exTot) { exTot.style.background = (res.docTotal && res.totalOk === false) ? '#FEF3C7' : ''; exTot.title = (res.docTotal && res.totalOk === false) ? '⚠ 계산 확인: 문서 합계 ' + Number(res.docTotal).toLocaleString() + '원과 다름' : ''; }
 renderPortalExtractTable();
+if (exRest.length) { exAppend_ = true; window.__exKind = res.kind; setTimeout(function() { handlePortalExtractFile({ target: { files: exRest, value: '' } }); }, 50); }
 if (window.__exiPurpose === 'BUY') { window.__exiPurpose = ''; setTimeout(function() { exiBuyCheckShow_(res); }, 50); }
 if (portalExtractItems.length && (res.totalWarn || res.learnedNote)) {
 setPortalExtractStatus_((res.totalWarn ? '⚠️ ' + res.totalWarn : '') + (res.learnedNote ? ' 🧠 ' + res.learnedNote : ''), '#B45309');
@@ -14057,11 +13842,21 @@ setPortalExtractStatus_('❌ 파일을 읽지 못했어요: ' + (err && err.mess
 }
 }
 
+/* 받은 서류가 발주서·주문서인지, 견적·명세인지 (먼저 나오는 말로 판단, 없으면 발주로 봄) */
+function exKindOf_(fileName, rawText) {
+var t = String(fileName || '') + '\n' + String(rawText || '').slice(0, 900), q = t.search(/견\s*적|거\s*래\s*명\s*세|세\s*금\s*계\s*산|송\s*장|내\s*역\s*서/), o = t.search(/발\s*주|주\s*문/);
+return q >= 0 && (o < 0 || q < o) ? 'quote' : 'po';
+}
+function exLocOf_(m) {
+var loc = (m && (m.siteAddress || m.location)) || '';
+if (!loc && m && m.rawText) { var mm = String(m.rawText).match(/(?:납\s*품\s*장\s*소|현\s*장\s*주\s*소|하\s*차\s*장\s*소|인\s*도\s*장\s*소)\s*[:：]?\s*([^\n]{4,60})/); if (mm) loc = mm[1].trim(); }
+return loc;
+}
 function renderPortalExtractTable() {
 var tbody = document.getElementById('exTbody');
 if (!tbody) return;
 tbody.innerHTML = '';
-var total = 0;
+var total = 0, stdN = 0;
 portalExtractItems.forEach(function(it, idx) {
 var amt = Math.round((Number(it.qty) || 0) * (Number(it.unitPrice) || 0));
 if (!amt && it.amount) amt = it.amount;
@@ -14072,7 +13867,7 @@ var df = it.diff || {}, Y = 'background:#FEF3C7;', rowAll = df.row ? Y : '';
 var qtyBlank = it.qty === '' || it.qty == null;
 tr.innerHTML =
 '<td style="text-align:center; font-weight:bold;' + rowAll + '">' + (idx + 1) + '</td>' +
-'<td><input type="text" value="' + escapeHtmlAttr_(it.name) + '" style="' + (df.name || df.row ? Y : '') + '" onchange="portalExtractItems[' + idx + '].name=this.value;" /></td>' +
+'<td><input type="text" value="' + escapeHtmlAttr_(it.name) + '" style="' + (df.name || df.row ? Y : '') + '" onchange="portalExtractItems[' + idx + '].name=this.value;setTimeout(renderPortalExtractTable,0);" /></td>' +
 '<td><input type="text" value="' + escapeHtmlAttr_(it.unit || 'EA') + '" style="text-align:center;' + (df.unit ? Y : '') + '" onchange="portalExtractItems[' + idx + '].unit=this.value;" /></td>' +
 '<td><input type="text" inputmode="decimal" class="ex-qty" value="' + (qtyBlank ? '' : (Number(it.qty) || 0)) + '" placeholder="확인" style="text-align:right;' + (df.qty || qtyBlank ? Y : '') + '" onchange="portalExtractItems[' + idx + '].qty=this.value===\'\'?\'\':(parseFloat(this.value.replace(/,/g,\'\'))||0);portalExtractItems[' + idx + '].amount=0;renderPortalExtractTable();" /></td>' +
 '<td><input type="text" inputmode="numeric" value="' + (Number(it.unitPrice) || 0).toLocaleString() + '" style="text-align:right;' + (df.unitPrice ? Y : '') + '" onchange="portalExtractItems[' + idx + '].unitPrice=parseFloat(this.value.replace(/[^0-9.-]/g,\'\'))||0;portalExtractItems[' + idx + '].amount=0;renderPortalExtractTable();" /></td>' +
@@ -14086,7 +13881,17 @@ var tr2 = document.createElement('tr');
 tr2.innerHTML = '<td></td><td colspan="6" style="font-size:11.5px; color:#92400E; background:#FFFBEB; padding:3px 6px; line-height:1.45;">' + warns.map(function(w) { return escapeHtmlAttr_(w); }).join('<br>') + '</td>';
 tbody.appendChild(tr2);
 }
+// 표준 품명 추천 (발주서·주문서만)
+var sg = (portalExtractMeta || {}).kind === 'quote' ? null : exStdName_(it.name);
+if (sg) {
+if (!sg.guess) stdN++;
+var tr3 = document.createElement('tr');
+tr3.innerHTML = '<td></td><td colspan="6" style="background:#EFF6FF; padding:4px 6px;"><div style="position:sticky; left:6px; width:fit-content; max-width:min(100%, calc(100vw - 84px)); white-space:normal; display:flex; align-items:center; gap:8px; font-size:12px; color:#1E3A8A; line-height:1.45; text-align:left;"><button type="button" onclick="exUseStd_(' + idx + ')" style="flex:none; height:30px; padding:0 12px; border:1px solid #1D4ED8; background:#fff; color:#1D4ED8; border-radius:7px; font-size:12px; font-weight:900; cursor:pointer;">바꾸기</button><span>표준 품명 <b>' + escapeHtmlAttr_(sg.name) + '</b>' + (sg.guess ? '<br><span style="color:#B45309;">종류가 안 적혀 하수1-4로 짐작했어요</span>' : '') + '</span></div></td>';
+tbody.appendChild(tr3);
+}
 });
+var sa = document.getElementById('exStdAll');
+if (sa) { sa.style.display = stdN > 1 ? 'block' : 'none'; sa.innerHTML = stdN > 1 ? '<button type="button" onclick="exUseStd_(\'all\')" style="width:100%; height:38px; border:1px solid #1D4ED8; background:#EFF6FF; color:#1D4ED8; border-radius:8px; font-size:13px; font-weight:900; cursor:pointer;">표준 품명으로 ' + stdN + '개 모두 바꾸기</button>' : ''; }
 var badge = document.getElementById('exCountBadge');
 if (badge) badge.innerText = portalExtractItems.length + '품목';
 var tEl = document.getElementById('exTotal');
@@ -14100,13 +13905,17 @@ var comp = document.getElementById('exCompany').value.trim();
 var contact = document.getElementById('exContact').value.trim();
 var phone = document.getElementById('exPhone').value.trim();
 var memo = document.getElementById('exMemo').value.trim();
+// 일반발주 화면에서 눌렀을 때만: 적어 둔 납품장소를 쓰고, 발주서·주문서면 발주 기록에 남김
+var exSec = document.getElementById('manholeOrderSection'), exHere = !!(exSec && getComputedStyle(exSec).display !== 'none'), exLoc = exHere ? document.getElementById('exLocation').value.trim() : '';
+var exShut = function() { try { if (window.ieClose) ieClose(); } catch (eS) {} };   // 휴대폰: 새 문서를 열 때 빈 품목 창이 저절로 뜨던 것 닫기
+if (exHere && window.__exiPurpose !== 'TAX' && (portalExtractMeta || {}).kind !== 'quote') { try { exSaveOrderHistory_(); } catch (eHis) {} }
 closeSection('manholeOrderSection');
 openDocWriterNew();
 if (window.__exiPurpose === 'TAX') { window.__exiPurpose = ''; try { v3DocTab('TAX'); } catch (eTx) {} setTimeout(function() { showToast('🧮 거래명세서로 만들었어요. 확인·저장 후 [계산서 발행]을 눌러 주세요.'); }, 600); }
 document.getElementById('fieldProject').innerText = site;
 // 납품장소: 공사명을 그대로 넣지 않고, 서류에 적힌 납품장소·현장주소 → 같은 현장의 예전 서류 납품장소 순으로 찾고, 없으면 비워 둠
 (function() {
-  var m = portalExtractMeta || {}, loc = m.siteAddress || m.location || '';
+  var m = portalExtractMeta || {}, loc = exLoc || m.siteAddress || m.location || '';
   if (!loc && m.rawText) { var mm = String(m.rawText).match(/(?:납\s*품\s*장\s*소|현\s*장\s*주\s*소|하\s*차\s*장\s*소|인\s*도\s*장\s*소)\s*[:：]?\s*([^\n]{4,60})/); if (mm) loc = mm[1].trim(); }
   if (!loc && site) {
     var ns = site.replace(/\s+/g, '');
@@ -14174,8 +13983,9 @@ addN(memo);
 rmEl.innerText = notes.join('\n');
 }
 setDocVatIncluded(vatIn);
+exShut();
 setTimeout(updateSheetScale, 80);
-showToast('📄 협의 품목 ' + portalExtractItems.length + '건이 [문서 작성]에 반영되었습니다.' + (vatIn ? ' 부가세 포함 금액 그대로 넣었어요 (부가세 줄: V.A.T 포함).' : ''));
+showToast('📄 품목 ' + portalExtractItems.length + '건이 [문서 작성]에 반영되었습니다.' + (vatIn ? ' 부가세 포함 금액 그대로 넣었어요 (부가세 줄: V.A.T 포함).' : ''));
 }
 
 // ==================== [§7-P] 펌프장 맨홀 주문서 (조달사업·스페이스프로와 동일한 전체 화면 전용 페이지) ====================
@@ -14678,15 +14488,14 @@ var isSheetOrPdf = /\.(pdf|xlsx?|csv)$/.test(low) || /pdf|spreadsheet|excel/.tes
 closeSection('extractInboxSection');
 if (ty === '견적·명세' || ty === '납품송장') {
 window.__exiSkipDriveCopy = true;
-openExternalManholeAutoOrderApp(); switchPortalParserTab('extract'); handlePortalExtractFile(ev);
+openExternalManholeAutoOrderApp(); switchPortalParserTab('po'); window.__exKind = 'quote'; handlePortalExtractFile(ev);
 } else if (ty === '맨홀주문서') {
 // 엑셀·PDF·사진 모두 맨홀 주문서 자동 추출 화면으로 연결 (사진은 AI 자동 판독 실행)
 openExternalManholeAutoOrderApp(); switchPortalParserTab('manhole'); handlePortalManholeFileUpload(ev);
-} else if (ty === '일반발주서' && isSheetOrPdf) {
-openExternalManholeAutoOrderApp(); switchPortalParserTab('po'); handlePortalGeneralPoFileUpload(ev);
 } else if (ty === '일반발주서') {
-// 일반 발주서 사진 → 문서 작성 화면의 주문서 사진 판독
-openDocWriterNew(); handleOrderDocUpload(ev);
+// 사진·PDF·엑셀 모두 일반발주 화면에서 읽음
+window.__exiSkipDriveCopy = true; window.__exKind = 'po';
+openExternalManholeAutoOrderApp(); switchPortalParserTab('po'); handlePortalExtractFile(ev);
 } else if (ty === '사업자등록증') {
 openBizModal();
 // 추출함에서 이미 읽어 둔 글로 바로 채우기 (휴대폰은 파일을 칸에 자동으로 넣을 수 없음)
@@ -16488,7 +16297,7 @@ function v3AfterVisibility(){
 <script>
 /* ===== [§1-E-2] 화면 = 페이지 (☰ 머리줄 아래), 메뉴 재구성 ===== */
 V3_TITLES = { hub: '나의 업무', schedule: '일정', todo: '나의수첩', crm: '현장 관리', near: '내 주변 거래처', deposit: '입금관리', mail: '메일관리', doc: '문서 작성' };
-var V3_ORDER_TABS = { manhole: '맨홀발주', po: '일반발주', extract: '파일추출', pump: '펌프장맨홀' };
+var V3_ORDER_TABS = { manhole: '맨홀발주', po: '일반발주', pump: '펌프장맨홀' };
 var V3_PAGE_TITLES = [ ['bizModal', '거래처'], ['docHistoryModal', '대장관리'], ['contactBookSection', '담당자'], ['generalLogSection', '외근 일지'], ['extractInboxSection', '추출함'], ['deliverySection', '납품현황'], ['manualAddSection', '신규 사업 등록'], ['updateSection', '사업 수정'], ['manholeOrderSection', 'ORDER'], ['docWriterSection', '문서 작성'] ];
 var v3OrderTab = 'manhole', v3OrderOpen = false, v3DocOpened = false;
 function v3Vis(id){ var el = document.getElementById(id); return !!(el && el.style.display !== 'none' && getComputedStyle(el).display !== 'none'); }
@@ -16515,7 +16324,7 @@ function v3Go(key){
       v3HideAll();
       var mk = { contacts: 1, biz: 1, fieldlog: 1, extract: 1, ledger: 1, delivery: 1, supplier: 1 };
       if (/^order_/.test(key)) {
-        var tab = key.slice(6); v3OrderTab = tab;
+        var tab = key.slice(6); if (tab === 'extract') tab = 'po'; v3OrderTab = tab;
         document.body.classList.toggle('v3-tab-manhole', tab === 'manhole');
         openEmbeddedManholeApp(tab === 'po' ? 'po' : 'manhole');
         if (tab !== 'manhole' && tab !== 'po') switchPortalParserTab(tab);
@@ -16555,7 +16364,7 @@ function v3RenderMenu(){
   html += '<div class="v3-gt">영업</div>' + it('schedule', '일정', (d.schedules || []).length ? '오늘 ' + d.schedules.length : '') + it('todo', '나의수첩', todoN || '') + it('crm', '현장 관리', (window.allProjects || []).length || '') + it('contacts', '담당자', (window.allContacts || []).length || '') + it('biz', '거래처', (window.allBizPartners || []).length || '') + it('fieldlog', '외근 일지') + it('near', '내 주변 거래처');
   html += '<div class="v3-gt">서류 · 발주</div>' + it('ledger', '대장관리') + it('extract', '추출함', ex || '', !!ex);
   html += '<button type="button" class="v3-mi' + (oo ? ' open' : '') + '" onclick="v3OrderOpen=!v3OrderOpen; v3RenderMenu();"><span>발주관리</span><svg class="v3-car" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>';
-  if (oo) html += it('order_manhole', '맨홀발주', '', false, 'sub') + it('order_po', '일반발주', '', false, 'sub') + it('order_extract', '파일추출', '', false, 'sub') + it('order_pump', '펌프장맨홀', '', false, 'sub');
+  if (oo) html += it('order_manhole', '맨홀발주', '', false, 'sub') + it('order_po', '일반발주', '', false, 'sub') + it('order_pump', '펌프장맨홀', '', false, 'sub');
   html += it('doc', '문서 작성') + it('delivery', '납품현황');
   html += '<div class="v3-gt">돈 · 연락</div>' + it('deposit', '입금관리', unpaid ? '미입금 ' + unpaid : '', !!unpaid) + it('mail', '메일관리');
   document.getElementById('v3MenuList').innerHTML = html;
@@ -16629,7 +16438,7 @@ function v3BizPickContact(id){
   if (typeof editBizPartner === 'function') { var oe = editBizPartner; editBizPartner = function(){ oe.apply(this, arguments); var h = document.getElementById('v3BizFormHead'); if (h) setTimeout(function(){ h.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50); }; }
   if (typeof renderCalendar === 'function') { var oc = renderCalendar; renderCalendar = function(){ oc.apply(this, arguments); try { if (window.currentWorkspaceApp === 'schedule') v3RenderDay(); } catch (e) {} }; }
   if (typeof renderTodos === 'function') { var ot = renderTodos; renderTodos = function(){ ot.apply(this, arguments); try { v3RenderHomeTodos(); } catch (e) {} }; }
-  if (typeof switchPortalParserTab === 'function') { var osp = switchPortalParserTab; switchPortalParserTab = function(m){ osp.apply(this, arguments); v3OrderTab = m; document.body.classList.toggle('v3-tab-manhole', m === 'manhole'); v3SyncTitle(); }; }
+  if (typeof switchPortalParserTab === 'function') { var osp = switchPortalParserTab; switchPortalParserTab = function(m){ if (m === 'extract') m = 'po'; osp.call(this, m); v3OrderTab = m; document.body.classList.toggle('v3-tab-manhole', m === 'manhole'); v3SyncTitle(); }; }
   /* 화면이 열리고 닫힐 때마다 머리줄 이름 맞추기 */
   var mo = new MutationObserver(function(){ clearTimeout(window.__v3st); window.__v3st = setTimeout(v3SyncTitle, 30); });
   V3_PAGE_TITLES.forEach(function(x){ var el = document.getElementById(x[0]); if (el) mo.observe(el, { attributes: true, attributeFilter: ['style'] }); });
@@ -16740,7 +16549,7 @@ v3RenderMenu = function(){
   html += '<div class="v3-gt">영업</div>' + it('schedule', '일정', (d.schedules || []).length ? '오늘 ' + d.schedules.length : '') + it('todo', '나의수첩', todoN || '') + it('crm', '현장 관리', (window.allProjects || []).length || '') + it('contacts', '담당자', (window.allContacts || []).length || '') + it('biz', '거래처', (window.allBizPartners || []).length || '') + it('fieldlog', '외근 일지') + it('near', '내 주변 거래처');
   html += '<div class="v3-gt">서류 · 발주</div>' + it('ledger', '대장관리');
   html += '<button type="button" class="v3-mi' + (oo ? ' open' : '') + '" onclick="v3OrderOpen=!v3OrderOpen; v3RenderMenu();"><span>발주관리</span>' + car + '</button>';
-  if (oo) html += it('order_manhole', '맨홀발주', '', false, 'sub') + it('order_po', '일반발주', '', false, 'sub') + it('order_extract', '파일추출', '', false, 'sub') + it('order_pump', '펌프장맨홀', '', false, 'sub');
+  if (oo) html += it('order_manhole', '맨홀발주', '', false, 'sub') + it('order_po', '일반발주', '', false, 'sub') + it('order_pump', '펌프장맨홀', '', false, 'sub');
   html += '<button type="button" class="v3-mi' + (dd ? ' open' : '') + '" onclick="v3DocOpen=!v3DocOpen; v3RenderMenu();"><span>문서관리</span>' + car + '</button>';
   if (dd) html += it('doc_EST', '견적서', '', false, 'sub') + it('doc_PO', '발주서', '', false, 'sub') + it('doc_TAX', '거래명세서', '', false, 'sub') + it('doc_INVOICE', '세금계산서', noInv ? '미발행 ' + noInv : '', !!noInv, 'sub') + it('doc_INV', '거래송장', '', false, 'sub');
   html += it('delivery', '납품현황');
@@ -17053,7 +16862,7 @@ function v3RenderBizList(kw){
 <script>
 /* ===== [§1-E-8] 메뉴 이름 4글자로 통일 ===== */
 V3_TITLES = { hub: '오늘업무', schedule: '일정관리', todo: '나의수첩', crm: '사업관리', near: '주변업체', deposit: '입금관리', mail: '메일관리', doc: '문서관리' };
-V3_ORDER_TABS = { manhole: '맨홀발주', po: '일반발주', extract: '파일추출', pump: '펌프맨홀' };
+V3_ORDER_TABS = { manhole: '맨홀발주', po: '일반발주', pump: '펌프맨홀' };
 V3_PAGE_TITLES = [ ['bizModal', '업체관리'], ['docHistoryModal', '대장관리'], ['taxInvoiceSection', '세금계산서'], ['contactBookSection', '명함관리'], ['generalLogSection', '외근일지'], ['extractInboxSection', '추출함'], ['deliverySection', '납품현황'], ['manualAddSection', '사업등록'], ['updateSection', '사업수정'], ['manholeOrderSection', 'ORDER'], ['docWriterSection', 'DOC'] ];
 v3RenderMenu = function(){
   var d = window.hubBriefingData || {};
@@ -17068,7 +16877,7 @@ v3RenderMenu = function(){
   html += it('naraj', '조달사업');
   html += '<div class="v3-gt">서류 · 발주</div>' + it('ledger', '대장관리');
   html += '<button type="button" class="v3-mi' + (oo ? ' open' : '') + '" onclick="v3OrderOpen=!v3OrderOpen; v3RenderMenu();"><span>발주관리</span>' + car + '</button>';
-  if (oo) html += it('order_manhole', '맨홀발주', '', false, 'sub') + it('order_po', '일반발주', '', false, 'sub') + it('order_extract', '파일추출', '', false, 'sub') + it('order_pump', '펌프맨홀', '', false, 'sub');
+  if (oo) html += it('order_manhole', '맨홀발주', '', false, 'sub') + it('order_po', '일반발주', '', false, 'sub') + it('order_pump', '펌프맨홀', '', false, 'sub');
   html += '<button type="button" class="v3-mi' + (dd ? ' open' : '') + '" onclick="v3DocOpen=!v3DocOpen; v3RenderMenu();"><span>문서관리</span>' + car + '</button>';
   if (dd) html += it('doc_EST', '견적서', '', false, 'sub') + it('doc_PO', '발주서', '', false, 'sub') + it('doc_TAX', '거래명세서', '', false, 'sub') + it('doc_INVOICE', '세금계산서', noInv ? '미발행 ' + noInv : '', !!noInv, 'sub') + it('doc_INV', '거래송장', '', false, 'sub');
   html += it('quotes', '견적관리') + it('delivery', '납품현황');
@@ -18236,7 +18045,7 @@ function v3ChooseDocType(cb){
     [/(오늘\s*업무|홈|첫\s*화면)/, 'hub', '오늘업무'], [/일정/, 'schedule', '일정관리'], [/(할\s*일|단발|수첩)/, 'todo', '나의수첩'],
     [/(현장\s*관리|사업\s*관리|사업)/, 'crm', '사업관리'], [/(담당자|명함)/, 'contacts', '담당자'], [/(거래처|사업자)/, 'biz', '거래처'],
     [/외근/, 'fieldlog', '외근 일지'], [/(주변|근처)/, 'near', '내 주변 거래처'], [/대장/, 'ledger', '대장관리'],
-    [/맨홀\s*발주/, 'order_manhole', '맨홀발주'], [/일반\s*발주/, 'order_po', '일반발주'], [/(파일\s*추출|추출)/, 'order_extract', '파일추출'], [/펌프/, 'order_pump', '펌프맨홀'],
+    [/맨홀\s*발주/, 'order_manhole', '맨홀발주'], [/(일반\s*발주|파일\s*추출)/, 'order_po', '일반발주'], [/추출/, 'extract', '추출함'], [/펌프/, 'order_pump', '펌프맨홀'],
     [/견적서?/, 'doc_EST', '견적서'], [/발주서/, 'doc_PO', '발주서'], [/(거래\s*명세서?|명세서)/, 'doc_TAX', '거래명세서'], [/(세금\s*계산서|계산서)/, 'doc_INVOICE', '세금계산서'],
     [/납품/, 'delivery', '납품현황'], [/입금/, 'deposit', '입금관리'], [/메일/, 'mail', '메일관리']
   ];
@@ -20123,10 +19932,9 @@ body.exs-open #v4Nav, body.exs-open #vaFab { display: none !important; }
       if (typeof closeSection === 'function') closeSection('extractInboxSection');
       if (ty === '맨홀주문서') {
         openExternalManholeAutoOrderApp(); switchPortalParserTab('manhole'); handlePortalManholeFileUpload(ev);
-      } else if (isSheetOrPdf) {
-        openExternalManholeAutoOrderApp(); switchPortalParserTab('po'); handlePortalGeneralPoFileUpload(ev);
       } else {
-        openDocWriterNew(); handleOrderDocUpload(ev);
+        window.__exiSkipDriveCopy = true; window.__exKind = 'po';
+        openExternalManholeAutoOrderApp(); switchPortalParserTab('po'); handlePortalExtractFile(ev);
       }
       if (typeof setExtractStatus === 'function') setExtractStatus(it.id, '열람');
       return;

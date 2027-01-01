@@ -496,7 +496,7 @@ MHX.load = async function (files) {
         tc.items.forEach(function (t) { if (!String(t.str).trim()) return; var m = root.pdfjsLib.Util.transform(v.transform, t.transform); toks.push({ p: no, x: m[4], y: m[5], w: t.width, h: t.height || 9, t: t.str }); });
         lines = lines.concat(root.buildOrderedLinesFromPdfTokensPortal(tc.items)); } }
     var r = MHX.readPdf(toks), list = r.blocks.map(MHX.itemOf).filter(Boolean); list.forEach(function (x, k) { x.srcH = (r.blocks[k] || {}).H; });
-    try { var dual = root.parsePortalPdfLinesDual(lines, nm); if (dual.poItems && dual.poItems.length) { root.portalGeneralPoItems = dual.poItems; var pb = $('poPortalLoadedBadge'); if (pb) pb.innerText = nm + ' (일반자재 ' + dual.poItems.length + '건)'; root.renderPortalGeneralPoTable(); } } catch (e) {}
+    try { var dual = root.parsePortalPdfLinesDual(lines, nm); if (dual.poItems && dual.poItems.length) root.poFromManhole_(dual.poItems, nm); } catch (e) {}
     badge(nm, list.length); apply(list, r.meta, nm); show();
     say(list.length ? '' : '글자를 찾지 못해 AI에게 읽어 달라고 했어요…'); ai(ps[0], lines, !list.length); return true;
   }
