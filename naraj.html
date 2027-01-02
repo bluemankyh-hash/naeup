@@ -854,7 +854,11 @@ function calcItems(R) {
   (R.prespec || []).forEach(function (r) { add(no(r), bidRow(r, { 사전규격: true, 종류: kindOf(pick(r, ['구분'])) || '용역' })); });
   (R.sangsu || []).forEach(function (r) { add(no(r), bidRow(r, { 기본: '상수' })); });
   (R.hasu || []).forEach(function (r) { add(no(r), bidRow(r, { 기본: '하수' })); });
+  // v2.38: 사업 이름에 '관로'가 있어도 산 물건이 계장제어장치·승강기·모래 등이면 관·맨홀 계약이 아님(naraj_code v3.50 isNonPipeGoods_와 같은 기준)
+  var matPipeRx = /맨홀|추진관|주철|강관|흄관|파형관|이음관|이형관|연결관|곡관|직관|다중벽|이중벽|유리섬유|파이프|오수받이|물받이|염화비닐|폴리에틸렌|레진|콘크리트관|피복관|수도관|배수관\s*(자재|구매|구입)|관\s*자재|(^|[^A-Za-z])(GRP|FRP|PE|PVC|PFP|HIVP|HI-VP|HDPE|DCP)(?![A-Za-z])/i, matGoodsRx = /계장|제어|감시|호퍼|승강기|주방|계단|스크린|탈수|제진|모래|골재|의료|소모품|가구|수배전|발전기|태양광|CCTV|펌프|교반|탈취|악취|전광판|조명|도장|방수|현수막|측량|가설|안전용품|공기밸브|유량|수위|약품|시약|분전|전동/i;
+  var notPipeGoods = function (t) { t = String(t || '').replace(/건강\s*관/g, '').replace(/경관\s*거점/g, ''); return !matPipeRx.test(t) && (matGoodsRx.test(t) || !/관|맨홀|파이프/.test(t)); };
   (R.material || []).forEach(function (r) {
+    if (notPipeGoods(pick(r, ['사업명', '공고명(자재명)', '공고명']))) return;
     var s = pick(r, ['수요기관']);
     var v1 = cleanWinner(pick(r, ['계약업체', '계약·낙찰업체', '낙찰업체'])).name;
     var v2 = cleanWinner(pick(r, ['계약·낙찰업체'])).name;
