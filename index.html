@@ -293,7 +293,7 @@
 <!-- OCR 및 엑셀 라이브러리 -->
 <script>
 /* 앱 새 버전 자동 적용: 브라우저가 예전 화면을 붙잡고 있으면 새 버전으로 다시 열기 */
-var APP_BUILD = '20270101-1910';
+var APP_BUILD = '20270102-1451';
 (function() {
   try {
     if (!/^\d{8}/.test(APP_BUILD)) return;
@@ -16562,6 +16562,9 @@ v3RenderToday = function(){
     if (d.extractAutoOn === false) gEx.push(v3Row('멈춤', 'red', '메일·추출함 자동 확인이 꺼져 있어요', '눌러서 지금 확인하기 · 추출함에서 「10분마다 자동」을 켜 주세요', 'v3ExtractNow()'));
     else if (gapMin > 60) gEx.push(v3Row('멈춤', 'red', '메일·추출함 자동 확인이 멈췄어요', (d.extractLastRun ? '마지막 확인 ' + (gapMin > 2880 ? Math.round(gapMin / 1440) + '일' : gapMin > 120 ? Math.round(gapMin / 60) + '시간' : gapMin + '분') + ' 전' : '아직 한 번도 안 돎') + ' · 눌러서 지금 확인', 'v3ExtractNow()'));
   }
+  /* 무료 AI 키가 막혔거나(유료로 넘어가지 않음) 사진 글자 읽기가 이번 달 무료 한도에서 멈췄을 때 */
+  if (d.aiStop) gEx.push(v3Row('멈춤', 'red', 'AI 읽기가 멈췄어요', '무료 키가 막혔어요 · 눌러서 구글 키 화면 열기', "window.open('https://aistudio.google.com/apikey','_blank')"));
+  if (d.visionUse && d.visionUse.stop) gEx.push(v3Row('멈춤', 'red', '사진 글자 읽기가 멈췄어요', '이번 달 ' + v3Esc(String(d.visionUse.max)) + '장을 다 썼어요 · 다음 달에 다시 돼요', "showToast('다음 달이 되면 저절로 다시 돼요. AI 읽기와 사진 보관은 계속돼요.')"));
   if (exN) { var bt = d.extractQueue.byType || {}; gEx.push(v3Row('추출', 'blue', '추출함 서류 ' + exN + '건 확인', v3Esc(Object.keys(bt).map(function(k){ return k + ' ' + bt[k]; }).join(' · ') || '메일·추출함으로 받은 서류'), 'openExtractInbox()')); }
   /* 2. 오늘 일정 (+ 오늘·내일 납품) */
   var sc = (window.allSchedules || []).filter(onToday);
