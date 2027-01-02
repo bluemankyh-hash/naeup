@@ -33,6 +33,7 @@ a{color:inherit}
 .seg button[aria-pressed="true"]{background:#fff;color:#1A1C20;font-weight:700;box-shadow:0 1px 2px rgba(0,0,0,.08)}
 .sels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .sels .sel{width:100%;min-width:0;border-radius:12px;height:44px}
+.corpTap{cursor:pointer}
 @media(max-width:640px){.sels{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .hs{font-size:13px;font-weight:500;color:#6B7079;margin-left:6px}
 .btn.ic{width:44px;padding:0;font-size:20px}
@@ -221,6 +222,8 @@ details.dossier[open]>summary .dosDone{background:#CCFBF1;color:#0F766E}
         <select class="sel" id="city" aria-label="시/군/구"><option value="all">전체 시/군</option></select>
         <select class="sel" id="kind" aria-label="종류"><option value="all">전체 종류</option><option value="설계">설계용역</option><option value="건설사업단">건설사업단</option><option value="공사">공사</option><option value="자재">자재</option></select>
         <select class="sel" id="bunya" aria-label="분야"><option value="all">전체 분야</option><option>하수</option><option>상수</option><option>환경공단</option><option>수자원공사</option><option>농어촌공사</option><option>도시·개발공사</option></select>
+        <select class="sel" id="role" aria-label="업체 구분"><option value="all">전체 업체</option><option value="설계사">설계사</option><option value="건설사업단">건설사업단</option><option value="시공사">시공사</option><option value="자재업체">자재업체</option></select>
+        <select class="sel" id="corp" aria-label="업체"><option value="all">업체 선택</option></select>
       </div>
     </div>
 
@@ -526,7 +529,7 @@ function cleanWinner(raw) {
   if (p.length >= 5) {
     return { name: p[0].trim(), amt: Math.round(+p[3] / 1e6) / 100, rate: +p[4] };
   }
-  if (/^(주계약업체|도급업체|단독계약|공동수급|분담이행)$/i.test(s) || /방식$|수급업체$|^공동이행$|^단독$/.test(s)) return { name: '', amt: null, rate: null }; // v2.29: '혼합방식' 등 계약방식 글자는 업체 아님
+  if (/^(주계약업체|도급업체|단독계약|공동수급|분담이행|공동|공동도급|분담|미정|없음|-)$/i.test(s) || /방식$|수급업체$|^공동이행$|^단독$/.test(s)) return { name: '', amt: null, rate: null }; // v2.29: '혼합방식' 등 계약방식 글자는 업체 아님
   return { name: s.replace(/^\[\d*$/, '').trim(), amt: null, rate: null };
 }
 function isCMService(title) {
@@ -1350,7 +1353,7 @@ function calcProjects(items, fixes, contacts) {
       내역서: (list.filter(function (i) { return i.종류 !== '용역' && i.내역서; })[0] || {}).내역서 || '',
       내역서명: ((list.filter(function (i) { return i.종류 !== '용역' && i.내역서; })[0]) || (list.filter(function (i) { return i.종류 !== '용역' && i.내역서명; })[0]) || {}).내역서명 || '',
       원문: (list.filter(function (i) { return i.종류 !== '용역' && i.원문; })[0] || {}).원문 || '',
-      검색어: list.map(function (i) { return [i.사업명, i.수요기관, i.업체, i.공고번호, i.지역, i.어사이드].join(' '); }).concat([시군, 위치, 과업지시내용, 파이프맨홀, 설계사, 시공사]).join(' ').toLowerCase().replace(/\s+/g, '')
+      검색어: list.map(function (i) { return [i.사업명, i.수요기관, i.업체, i.공고번호, i.지역, i.어사이드].join(' '); }).concat([시군, 위치, 과업지시내용, 파이프맨홀, 설계사, 시공사, 건설사업단, 자재업체]).join(' ').toLowerCase().replace(/\s+/g, '')
     });
   });
   return out;
@@ -1359,11 +1362,19 @@ function calcProjects(items, fixes, contacts) {
 
 <script>
 /* ===== 화면 ===== */
-var S = { scope: 'all', sort: 'recent', region: 'all', city: 'all', bunya: 'all', kind: 'all', q: '', stage: 'all', stageBunya: '', todo: 'all' };
-try { var s0 = JSON.parse(ls('naraj_state_v1') || 'null'); if (s0) ['scope', 'region', 'city', 'bunya', 'kind', 'sort'].forEach(function (k) { if (s0[k]) S[k] = s0[k]; }); } catch (e) {}
+var S = { scope: 'all', sort: 'recent', region: 'all', city: 'all', bunya: 'all', kind: 'all', q: '', stage: 'all', stageBunya: '', todo: 'all', role: 'all', corp: 'all' };
+try { var s0 = JSON.parse(ls('naraj_state_v1') || 'null'); if (s0) ['scope', 'region', 'city', 'bunya', 'kind', 'sort', 'role', 'corp'].forEach(function (k) { if (s0[k]) S[k] = s0[k]; }); } catch (e) {}
 if (S.sort !== 'amt') S.sort = 'recent';
 var DATA = { projects: [] };
-function saveState() { ls('naraj_state_v1', JSON.stringify({ scope: S.scope, region: S.region, city: S.city, bunya: S.bunya, kind: S.kind, sort: S.sort })); }
+function saveState() { ls('naraj_state_v1', JSON.stringify({ scope: S.scope, region: S.region, city: S.city, bunya: S.bunya, kind: S.kind, sort: S.sort, role: S.role, corp: S.corp })); }
+// v2.35 업체별 보기: 설계사·건설사업단·시공사·자재업체 이름을 같은 회사로 묶는 열쇠('주식회사'·'(주)'·띄어쓰기 무시)
+var CORP_ROLES = ['설계사', '건설사업단', '시공사', '자재업체'];
+function corpKey(n) { return String(n || '').replace(/주식회사|유한회사|합자회사|합명회사|\(주\)|㈜|\(유\)|\(합\)|[\s·.,]/g, '').toLowerCase(); }
+function corpHit(x) {
+  if (S.corp === 'all') return true;
+  var roles = S.role === 'all' ? CORP_ROLES : [S.role];
+  return roles.some(function (r) { return x[r] && corpKey(x[r]) === S.corp; });
+}
 function $(id) { return document.getElementById(id); }
 function inScope(x, sc) {
   if (x.제외사유) return false;
@@ -1381,7 +1392,7 @@ function view() {
     return inScope(x, S.scope) && (S.region === 'all' || x.지역 === S.region) &&
       (S.city === 'all' || x.시군 === S.city) &&
       (S.bunya === 'all' || (S.bunya === '추진관' ? x.추진관예상 : (S.bunya === '환경공단' ? x.환경공단 : S.bunya === '수자원공사' ? x.수자원공사 : S.bunya === '농어촌공사' ? x.농어촌공사 : (S.bunya === '도시·개발공사' ? x.도시개발공사 : x.분야 === S.bunya)))) &&
-      (S.kind === 'all' || x.종류들.indexOf(S.kind) >= 0) && (!q || x.검색어.indexOf(q) >= 0);
+      (S.kind === 'all' || x.종류들.indexOf(S.kind) >= 0) && (!q || x.검색어.indexOf(q) >= 0) && corpHit(x);
   });
 }
 
@@ -1419,9 +1430,16 @@ function projRow(p, withActions) {
   var fl = p.흐름 || {};
   var pr = p.조사파싱 || {};
   var addChip = function (cls, label) { if (label) chips.append(N.el('span', 'miniChip ' + cls, label)); };
-  if (fl.설계 && fl.설계.업체) addChip('design', '설계 ' + fl.설계.업체);
-  if (fl.건설사업단 && fl.건설사업단.업체) addChip('cm', '사업단 ' + fl.건설사업단.업체);
-  if (fl.시공 && fl.시공.업체) addChip('const', '시공 ' + fl.시공.업체);
+  // v2.35: 업체 이름을 누르면 그 업체의 사업만 모아 보기
+  var corpChip = function (cls, pre, nm, role) {
+    if (!nm) return; var k = corpKey(nm);
+    var c = N.el('span', 'miniChip ' + cls + ' corpTap', pre + nm);
+    if (k.length >= 2) c.onclick = function (e) { e.stopPropagation(); S.role = role; S.corp = k; S.scope = 'all'; S.region = 'all'; S.city = 'all'; S.todo = 'all'; saveState(); render(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+    chips.append(c);
+  };
+  if (fl.설계 && fl.설계.업체) corpChip('design', '설계 ', fl.설계.업체, '설계사');
+  if (fl.건설사업단 && fl.건설사업단.업체) corpChip('cm', '사업단 ', fl.건설사업단.업체, '건설사업단');
+  if (fl.시공 && fl.시공.업체) corpChip('const', '시공 ', fl.시공.업체, '시공사');
   if (pr.pipeShort) addChip('pipe', pr.pipeShort);
   else if (p.파이프맨홀) addChip('pipe', p.파이프맨홀.length > 24 ? p.파이프맨홀.slice(0, 23) + '…' : p.파이프맨홀);
   if (fl.자재 && fl.자재.length) addChip('mat', '관급자재 ' + fl.자재.length + '건');
@@ -1756,6 +1774,29 @@ function render() {
   if (S.city !== 'all' && !cmap.has(S.city)) S.city = 'all';
   csel.value = S.city;
 
+  // 3) 업체 고르기 (v2.35): 지금 보고 있는 범위·시도·시군 안에서, 고른 구분(설계사 등)의 업체를 사업 많은 순으로
+  if (['all'].concat(CORP_ROLES).indexOf(S.role) < 0) S.role = 'all';
+  $('role').value = S.role;
+  var corpPool = cityPool.filter(function (x) { return S.city === 'all' || (x.시군 || '기타·본청') === S.city; });
+  var cm = new Map();
+  corpPool.forEach(function (x) {
+    var seen = {};
+    (S.role === 'all' ? CORP_ROLES : [S.role]).forEach(function (r) {
+      var nm = String(x[r] || '').trim(), k = corpKey(nm);
+      if (!k || k.length < 2 || seen[k] || /^(공동|공동도급|도급업체|분담|분담이행|혼합방식|미정|없음)$/.test(k)) return; seen[k] = 1;
+      var e = cm.get(k) || { n: 0, names: {} }; e.n++; e.names[nm] = (e.names[nm] || 0) + 1; cm.set(k, e);
+    });
+  });
+  var corps = Array.from(cm.entries()).map(function (kv) {
+    var nm = Object.keys(kv[1].names).sort(function (a, b) { return kv[1].names[b] - kv[1].names[a]; })[0];
+    return { k: kv[0], nm: nm.replace(/^주식회사\s*|\s*주식회사$/g, '').replace(/^\(주\)\s*|^㈜\s*/, '').trim() || nm, n: kv[1].n };
+  }).sort(function (a, b) { return b.n - a.n || a.nm.localeCompare(b.nm, 'ko'); });
+  var psel = $('corp');
+  psel.replaceChildren(new Option(S.role === 'all' ? '업체 선택' : S.role + ' 선택', 'all'));
+  corps.forEach(function (c) { psel.append(new Option(c.nm + ' (' + c.n + ')', c.k)); });
+  if (S.corp !== 'all' && !cm.has(S.corp)) S.corp = 'all';
+  psel.value = S.corp;
+
   var V = view();
   var cnt = function (f) { return V.filter(f).length; };
   if (['all', '설계', '건설사업단', '공사', '자재'].indexOf(S.kind) < 0) S.kind = 'all';
@@ -1767,7 +1808,7 @@ function render() {
   // v2.23: 단계 칸·분야×단계 표 없앰 → 할 일 필터 + 사업 하나에 카드 하나(펼치면 사전규격→대금청구 흐름)
   // v2.24: 부장님 기준 — 영업은 설계(납품 3개월 전)와 시공입찰(내역 확인)까지, 시공계약 뒤는 진행만 보기, 맨홀·관 자재계약이면 종료
   var TODOS = [
-    { k: 'all', t: '전체', f: function (x) { return !x.종료됨 || !!S.q; } },
+    { k: 'all', t: '전체', f: function (x) { return !x.종료됨 || !!S.q || S.corp !== 'all'; } },
     // v2.34: 납품이 한참 지난 설계(시공입찰을 못 찾은 것)는 영업 대상이 아니라 '멈춘 사업'으로 — 영업은 납품 90일 전 ~ 납품 후 30일
     { k: 'design', t: '설계 영업', f: function (x) { return /설계계약|건설사업단/.test(x.단계) && x.납품남은일 != null && x.납품남은일 <= 90 && x.납품남은일 >= -30; } },
     { k: 'gong', t: '시공입찰 내역 확인', f: function (x) { return x.단계 === '시공입찰'; } },
@@ -1857,12 +1898,14 @@ $('kind').onchange = function () { S.kind = this.value; S.stage = 'all'; S.stage
 $('bunya').onchange = function () { S.bunya = this.value; S.stage = 'all'; S.stageBunya = ''; saveState(); render(); };
 $('region').onchange = function () { S.region = this.value; S.city = 'all'; S.stage = 'all'; S.stageBunya = ''; saveState(); render(); };
 $('city').onchange = function () { S.city = this.value; S.stage = 'all'; S.stageBunya = ''; saveState(); render(); };
+$('role').onchange = function () { S.role = this.value; S.corp = 'all'; S.todo = 'all'; saveState(); render(); };
+$('corp').onchange = function () { S.corp = this.value; S.todo = 'all'; saveState(); render(); };
 var qT = null;
 $('q').addEventListener('input', function () { var v = this.value; clearTimeout(qT); qT = setTimeout(function () { S.q = v.trim(); S.todo = 'all'; render(); }, 250); });
 $('q').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(qT); S.q = this.value.trim(); S.todo = 'all'; render(); this.blur(); } });
 $('reload').onclick = refresh;
 document.querySelectorAll('.seg button').forEach(function (x) { x.onclick = function () { S.sort = x.dataset.sort; saveState(); render(); }; });
-document.querySelectorAll('.scopeBtn').forEach(function (b) { b.onclick = function () { S.scope = b.dataset.scope; S.region = 'all'; S.city = 'all'; S.bunya = 'all'; S.stage = 'all'; S.stageBunya = ''; saveState(); render(); }; });
+document.querySelectorAll('.scopeBtn').forEach(function (b) { b.onclick = function () { S.scope = b.dataset.scope; S.region = 'all'; S.city = 'all'; S.bunya = 'all'; S.corp = 'all'; S.stage = 'all'; S.stageBunya = ''; saveState(); render(); }; });
 $('loginBtn').onclick = startLogin;
 $('logoutBtn').onclick = logout;
 (function () {
