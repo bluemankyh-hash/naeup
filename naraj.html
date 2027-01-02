@@ -1579,7 +1579,7 @@ function buildDossier(p) {
     var RANK = { 사전규격: 1, 설계용역: 2, 설계계약: 2, 건설사업단입찰: 3, 건설사업단계약: 3, 시공입찰: 4, 시공계약: 4, 자재입찰: 5, 자재계약: 6, 대금청구: 6 };
     var curR = RANK[p.단계] || 1;
     var step = function (n, label, has, fill) {
-      var cls = n === curR ? 'cur' : (has ? 'done' : 'off');
+      var cls = n === curR ? 'cur' : (has === 'wait' ? 'off' : has ? 'done' : 'off'); // v2.36: 'wait' = 흐리게 글자만
       var r = N.el('div', 'tlStep ' + cls);
       r.append(N.el('span', 'tlDot'), N.el('span', 'tlK', label));
       var v = N.el('div', 'tlV');
@@ -1615,10 +1615,14 @@ function buildDossier(p) {
       appendPipeBullets(v);
     });
     var hasMatStep = !!((fl.자재 && fl.자재.length) || (p.자재추가 && p.자재추가.length) || (!fl.시공 && pr.pipeBullets && pr.pipeBullets.length));
-    step(5, '자재', hasMatStep, function (v) {
+    // v2.36: 시공계약까지 됐는데 자재 계약이 안 잡힌 사업은 빈칸 대신 글자로 표시, 같은 계약(업체·금액)이 여러 번 적힌 것은 한 번만
+    var matSeen = {};
+    step(5, '자재', hasMatStep || (p.단계 === '시공계약' ? 'wait' : false), function (v) {
+      if (!hasMatStep) { line(v, '계약 자료 없음'); return; }
       if (!fl.시공 && pr.pipeBullets && pr.pipeBullets.length) appendPipeBullets(v); // v2.31: 사전규격·설계·자재 단계 자재 내역 표시
       (p.자재추가 || []).forEach(function (x) { var w = N.el('span'); w.append(N.el('b', null, (x.업체 || '') + ' '), document.createTextNode([x.품목, x.금액, x.날짜, x.출처].filter(Boolean).join(' · '))); line(v, w); });
       (fl.자재 || []).forEach(function (j) {
+        if (j.업체 && j.금액억 != null) { var mk = corpKey(j.업체) + '|' + Math.round(j.금액억 * 100); if (matSeen[mk]) return; matSeen[mk] = 1; }
         var w = N.el('span');
         w.append(N.el('b', null, (j.업체 || '입찰 중') + ' '));
         var lbl = [j.금액억 != null ? N.fmt(j.금액억, 'eok') + '억' : '', j.날짜, j.공고명].filter(Boolean).join(' · ');
